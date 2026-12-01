@@ -57,6 +57,11 @@ export const MAP_THEME = {
     },
   },
 };
+// "Show coverage" colour blocks (lib/muniChoropleth.js): the density ramp above, its five steps after the
+// first, so the blocks read in the same colours as the density map. ink: the text on each step, white or
+// near-black, whichever has the higher APCA contrast. hatch: the lines of a block with no record.
+MAP_THEME.dark.choro = { ramp: MAP_THEME.dark.kde.slice(1), ink: ['#ffffff', '#ffffff', '#ffffff', '#16131a', '#16131a'], op: 0.93, hatch: 'rgba(158, 146, 255, 0.5)' };
+MAP_THEME.light.choro = { ramp: MAP_THEME.light.kde.slice(1), ink: ['#16131a', '#16131a', '#ffffff', '#ffffff', '#ffffff'], op: 0.93, hatch: 'rgba(140, 38, 34, 0.38)' };
 export const themeOf = (t) => MAP_THEME[t] || MAP_THEME.dark;
 export const pointColor = (p, theme) => {
   const T = themeOf(theme);

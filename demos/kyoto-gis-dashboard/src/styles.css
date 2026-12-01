@@ -1461,7 +1461,9 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 /* study area summary */
 .study p { margin: 6px 0 8px; }
 .sa-list { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 0; max-height: 220px; overflow: auto; }
-.sa-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.sa-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.sa-rec { font-size: 11.5px; font-variant-numeric: tabular-nums; text-align: right; min-width: 3ch; color: var(--ink-2); }
+.map-legend .ramp .hatch { background: repeating-linear-gradient(135deg, var(--hatch) 0 1.6px, transparent 1.6px 4.4px); }
 .sa-st { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); }
 .sa-st.full { color: var(--ok); }
 .sa-st.partial { color: var(--warn); }
@@ -2305,31 +2307,50 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 .wx-now .pixel-tree { flex: none; margin: -8px -4px -6px auto; image-rendering: pixelated; cursor: crosshair; touch-action: pan-y; }
 @media (max-width: 420px) { .wx-now .pixel-tree { width: 104px !important; height: 82px !important; } }
 
-/* "Show coverage" callouts (lib/muniCallouts.js): leader lines from each municipality to its label */
-.mc { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .2s; }
-.mc.on { opacity: 1; }
-.mc-svg { position: absolute; inset: 0; overflow: visible; }
-.mc-ln { fill: none; stroke: var(--mc-line, rgba(242, 246, 247, .7)); stroke-width: 1.1; stroke-linejoin: round; stroke-dasharray: var(--len, 300); stroke-dashoffset: var(--len, 300); }
-.mc-ln.in { stroke-dashoffset: 0; transition: stroke-dashoffset .62s cubic-bezier(.65, 0, .35, 1); }
-.mc-dot { fill: var(--mc-dot, #ff8a5c); stroke: var(--mc-ring, rgba(7, 8, 15, .7)); stroke-width: 1.4; transform-box: fill-box; transform-origin: center; scale: 0; }
-.mc-dot.in { scale: 1; transition: scale .42s cubic-bezier(.34, 1.56, .64, 1); }
-.mc-lb { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px 0 6px; border-radius: 999px; white-space: nowrap;
-  background: var(--mc-bg, rgba(10, 14, 22, .78)); box-shadow: 0 6px 16px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--mc-edge, rgba(255, 255, 255, .12)); color: var(--mc-ink, #f2f6f7);
-  opacity: 0; transform: translateX(-10px); }
-.mc-lb.r { flex-direction: row-reverse; padding: 0 6px 0 10px; transform: translateX(10px); }
-.mc-lb.in { opacity: 1; transform: none; transition: opacity .25s cubic-bezier(.23, 1, .32, 1), transform .45s cubic-bezier(.34, 1.56, .64, 1); }
-.mc-n { min-width: 34px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; font: 600 12px var(--mono); font-variant-numeric: tabular-nums; color: #1b0f0a; background: var(--mc-dot, #ff8a5c); }
-.mc-t { display: grid; line-height: 1.05; }
-.mc-lb.r .mc-t { text-align: right; }
-.mc-ja { font: 600 12.5px var(--serif, 'Shippori Mincho', serif); }
-.mc-t small { font-size: 9.5px; letter-spacing: .04em; opacity: .7; }
-/* a hairline under each label, as long as its share of the largest count */
-.mc-bar { position: absolute; left: 14px; right: 14px; bottom: 3px; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, var(--mc-dot, #ff8a5c) calc(var(--w, 0) * 100%), transparent 0); opacity: .55; }
-.mc-lb.r .mc-bar { background: linear-gradient(270deg, var(--mc-dot, #ff8a5c) calc(var(--w, 0) * 100%), transparent 0); }
-:root[data-theme='light'] .mc { --mc-line: rgba(74, 52, 38, .6); --mc-dot: #c0472a; --mc-ring: #fff8ee; --mc-bg: rgba(255, 251, 244, .9); --mc-edge: rgba(80, 56, 40, .16); --mc-ink: #2b1d14; }
-:root[data-theme='light'] .mc-n { color: #fff; }
-.mc.still .mc-ln, .mc.still .mc-dot, .mc.still .mc-lb { transition: none !important; }
-@media (prefers-reduced-motion: reduce) { .mc-ln.in, .mc-dot.in, .mc-lb.in { transition: none; } }
+/* "Show coverage" colour blocks (lib/muniChoropleth.js): each municipality's number and name written inside its
+   block, a note on hover, and the key. Colours come from the map theme as --c1..5 (fills), --k1..5 (text on
+   them) and --s1..5 (a soft shadow under white text only). Labels are placed with translate, popped in with scale. */
+.mch { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.mch.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+.mch-lb { position: absolute; left: 0; top: 0; opacity: 1; transition: opacity .22s cubic-bezier(.23, 1, .32, 1); }
+.mch-lb[data-tier='0'] { opacity: 0; }
+.mch-in { position: absolute; left: 0; top: 0; translate: -50% -50%; display: grid; justify-items: center; text-align: center; white-space: nowrap; line-height: 1.05;
+  opacity: 0; scale: .82; transition: opacity .24s cubic-bezier(.23, 1, .32, 1), scale .5s cubic-bezier(.34, 1.56, .64, 1); }
+.mch-lb.in .mch-in { opacity: 1; scale: 1; }
+.mch-n { font: 700 18px/1 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
+.mch-lb[data-level='city'] .mch-n { font-size: 26px; }
+.mch-ja { margin-top: 2px; font: 600 11.5px var(--sans); letter-spacing: .04em; }
+.mch-lb[data-level='city'] .mch-ja { font-size: 13.5px; }
+.mch-en { margin-top: 1px; font: 500 8.5px var(--sans); letter-spacing: .1em; text-transform: uppercase; opacity: .78; }
+.mch-lb[data-tier='1'] .mch-ja, .mch-lb[data-tier='1'] .mch-en, .mch-lb[data-tier='2'] .mch-en { display: none; }
+.mch-lb[data-tier='1'] .mch-n { font-size: 13px; }
+.mch-lb[data-c='0'] { color: var(--ink); text-shadow: 0 1px 2px var(--bg); }
+.mch-lb[data-c='1'] { color: var(--k1); text-shadow: var(--s1); } .mch-lb[data-c='2'] { color: var(--k2); text-shadow: var(--s2); }
+.mch-lb[data-c='3'] { color: var(--k3); text-shadow: var(--s3); } .mch-lb[data-c='4'] { color: var(--k4); text-shadow: var(--s4); }
+.mch-lb[data-c='5'] { color: var(--k5); text-shadow: var(--s5); }
+/* the hover note */
+.mch-tip { position: absolute; left: 0; top: 0; z-index: 2; display: grid; gap: 1px; min-width: 150px; max-width: 230px; padding: 8px 11px 9px; border-radius: 11px;
+  background: var(--panel-solid); color: var(--ink); box-shadow: 0 10px 26px rgba(0, 0, 0, .35), inset 0 0 0 1px var(--line); opacity: 0; transition: opacity .15s; }
+.mch-tip.l { transform: translateX(-100%); }
+.mch-tip.on { opacity: 1; }
+.mch-tip b { font: 600 14px var(--serif); }
+.mch-tip span { font-size: 11px; color: var(--ink-2); }
+.mch-tip em { margin-top: 4px; font: 600 12.5px var(--sans); font-style: normal; font-variant-numeric: tabular-nums; }
+.mch-tip small { font-size: 10.5px; color: var(--mute); }
+/* the key, top right of the map (over the sea, beside the zoom buttons; the bottom left has the house) */
+.mch-key { position: absolute; right: 54px; top: 12px; display: grid; gap: 5px; padding: 8px 11px 8px; border-radius: 12px; max-width: calc(100% - 24px);
+  background: color-mix(in srgb, var(--panel-solid) 92%, transparent); color: var(--ink); box-shadow: 0 8px 22px rgba(0, 0, 0, .28), inset 0 0 0 1px var(--line); font-size: 10.5px; }
+.mch-key b { font: 600 11px var(--sans); letter-spacing: .02em; }
+.mch-sw { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.mch-sw > span { display: inline-flex; align-items: center; gap: 5px; font: 500 10.5px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.mch-sw i { width: 20px; height: 11px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line); }
+.mch-sw [data-c='0'] i { background: repeating-linear-gradient(135deg, var(--hatch) 0 1.6px, transparent 1.6px 4.4px); }
+.mch-sw [data-c='1'] i { background: var(--c1); } .mch-sw [data-c='2'] i { background: var(--c2); } .mch-sw [data-c='3'] i { background: var(--c3); }
+.mch-sw [data-c='4'] i { background: var(--c4); } .mch-sw [data-c='5'] i { background: var(--c5); }
+.mch-key small { color: var(--mute); font-size: 10px; }
+:root[data-theme='light'] .mch-tip, :root[data-theme='light'] .mch-key { box-shadow: 0 8px 22px rgba(80, 60, 40, .18), inset 0 0 0 1px var(--line); }
+.mch.still .mch-lb, .mch.still .mch-in { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .mch-lb, .mch-in, .mch-tip { transition: none; } }
 
 /* the liquid-glass lens over the map tools (MapRail.jsx): a clear capsule with a bright rim and a soft inner
    highlight; it brightens and saturates what it passes over */

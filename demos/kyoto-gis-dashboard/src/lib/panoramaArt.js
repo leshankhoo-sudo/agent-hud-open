@@ -1,4 +1,4 @@
-// Drawn-for-this-project silhouettes for the panorama between the season story and Explore.
+// Drawn-for-this-project silhouettes for the passage from the cover to the seasons (Passage.jsx).
 // Everything is plain geometry generated from a fixed seed (the same picture on every load):
 // ridge lines from summed sines, a five-storey pagoda, a temple hall, a tower, townhouse roofs,
 // a row of torii, trees, a stone lantern and a branch. It is an illustration, not map data, and
@@ -71,10 +71,12 @@ const blossom = (x, y, s, rot, cls) => `<g class="${cls}" transform="translate($
 
 export function buildPanorama() {
   const rnd = mulberry(20261113);
-  // far and middle ridges; a few strokes on the middle ridge stand for the "大" hillside mark
+  // far and middle ridges. On the middle ridge a peak of its own (for Daimonji-yama) carries a few strokes
+  // that stand for the "大" hillside mark, above the mist and clear of the town in front
   const far = `<path d="${ridge(452, 62, 0.6, 0.8)}"/>`;
-  const dx = 1010, dy = ridgeY(1010, 486, 84, 2.1) + 34;
-  const mid = `<path d="${ridge(486, 84, 2.1)}"/><g class="dai" transform="translate(${f(dx)} ${f(dy)})"><path d="M-17 -6H17M0 -19C0 -6 -5 9 -19 19M1 -5C5 6 11 14 20 18"/></g>`;
+  const dx = 1192, dy = 440;
+  const peak = 'M1040 560C1100 500 1140 408 1192 401C1240 395 1282 452 1352 560Z';
+  const mid = `<path d="${ridge(486, 84, 2.1)}"/><path d="${peak}"/><g class="dai" transform="translate(${f(dx)} ${f(dy)}) scale(1.3)"><path d="M-17 -6H17M0 -19C0 -6 -5 9 -19 19M1 -5C5 6 11 14 20 18"/></g>`;
   // stylised mist bands (suyari-gasumi): flat bars with round ends, as in yamato-e painting
   const bar = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`;
   const mistA = bar(-60, 486, 620, 20) + bar(380, 508, 760, 16) + bar(1020, 478, 520, 18) + bar(1320, 502, 360, 14) + bar(120, 524, 300, 12);

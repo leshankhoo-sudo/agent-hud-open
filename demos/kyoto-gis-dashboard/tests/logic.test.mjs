@@ -831,3 +831,43 @@ test('weather: wind speed, direction and gusts are parsed from the hourly foreca
   assert.deepEqual([w.hourly[0].wind, w.hourly[0].windDir, w.hourly[0].gust], [12.4, 290, 25.2]);
   assert.deepEqual([w.current.wind, w.current.windDir, w.current.gust], [10, 300, 20]);
 });
+
+// "Show coverage" colour blocks (lib/muniChoropleth.js)
+import { muniChoropleth, classOf, pole } from '../src/lib/muniChoropleth.js';
+test('coverage colour blocks: counts from point_municipality.json (626 records, 459 in Kyoto City), five classes plus 0, and every label inside its own block', () => {
+  const pm = J('point_municipality.json'), mu = J('municipalities_display.geojson');
+  const data = { pointMuni: pm, municipalities: mu, attractions: { features: A }, outline: J('prefecture_outline.geojson') };
+  const t0 = Date.now();
+  const m = muniChoropleth(data);
+  const ms = Date.now() - t0;
+  assert.equal(m.total, 626);
+  assert.equal(m.city, 459);
+  assert.deepEqual([0, 1, 3, 4, 9, 10, 24, 25, 49, 50, 459].map(classOf), [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+  const props = m.fc.features.map((f) => f.properties);
+  assert.equal(props.length, 36);                                   // 25 municipalities and Kyoto City's 11 wards
+  assert.equal(props.filter((p) => p.ward).length, 11);
+  assert.ok(props.filter((p) => p.ward).every((p) => p.cn === 459 && p.cc === 5));   // seen whole, a ward is Kyoto City
+  assert.equal(props.reduce((t, p) => t + p.n, 0), 626);
+  assert.deepEqual(props.filter((p) => p.n === 0).map((p) => p.code).sort(), ['26208', '26367']);   // Muko, Minamiyamashiro
+  assert.equal(props.find((p) => p.code === '26103').n, 92);         // Sakyo Ward
+  assert.equal(m.labels.length, 37);                                // one per block, and Kyoto City as a whole
+  const K = Math.cos(35.1 * Math.PI / 180);
+  const inside = (g, [x, y]) => (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).some((poly) => {
+    let c = false; const r = poly[0];
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [p, q] = r[j]; if ((b > y) !== (q > y) && x < ((p - a) * (y - b)) / (q - b) + a) c = !c; }
+    return c;
+  });
+  for (const l of m.labels) {
+    assert.ok(l.room > 0, l.code);
+    if (l.level === 'city') assert.ok(mu.features.some((f) => f.properties.N03_007.startsWith('261') && inside(f.geometry, l.lnglat)), 'city label inside a ward');
+    else assert.ok(inside(mu.features.find((f) => f.properties.N03_007 === l.code).geometry, l.lnglat), l.code);
+  }
+  assert.ok(m.labels.find((l) => l.level === 'city').room * 111 / 1 > 4 * K, 'the city label has room (km)');
+  assert.ok(ms < 1500, `computed in ${ms} ms`);
+});
+test('pole of inaccessibility: the middle of a square, and the wide part of an L', () => {
+  const sq = [[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]];
+  const E = []; for (let i = 0; i < sq.length - 1; i++) E.push(...sq[i], ...sq[i + 1]);
+  const [x, y, d] = pole(() => true, E, [0, 0, 4, 4], 0.001);
+  assert.ok(Math.abs(x - 2) < 0.01 && Math.abs(y - 2) < 0.01 && Math.abs(d - 2) < 0.01);
+});

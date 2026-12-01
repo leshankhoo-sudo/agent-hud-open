@@ -11,7 +11,7 @@ import Outro from './Outro.jsx';
 import Explore from './Explore.jsx';
 import Features from './Features.jsx';
 import MusicPlayer from './MusicPlayer.jsx';
-import Panorama from './Panorama.jsx';
+import Passage from './Passage.jsx';
 import Seam from './Seam.jsx';
 import Pager from './Pager.jsx';
 import Bento, { Tile, resetBento } from './Bento.jsx';
@@ -29,6 +29,7 @@ import { seasonFor, initialSeasonMode, rememberSeasonMode } from './lib/season.j
 import { loadAll, ATTRACTION_CATS, TRANSPORT_TYPES, CATEGORY_LABEL, countBy, filterAttractions, filterTransport, recordLabel, shownName, labelText, LABEL_NOTE, muniLabel, englishPart, muniTourism, setEnglishFirst, isEnglishFirst } from './lib/data.js';
 import { nameTerms } from './lib/terms.js';
 import { themeOf, pointColor, initialTheme, rememberTheme } from './lib/theme.js';
+import { CLASSES, classLabel } from './lib/muniChoropleth.js';
 import { walkingAvailability, indexWalking, walkingCoverage, IDENTITIES, CUTOFF_M } from './lib/walking.js';
 
 // 「日文名称 (English name)」 with the English part styled lighter; original alone if none is verified.
@@ -641,6 +642,13 @@ export default function App() {
     };
   }, [A, Tr, d?.pointMuni, d?.tourism]); // eslint-disable-line react-hooks/exhaustive-deps
   const nearPlace = (pl) => cityFacts(pl);
+  // attraction records per municipality (Kyoto City: its wards together), for Coverage details: the same
+  // numbers as the colour blocks on the map, as a list
+  const muniRec = useMemo(() => {
+    const pts = d?.pointMuni?.points || {}, r = {};
+    for (const f of A) { const c = pts[f.properties.id]; const k = c && c.startsWith('261') ? '26100' : c; if (k) r[k] = (r[k] || 0) + 1; }
+    return r;
+  }, [A, d?.pointMuni]); // eslint-disable-line react-hooks/exhaustive-deps
   // Feature strip: each panel opens its part of the dashboard.
   const features = [
     { key: 'map', hue: 232, title: 'Map & filters', action: 'Open the map', text: `${A.length.toLocaleString('en-US')} attraction records and ${Tr.length.toLocaleString('en-US')} transit stops across Kyoto Prefecture. Search by Japanese or English name and filter by category or transit type.`, note: 'Preliminary OpenStreetMap records, not official counts.' },
@@ -670,8 +678,9 @@ export default function App() {
   const intro = (
     <>
       <Landing counts={openCounts} onOpenMap={() => { toMapSide(); go('dashboard'); }} onStory={() => go('seasons')} onNav={onNav} />
+      <Passage />
       <SeasonStory season={visualSeason} autoSeason={seasonAuto.visual} theme={theme} counts={openCounts} onExplore={() => go('explore')} onPick={(k) => setSeasonMode(k === seasonAuto.visual ? 'auto' : k)} />
-      <Panorama onNext={() => go(loaded && d?.explore?.places?.length ? 'explore' : 'dashboard')} />
+      <Seam mark="巡" ja="巡る" en="Places to start" dark />
     </>
   );
   if (!loaded) return <>{toggleUi}{intro}<div className="boot" id="dashboard"><div className="boot-mark" /><p>Loading Kyoto Prefecture data…</p></div></>;
@@ -815,7 +824,7 @@ export default function App() {
           <span className="pe-go" aria-hidden="true">→</span>
         </button>
         <Bento id="explore-v2" resetToken={bentoReset}>
-          <Tile k="study" w={2} label="Study area"><StudyArea cov={cov} on={covShow.on} onToggle={toggleCoverage} onReplay={replayCoverage} /></Tile>
+          <Tile k="study" w={2} label="Study area"><StudyArea cov={cov} on={covShow.on} onToggle={toggleCoverage} onReplay={replayCoverage} records={muniRec} /></Tile>
 
           <Tile k="cats" label="Attraction categories">
           <section className="card filt">
@@ -852,6 +861,7 @@ export default function App() {
                           <input type="checkbox" checked={pointsOn} onChange={() => setPointsOn(!pointsOn)} /><i aria-hidden="true" /><span>Points on map</span>
                         </label>
                         {!pointsOn && <p className="xs muted pts-off">Points hidden. Search and density still work.</p>}
+                        {pointsOn && covShow.on && <p className="xs muted pts-off">Points are hidden while coverage is shown (Hide coverage brings them back).</p>}
           </section>
           {d.geography && (
             <section className={'card fold' + (layersOpen ? ' open' : '')}>
@@ -1077,6 +1087,7 @@ export default function App() {
               {TRANSPORT_TYPES.map((t) => <li key={t.key}><img src={iconURL(t.key, theme)} alt="" width="16" height="16" /><span className="dot" style={{ background: T.transit[t.key] }} />{t.label} stop <span className="muted">({t.key === 'bus' ? 'square' : t.key === 'tram' ? 'diamond' : 'circle'}; dot when zoomed out)</span></li>)}
               <li><span className="ln study" style={{ borderColor: T.outline.line }} />Study area: Kyoto Prefecture</li>
               {covShow.on && <li><span className="ln thin" style={{ borderColor: T.coverage.line }} />Municipal boundary (coverage)</li>}
+              {covShow.on && <li className="col"><span>Attraction records per municipality</span><span className="ramp">{CLASSES.map((_, i) => <span key={i} className={i ? '' : 'hatch'} style={i ? { background: T.choro.ramp[i - 1] } : { '--hatch': T.choro.hatch }} />)}</span><span className="ramp-l">{CLASSES.map((_, i) => <span key={i}>{classLabel(i)}</span>)}</span></li>}
               {routeForMap && <li><span className="ln" style={{ borderColor: T.route.core }} />Route · <span className="end-dot s" style={{ borderColor: T.route.start }} />start · <span className="end-dot" style={{ background: T.route.end }} />end</li>}
               {walk.pilot && <li><span className="ln dash" style={{ borderColor: T.pilot }} />Walking pilot area</li>}
               {(busRun || busHl) && <li><span className="ln" style={{ borderColor: T.busLine }} />Kyoto City Bus route {(busRun || busHl).route.number}{busHl ? ' (stops only)' : ''}</li>}
@@ -1264,7 +1275,7 @@ function NameCheck({ c }) {
 // Study area summary: how many municipalities the study area covers, from a polygon intersection made by
 // scripts/study_area_coverage.py. Kyoto City's wards are a lower level and are listed, not counted.
 const TYPE_PL = { city: ['city', 'cities'], town: ['town', 'towns'], village: ['village', 'villages'] };
-function StudyArea({ cov, on, onToggle, onReplay }) {
+function StudyArea({ cov, on, onToggle, onReplay, records = {} }) {
   const [open, setOpen] = useState(false);
   if (!cov) {
     return (
@@ -1296,6 +1307,7 @@ function StudyArea({ cov, on, onToggle, onReplay }) {
               <li key={m.code}>
                 <span lang="ja">{m.name}</span>
                 <span className="xs muted">{m.type}{m.wards ? ` · ${m.wards.length} wards` : ''}</span>
+                <span className="sa-rec mono" title="Attraction records in it (as on the map)">{records[m.code] ?? 0}</span>
                 <span className={'sa-st ' + m.status.replace(' ', '-')}>{m.status === 'full' ? 'Full' : m.status === 'partial' ? `Partial ${(m.share * 100).toFixed(1)}%` : 'Not counted'}</span>
               </li>
             ))}

@@ -1,4 +1,4 @@
-/* ---------- Depth: pointer parallax, scroll parallax, the panorama and the joins between sections ----------
+/* ---------- Depth: pointer parallax, scroll parallax, the passage from the cover and the joins between sections ----------
    lib/depth.js writes --mx, --my (pointer, -1..1) and --p (scroll position of the section, -1..1)
    on each watched section while it is on screen. The rules below turn them into movement with the
    individual `translate`, `rotate` and `scale` properties, which add to (and never replace) the
@@ -27,79 +27,78 @@
 .story .story-head { translate: calc(var(--mx, 0) * 9px) calc(var(--my, 0) * 3px); }
 .story .story-lines { translate: calc(var(--mx, 0) * 14px) 0; }
 
-/* ----- panorama: the join between the dark story and the page ----- */
-.pano { position: relative; height: clamp(540px, 94vh, 1040px); overflow: hidden; isolation: isolate; color: #fff; margin-top: -1px;
-  --c-far: #1f2654; --c-mid: #171c44; --c-city: #101433; --c-hill: #0a0d24; --c-fore: #05060d; --c-mist: color-mix(in srgb, var(--season) 46%, #8b93cf); --mist-o: .2; --lamp: #ffd89c; --lamp-o: .92; --gate: #c8402a; }
-.pano-art { position: absolute; inset: 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 86%, transparent 100%); }
-.pano-sky { position: absolute; inset: 0; background: linear-gradient(180deg, #0c0a0f 0%, #0e1027 24%, #171c44 48%, color-mix(in srgb, var(--season) 20%, #20254f) 63%, #12163a 74%, var(--page) 100%); }
-.pano-l { --lift: 6.5vh; position: absolute; left: -8%; top: 0; width: 116%; height: 100%; display: block; overflow: visible; pointer-events: none; will-change: translate;
-  translate: calc(var(--mx, 0) * var(--kx) * -1) calc(var(--p, 0) * var(--kp) + var(--my, 0) * var(--kx) * -.2 - var(--lift)); }
-.pano-stars { --kx: 5px; --kp: 1vh; --lift: 0vh; fill: #fff; opacity: .8; }
-.pano-stars .tw { animation: panoTw 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
-@keyframes panoTw { from { opacity: .25; } to { opacity: 1; } }
-.pano-far { --kx: 10px; --kp: 1.6vh; fill: var(--c-far); }
-.pano-mid { --kx: 20px; --kp: 2.8vh; fill: var(--c-mid); }
-.pano-mid .dai path { fill: none; stroke: color-mix(in srgb, var(--lamp) 70%, var(--c-mid)); stroke-width: 3.2; stroke-linecap: round; opacity: .75; }
-.pano-mist { fill: var(--c-mist); opacity: var(--mist-o); }
-.pano-mist-a { --kx: 30px; --kp: 3.6vh; animation: panoDrift 46s ease-in-out infinite alternate; }
-.pano-city { --kx: 42px; --kp: 4.8vh; fill: var(--c-city); }
-.pano-hill { --kx: 68px; --kp: 7vh; fill: var(--c-hill); }
-.pano-hill .trees { fill: color-mix(in srgb, var(--season) 56%, var(--c-hill)); }
-.pano-hill .gates { fill: var(--gate); }
-.pano-mist-b { --kx: 88px; --kp: 8.2vh; opacity: calc(var(--mist-o) * .8); animation: panoDrift 60s ease-in-out infinite alternate-reverse; }
-@keyframes panoDrift { from { transform: translateX(-26px); } to { transform: translateX(26px); } }
-.pano-fore { --kx: 124px; --kp: 10.5vh; fill: var(--c-fore); }
-.pano-branch { --kx: 150px; --kp: 6vh; --lift: 0vh; fill: var(--c-fore); }
-.pano-branch .branch path { fill: none; stroke: var(--c-fore); stroke-linecap: round; }
-.pano .lamp { fill: var(--lamp); opacity: var(--lamp-o); }
-.pano .lamp.big { filter: drop-shadow(0 0 7px #ffb45e) drop-shadow(0 0 22px rgba(255, 170, 80, .7)); animation: panoLamp 4.2s ease-in-out infinite alternate; }
-@keyframes panoLamp { from { opacity: .78; } to { opacity: 1; } }
-.pano-branch .la { fill: var(--fl-a, var(--leaf-a)); } .pano-branch .lb { fill: var(--fl-b, var(--leaf-b)); }
-.pano-branch .f-sakura, .pano-branch .f-snow { display: none; }
-.pano-branch .f-sakura .eye { fill: #d96a8a; }
-:root[data-season='spring'] .pano-branch .f-momiji { display: none; }
-:root[data-season='spring'] .pano-branch .f-sakura { display: inline; --fl-a: #fbd7e1; --fl-b: #f2b3c6; }
-:root[data-season='winter'] .pano-branch .f-momiji { display: none; }
-:root[data-season='winter'] .pano-branch .f-snow { display: inline; fill: #eef4ff; }
-.pano-moon { position: absolute; right: 23%; top: 13%; width: clamp(60px, 7.4vw, 116px); aspect-ratio: 1; translate: calc(var(--mx, 0) * -7px) calc(var(--p, 0) * 14vh + var(--my, 0) * -3px); }
-.pano-moon i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #fffdf4 0%, #f5ecd2 58%, #e6d7ae 100%);
-  box-shadow: 0 0 0 12px rgba(255, 244, 214, .055), 0 0 0 30px rgba(255, 244, 214, .03), 0 0 70px rgba(255, 232, 180, .34); }
-.pano .season-drift { z-index: auto; }
-.pano-copy { position: absolute; left: clamp(20px, 6vw, 96px); top: clamp(84px, 15vh, 170px); width: min(560px, calc(100% - 40px)); z-index: 3;
-  translate: calc(var(--mx, 0) * 12px) calc(var(--p, 0) * -9vh + var(--my, 0) * 5px); }
-.pano-kicker { margin: 0 0 10px; font: 500 11.5px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: rgba(255, 255, 255, .72); }
-.pano-copy h2 { margin: 0; font: 600 clamp(30px, 4vw, 56px)/1.08 var(--serif); letter-spacing: -.005em; color: #fff; }
-.pano-lead { margin: 12px 0 0; max-width: 44ch; font-size: clamp(14px, 1.15vw, 16.5px); line-height: 1.55; color: rgba(255, 255, 255, .86); }
-.pano-hint { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, .78); }
-.pano-mouse { flex: none; width: 17px; height: 26px; border-radius: 10px; border: 1.5px solid rgba(255, 255, 255, .7); position: relative; }
-.pano-mouse i { position: absolute; left: 50%; top: 6px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--season); animation: panoMouse 2.6s ease-in-out infinite; }
-@keyframes panoMouse { 0%, 100% { transform: translateX(-3.5px); } 50% { transform: translateX(3.5px); } }
-.pano-next { margin-top: 20px; display: inline-flex; align-items: center; gap: 10px; padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .42); background: rgba(12, 12, 28, .46); color: #fff; font: 600 13.5px var(--sans); cursor: pointer; transition: background .25s, border-color .25s, transform .25s var(--ez); }
-.pano-next:hover { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .7); transform: translateY(-1px); }
-.pano-next i { font-style: normal; display: inline-block; animation: panoArrow 1.8s ease-in-out infinite; }
-@keyframes panoArrow { 50% { transform: translateY(4px); } }
-.pano-note { position: absolute; right: clamp(14px, 3vw, 40px); bottom: 8px; margin: 0; z-index: 3; font-size: 10.5px; color: var(--mute); text-align: right; }
-@media (hover: none) { .pano-hint { display: none; } }
-@media (max-width: 1100px) { .pano-branch { left: auto; right: -8%; width: 84%; height: 62%; } }
-@media (max-width: 760px) {
-  .pano { height: clamp(480px, 82vh, 760px); }
-  .pano-moon { right: 14%; top: 7%; }
-  :root[data-theme='light'] .pano-moon { top: 57%; right: 8%; }
-  .pano-l { --lift: 1.5vh; }
-  .pano-copy { top: 31%; }
-  .pano-note { left: 16px; right: 16px; text-align: left; }
-  .pano-branch { opacity: .9; }
-}
-@media (prefers-reduced-motion: reduce) { .pano-mist-a, .pano-mist-b, .pano-stars .tw, .pano .lamp.big, .pano-mouse i, .pano-next i { animation: none; } }
+/* ----- the passage from the cover to the seasons (Passage.jsx) -----
+   It starts behind the cover (negative margin, under it): the cover's video fades out as the cover scrolls
+   away (its --p goes 0 to -1), so the sky shows through it. The stage then holds (sticky) while Passage.jsx
+   moves each layer into place with its own translate (far ones a little, near ones a lot; the amounts are in
+   Passage.jsx). The front (--fg) is the seasons section's background. */
+.landing { z-index: 2; background: transparent; }
+.landing .ld-stage { background: #0e0b10; opacity: calc(1 + (var(--p, 0) + .18) * 1.9); }
+/* the cover's foot fades into the colour at the top of the sky behind it (season and theme), so it melts away */
+.landing::after { height: 26vh; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ps-sk1) 88%, transparent) 72%, var(--ps-sk1)); opacity: calc(1 + var(--p, 0) * 1.6); }
+.passage { --fg: #0c0a0f; position: relative; z-index: 1; height: calc(max(100svh, 560px) + 220svh); margin-top: calc(-1 * max(100svh, 560px)); }
+.ps-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; background: var(--fg); }
+.ps-art { position: absolute; inset: 0; }
+.ps-sky { position: absolute; inset: 0; background: linear-gradient(180deg, var(--ps-sk1) 0%, var(--ps-sk2) 42%, var(--ps-sk3) 72%, var(--ps-sk3) 100%); }
+.ps-l { position: absolute; left: -6%; top: 0; width: 112%; height: 100%; display: block; overflow: visible; pointer-events: none; }
+.passage.live .ps-l, .passage.live .ps-orb { will-change: translate; }
+.ps-stars { fill: #fff; opacity: var(--ps-star-o, .8); }
+.ps-stars .tw { animation: psTw 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
+@keyframes psTw { from { opacity: .25; } to { opacity: 1; } }
+.ps-far { fill: var(--ps-c-far); }
+.ps-mid { fill: var(--ps-c-mid); }
 
-/* light theme: night at the top (the story above is dark), dawn at the horizon, paper below */
-:root[data-theme='light'] .pano { --c-far: #b79aa6; --c-mid: #98839a; --c-city: #6b5f7c; --c-hill: #463e58; --c-fore: #241f2c; --c-mist: #fff6ea; --mist-o: .62; --lamp-o: .7; --gate: #c5452c; }
-:root[data-theme='light'] .pano-sky { background: linear-gradient(180deg, #0c0a0f 0%, #241d3a 17%, #5b4668 34%, #c98a80 51%, #f0c7a4 63%, #f6e2cb 76%, var(--page) 100%); }
-:root[data-theme='light'] .pano-moon { top: 40%; right: 30%; }
-:root[data-theme='light'] .pano-moon i { background: radial-gradient(circle at 40% 36%, #fffaf0 0%, #ffe9cc 60%, #ffd6ac 100%); box-shadow: 0 0 0 14px rgba(255, 236, 205, .2), 0 0 0 34px rgba(255, 236, 205, .1), 0 0 80px rgba(255, 214, 160, .6); }
-:root[data-theme='light'] .pano-stars { opacity: .45; }
-:root[data-theme='light'] .pano-hill .trees { fill: color-mix(in srgb, var(--season) 62%, var(--c-hill)); }
+.ps-mid .dai path { fill: none; stroke: var(--ps-dai); stroke-width: 3; stroke-linecap: round; }
+.ps-mist { fill: var(--ps-c-mist); opacity: var(--ps-mist-o); }
+.ps-city { fill: var(--ps-c-city); }
+.ps-hill { fill: var(--ps-c-hill); }
+.ps-hill .gates { fill: var(--fg); }
+.ps-hill .trees { fill: color-mix(in srgb, var(--season) 34%, var(--ps-c-hill)); }
+.ps-fore { fill: var(--fg); }
+.ps-branch { fill: var(--fg); }
+.ps-branch .branch path { fill: none; stroke: var(--fg); stroke-linecap: round; }
+.ps-branch .la { fill: var(--fl-a, var(--leaf-a)); } .ps-branch .lb { fill: var(--fl-b, var(--leaf-b)); }
+.ps-branch .f-sakura, .ps-branch .f-snow { display: none; }
+:root[data-season='spring'] .ps-branch .f-momiji, :root[data-season='winter'] .ps-branch .f-momiji { display: none; }
+:root[data-season='spring'] .ps-branch .f-sakura { display: inline; --fl-a: #fbd7e1; --fl-b: #f2b3c6; }
+:root[data-season='winter'] .ps-branch .f-snow { display: inline; fill: #eef4ff; }
+.passage .lamp { fill: var(--ps-lamp); opacity: var(--ps-lamp-o); }
+.passage .lamp.big { filter: drop-shadow(0 0 7px #ffb45e) drop-shadow(0 0 20px rgba(255, 170, 80, .65)); }
+/* the moon (dark theme) or the sun (light theme): it rises a little as the hills come up */
+.ps-orb { position: absolute; right: 21%; top: 12%; width: clamp(56px, 7vw, 108px); aspect-ratio: 1; }
+.ps-orb i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #fffdf4 0%, #f5ecd2 58%, #e6d7ae 100%);
+  box-shadow: 0 0 0 12px rgba(255, 247, 222, .05), 0 0 50px 8px rgba(255, 240, 205, .28); }
+:root[data-theme='light'] .ps-orb i { background: radial-gradient(circle at 42% 38%, #fffaf0 0%, #ffe6bf 55%, #ffd29a 100%); box-shadow: 0 0 0 16px rgba(255, 233, 196, .22), 0 0 80px 22px rgba(255, 214, 150, .45); }
+.passage .season-drift { z-index: auto; }
+.ps-note { position: absolute; right: clamp(14px, 3vw, 40px); bottom: 8px; margin: 0; z-index: 3; font-size: 10.5px; color: rgba(255, 255, 255, .42); text-align: right; }
+/* the sky and the far layers by season, night in the dark theme */
+:root { --ps-sk1: #120c1a; --ps-sk2: #2a1d3d; --ps-sk3: #6b4a6e; --ps-c-far: #3a2d4c; --ps-c-mid: #2b2139; --ps-c-mist: #f3e6ff; --ps-mist-o: .07; --ps-c-city: #1d1626; --ps-c-hill: #141019;
+  --ps-lamp: #ffcf8a; --ps-lamp-o: .85; --ps-dai: rgba(255, 196, 120, .62); --ps-star-o: .8; }
+:root:not([data-theme='light'])[data-season='summer'] { --ps-sk1: #06101b; --ps-sk2: #0f2a3e; --ps-sk3: #2f5d6a; --ps-c-far: #1b3a48; --ps-c-mid: #142b35; --ps-c-mist: #dff6ff; --ps-c-city: #0f1d24; --ps-c-hill: #0e1418; --ps-dai: rgba(255, 170, 90, .85); }
+:root:not([data-theme='light'])[data-season='autumn'] { --ps-sk1: #140b0e; --ps-sk2: #3b1c1d; --ps-sk3: #8a4a30; --ps-c-far: #46282a; --ps-c-mid: #33201f; --ps-c-mist: #ffe6d2; --ps-c-city: #1f1314; --ps-c-hill: #150e10; }
+:root:not([data-theme='light'])[data-season='winter'] { --ps-sk1: #0a0f1a; --ps-sk2: #1c2940; --ps-sk3: #51627e; --ps-c-far: #34425e; --ps-c-mid: #26324a; --ps-c-mist: #eef4ff; --ps-mist-o: .09; --ps-c-city: #171e2e; --ps-c-hill: #10141d; }
+/* day in the light theme: no stars, no lit windows, the sun */
+:root[data-theme='light'] { --ps-star-o: 0; --ps-lamp-o: .22; --ps-mist-o: .5; --ps-c-mist: #fff8ef; --ps-dai: rgba(255, 255, 255, .55); }
+:root[data-theme='light'][data-season='spring'] { --ps-sk1: #b9c6e6; --ps-sk2: #ecd3dc; --ps-sk3: #fbe7e2; --ps-c-far: #c3a8b6; --ps-c-mid: #a28aa2; --ps-c-city: #6e6080; --ps-c-hill: #3e3448; }
+:root[data-theme='light'][data-season='summer'] { --ps-sk1: #69ade0; --ps-sk2: #a6d6ef; --ps-sk3: #e6f3ee; --ps-c-far: #86aeb2; --ps-c-mid: #618c94; --ps-c-city: #3f5f68; --ps-c-hill: #26363c; }
+:root[data-theme='light'][data-season='autumn'] { --ps-sk1: #d8a179; --ps-sk2: #efc596; --ps-sk3: #f8e2c2; --ps-c-far: #b98c72; --ps-c-mid: #93705f; --ps-c-city: #604a45; --ps-c-hill: #3a2c2c; }
+:root[data-theme='light'][data-season='winter'] { --ps-sk1: #c2cfe0; --ps-sk2: #dfe6ee; --ps-sk3: #f2f4f7; --ps-c-far: #aeb9c9; --ps-c-mid: #8e9aad; --ps-c-city: #5f6b80; --ps-c-hill: #3a4252; }
+/* phones: a shorter hold and lighter layers */
+@media (max-width: 760px) {
+  .passage { height: calc(max(100svh, 560px) + 160svh); }
+  .ps-mist { display: none; }
+  .ps-branch { opacity: .92; }
+  .ps-orb { right: 14%; top: 9%; }
+  .ps-note { left: 16px; right: 16px; text-align: left; }
+}
+@media (max-width: 1100px) { .ps-branch { left: auto; right: -8%; width: 84%; height: 62%; } }
+/* reduced motion: a still picture after the cover, not held and not behind it */
+@media (prefers-reduced-motion: reduce) {
+  .landing .ld-stage { opacity: 1; }
+  .passage { height: 100svh; margin-top: 0; }
+  .ps-l, .ps-orb { translate: none !important; }
+  .ps-stars .tw { animation: none; }
+}
 
 /* ----- Explore: only the blurred backdrop fades at the edges; text and cards stay sharp ----- */
 .explore { background: none; -webkit-mask-image: none; mask-image: none; }
@@ -147,6 +146,10 @@
 :root[data-theme='light'] .seam-mist { opacity: .16; }
 :root[data-theme='light'] .seam-mist.b { opacity: .1; }
 @media (max-width: 760px) { .seam { height: 104px; padding: 0 16px; } .seam-t { letter-spacing: .14em; } }
+/* out of the dark seasons section: its colour fades into the page above the mark, which sits on the page colour */
+.seam.from-dark { height: clamp(170px, 26vh, 250px); align-items: end; padding-bottom: clamp(14px, 3vh, 30px); margin-top: -1px;
+  background: linear-gradient(180deg, #0c0a0f 0%, color-mix(in srgb, #0c0a0f 45%, var(--page)) 38%, var(--page) 72%); }
+@media (max-width: 760px) { .seam.from-dark { height: 150px; } }
 
 
 /* ---------- background music: a room in a window, with a glass dome for the volume ----------
@@ -177,9 +180,8 @@
 
 /* Sections with many elements are skipped by style, layout and paint while they are off screen
    (they keep their place and size). This mostly matters for a theme switch, which restyles the
-   whole page at once: the panorama alone is over 700 SVG shapes. Their heights are fixed in CSS,
+   whole page at once. Their heights are fixed in CSS,
    so nothing moves when they come back into view. */
-.pano { content-visibility: auto; contain-intrinsic-size: auto 940px; }
 .explore { content-visibility: auto; contain-intrinsic-size: auto 100svh; }
 
 /* ---------- cover: top row after the travel-site reference (no pill: logo, a thin centred menu) ----------

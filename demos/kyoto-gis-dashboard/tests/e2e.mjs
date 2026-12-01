@@ -84,23 +84,30 @@ await page.waitForTimeout(400);
 check('page 2: clicking the card of the current season goes back to Auto', (await page.evaluate(() => localStorage.getItem('kyoto-gis-season'))) === 'auto');
 await page.screenshot({ path: `${out}/00b-story.png` });
 
-// 0a. depth: the panorama answers the pointer, near layers more than far ones; joins between sections are sharp
-const shift = async (x) => {
-  await page.mouse.move(x, 450, { steps: 6 });
-  await page.waitForTimeout(1600);
-  return page.evaluate(() => Object.fromEntries(['far', 'city', 'fore'].map((k) => [k, document.querySelector('.pano-' + k).getBoundingClientRect().left])));
-};
-await page.evaluate(() => { const e = document.getElementById('panorama'); const r = e.getBoundingClientRect(); scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight / 2); });
-await page.waitForTimeout(900);
+// 0a. the passage from the cover to the seasons: it starts behind the cover, whose video fades into its sky;
+// then it is held on screen while its layers rise into place, near ones further than far ones; it answers the pointer
+await page.mouse.move(720, 450);
+const psAt = (f) => page.evaluate(async (f) => {
+  const s = document.getElementById('passage'), cover = document.getElementById('top');
+  const top = s.getBoundingClientRect().top + scrollY, ch = cover.offsetHeight, span = s.offsetHeight - innerHeight;
+  scrollTo(0, f < 0 ? ch * -f : top + ch + (span - ch) * f); await new Promise((r) => setTimeout(r, 1300));
+  const st = document.querySelector('.ps-stage').getBoundingClientRect().top;
+  const off = (k) => Math.round(document.querySelector('.ps-' + k).getBoundingClientRect().top - st);
+  return { stage: Math.round(st), far: off('far'), mid: off('mid'), city: off('city'), fore: off('fore'), cover: +getComputedStyle(cover.querySelector('.ld-stage')).opacity };
+}, f);
+const ps0 = await page.evaluate(() => ({ same: Math.abs(document.getElementById('passage').getBoundingClientRect().top - document.getElementById('top').getBoundingClientRect().top) < 2, z: [getComputedStyle(document.getElementById('top')).zIndex, getComputedStyle(document.getElementById('passage')).zIndex] }));
+const psC = await psAt(-0.85), psM = await psAt(0.45), psE = await psAt(1);
+check('passage: starts behind the cover, and the cover video fades into its sky as the cover scrolls away', ps0.same && +ps0.z[0] > +ps0.z[1] && psC.cover < 0.35 && psC.stage === 0, JSON.stringify({ ps0, psC }));
+check('passage: held on screen while its layers rise into place, near ones further than far ones (Kitayama, Higashiyama, the town, the front)', psM.stage === 0 && psE.stage === 0 && psM.fore > psM.city && psM.city > psM.mid && psM.mid > psM.far && psM.far > 0 && Math.max(psE.far, psE.mid, psE.city, psE.fore) <= 3, JSON.stringify({ psM, psE }));
+const shift = async (x) => { await page.mouse.move(x, 450, { steps: 6 }); await page.waitForTimeout(1600); return page.evaluate(() => Object.fromEntries(['far', 'city', 'fore'].map((k) => [k, document.querySelector('.ps-' + k).getBoundingClientRect().left]))); };
 const pL = await shift(140), pR = await shift(1300);
 const moved = { far: pL.far - pR.far, city: pL.city - pR.city, fore: pL.fore - pR.fore };
-check('panorama: layers slide with the pointer, the near ones further than the far ones', moved.far > 4 && moved.city > moved.far * 2 && moved.fore > moved.city * 2, JSON.stringify(moved));
-const pano = await page.evaluate(() => ({ note: document.querySelector('.pano-note').textContent, layers: document.querySelectorAll('.pano-l').length, title: document.getElementById('pano-title').textContent }));
-check('panorama: stated to be an illustration, not map data', /Illustration/.test(pano.note) && /not map data/.test(pano.note) && pano.layers >= 8, JSON.stringify(pano));
-await page.screenshot({ path: `${out}/00c-panorama.png` });
-await page.locator('.pano-next').click();
-await page.waitForTimeout(1500);
-check('panorama: its button leads on to Explore', await page.evaluate(() => Math.abs(document.getElementById('explore').getBoundingClientRect().top) < 4));
+check('passage: layers slide with the pointer, the near ones further than the far ones', moved.far > 4 && moved.city > moved.far * 2 && moved.fore > moved.city * 2, JSON.stringify(moved));
+const psInfo = await page.evaluate(() => { const s = document.getElementById('passage'); return { note: s.querySelector('.ps-note').textContent, layers: s.querySelectorAll('.ps-l').length, title: !!s.querySelector('h1, h2, h3'), dai: !!s.querySelector('.ps-mid .dai'), pagoda: s.querySelector('.ps-city').innerHTML.length > 2000, gates: s.querySelectorAll('.ps-hill .gates > g').length, fg: getComputedStyle(s.querySelector('.ps-fore')).fill, story: getComputedStyle(document.getElementById('seasons')).backgroundColor, pano: !!document.getElementById('panorama'), pager: [...document.querySelectorAll('.pager button')].map((b) => b.getAttribute('aria-label') || b.textContent).join('|') }; });
+check('passage: an illustration stated as not map data, no title in the sky, the 大 mark, torii, the front in the seasons background colour; "Look around" removed', /Illustration/.test(psInfo.note) && /not map data/.test(psInfo.note) && psInfo.layers >= 7 && !psInfo.title && psInfo.dai && psInfo.gates >= 6 && psInfo.fg === psInfo.story && !psInfo.pano && !/Look around/.test(psInfo.pager), JSON.stringify(psInfo));
+await page.screenshot({ path: `${out}/00c-passage.png` });
+await page.evaluate(() => document.getElementById('explore').scrollIntoView());
+await page.waitForTimeout(800);
 const joins = await page.evaluate(() => {
   const cs = (sel) => getComputedStyle(document.querySelector(sel));
   const seams = [...document.querySelectorAll('.seam')];
@@ -110,14 +117,14 @@ const joins = await page.evaluate(() => {
   const clear = seams.every((el) => { const r = el.getBoundingClientRect(), a = el.previousElementSibling.getBoundingClientRect(), b = el.nextElementSibling.getBoundingClientRect(); return r.height >= 100 && a.bottom <= r.top + 1 && b.top >= r.bottom - 1; });
   return { n: seams.length, blurred, clear, explore: mask('.explore'), outro: mask('.outro'), marks: seams.map((el) => el.querySelector('.seam-mark').textContent).join('') };
 });
-check('joins between sections: three, each with its own space, no blur, and no fade laid over a section', joins.n === 3 && !joins.blurred && joins.clear && joins.explore === 'none' && joins.outro === 'none', JSON.stringify(joins));
+check('joins between sections: four (the first out of the dark seasons section), each with its own space, no blur, and no fade laid over a section', joins.n === 4 && !joins.blurred && joins.clear && joins.explore === 'none' && joins.outro === 'none', JSON.stringify(joins));
 // page counter on the right: follows the scroll, its faint numbers step to the next part, hidden over the map
 const pg = async () => page.evaluate(() => { const n = document.querySelector('.pager'), on = n.querySelector('[aria-current]'); return { now: on.textContent, label: on.getAttribute('aria-label'), off: n.classList.contains('off'), n: n.querySelectorAll('button').length }; });
 await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(600);
 const pg1 = await pg();
 await page.locator('.pager button').nth(1).click(); await page.waitForTimeout(1500);
 const pg2 = await pg();
-check('page counter: seven numbers, 01 large on the cover; clicking 02 scrolls to the seasons', pg1.n === 7 && pg1.now === '01' && pg2.now === '02' && pg2.label === '02 Seasons' && Math.abs(await page.evaluate(() => document.getElementById('seasons').getBoundingClientRect().top)) < 4, JSON.stringify([pg1, pg2]));
+check('page counter: six numbers (Look around removed), 01 large on the cover; clicking 02 scrolls to the seasons', pg1.n === 6 && pg1.now === '01' && pg2.now === '02' && pg2.label === '02 Seasons' && Math.abs(await page.evaluate(() => document.getElementById('seasons').getBoundingClientRect().top)) < 4, JSON.stringify([pg1, pg2]));
 await page.evaluate(() => document.getElementById('dashboard').scrollIntoView());
 await page.waitForTimeout(800);
 check('dashboard follows the opening', await page.evaluate(() => { const r = document.getElementById('dashboard').getBoundingClientRect(); return Math.abs(r.top) < 2; }));
@@ -764,16 +771,39 @@ const y_cov = await rp.evaluate(() => { const m = window.__kyotoMap; return { vi
 check('Show coverage: municipal boundaries are drawn progressively (step on line-progress), then held static', y_cov.vis === 'visible' && y_cg1.includes('step') && y_cov.g === 'null' && /f2f6f7/i.test(y_cov.col) && y_cov.n > 20, JSON.stringify({ y_cg1: y_cg1.slice(0, 60), g: y_cov.g.slice(0, 60), n: y_cov.n }));
 check('study area boundary (teal accent) and municipal boundaries (white) differ', /79d7da/i.test(y_cov.study) && /f2f6f7/i.test(JSON.stringify(y_cov.admin)), JSON.stringify({ study: y_cov.study }));
 await rp.screenshot({ path: `${out}/27-coverage-dark.png` });
-// the callouts: a leader line from each of the 26 municipalities to its name and its number of attraction records
-const y_mc = await rp.evaluate(() => { const ls = [...document.querySelectorAll('.mc-lb')]; const rs = ls.filter((e) => e.classList.contains('in')).map((e) => e.getBoundingClientRect()); let ov = 0;
+// the colour blocks: each municipality filled by its number of attraction records, its number and name inside it
+const y_ch = await rp.evaluate(() => { const m = window.__kyotoMap; const ls = [...document.querySelectorAll('.mch-lb')];
+  const vis = ls.filter((e) => e.classList.contains('in') && e.dataset.tier !== '0'); const rs = vis.map((e) => e.querySelector('.mch-in').getBoundingClientRect()); let ov = 0;
   for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) ov++; }
-  return { n: ls.length, shown: rs.length, lines: document.querySelectorAll('.mc-ln.in').length, sum: ls.reduce((t, e) => t + +e.querySelector('.mc-n').textContent, 0), city: ls.find((e) => e.dataset.code === '26100')?.querySelector('.mc-n').textContent, en: ls.find((e) => e.dataset.code === '26100')?.textContent.includes('Kyoto City'), ov }; });
-check('Show coverage: a line grows out of each of the 26 municipalities to its name (Japanese and English) and its number of attraction records (626 in all, 459 in Kyoto City); no two labels overlap', y_mc.n === 26 && y_mc.shown === 26 && y_mc.lines === 26 && y_mc.sum === 626 && y_mc.city === '459' && y_mc.en && y_mc.ov === 0, JSON.stringify(y_mc));
+  const city = ls.find((e) => e.dataset.level === 'city');
+  return { vis: m.getLayoutProperty('cov-choro', 'visibility'), feats: m.getSource('cov-choro').serialize().data?.features?.length, op: m.getPaintProperty('cov-choro', 'fill-opacity'),
+    pts: m.getLayoutProperty('attractions-pt', 'visibility'), stops: m.getLayoutProperty('transport-pt', 'visibility'), n: ls.length, shown: vis.length, ov,
+    city: city?.querySelector('.mch-n').textContent, cityTier: city?.dataset.tier, cityEn: city?.textContent.includes('Kyoto City'), wardsShown: ls.filter((e) => e.dataset.level === 'ward' && e.dataset.tier !== '0').length,
+    sum: ls.filter((e) => e.dataset.level !== 'ward').reduce((t, e) => t + +e.querySelector('.mch-n').textContent, 0), key: document.querySelectorAll('.mch-key .mch-sw > span').length, lines: document.querySelectorAll('.mc-ln').length }; });
+check('Show coverage: each municipality is a colour block by its number of attraction records, with the number and name written inside it (Kyoto City as one block, 459; 626 in all); points off; no leader lines; a key with 0 and five classes; no two labels overlap',
+  y_ch.vis === 'visible' && y_ch.feats === 36 && y_ch.op > 0.8 && y_ch.pts === 'none' && y_ch.stops === 'none' && y_ch.n === 37 && y_ch.shown >= 15 && y_ch.ov === 0 && y_ch.city === '459' && +y_ch.cityTier >= 2 && y_ch.cityEn && y_ch.wardsShown === 0 && y_ch.sum === 626 && y_ch.key === 6 && y_ch.lines === 0, JSON.stringify(y_ch));
+// hover the city: its outline and a note; click it: the map zooms in and the city splits into its 11 wards
+{
+  const c = await rp.evaluate(() => { const r = document.querySelector('.mch-lb[data-level="city"] .mch-in').getBoundingClientRect(); return [r.left + r.width / 2, r.bottom + 6]; });
+  await rp.mouse.move(c[0], c[1]); await rp.waitForTimeout(400);
+  const hv = await rp.evaluate(() => { const t = document.querySelector('.mch-tip'); return { on: t.classList.contains('on'), text: t.textContent, hl: JSON.stringify(window.__kyotoMap.getFilter('cov-hl')) }; });
+  check('coverage hover: the block is outlined and a note gives its name, count and share', hv.on && hv.text.includes('京都市') && hv.text.includes('459') && /73\.3%/.test(hv.text) && (hv.hl.match(/261\d\d/g) || []).length === 11, JSON.stringify(hv));
+  await rp.mouse.click(c[0], c[1]);
+  await rp.waitForFunction(() => window.__kyotoMap.getZoom() >= 10 && !window.__kyotoMap.isMoving(), null, { timeout: 6000 }).catch(() => {});
+  await rp.waitForTimeout(600);
+  const wz = await rp.evaluate(() => { const ls = [...document.querySelectorAll('.mch-lb')]; const v = ls.filter((e) => e.dataset.tier !== '0'); const rs = v.map((e) => e.querySelector('.mch-in').getBoundingClientRect()); let ov = 0;
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) ov++; }
+    return { z: +window.__kyotoMap.getZoom().toFixed(2), city: ls.find((e) => e.dataset.level === 'city').dataset.tier, wards: v.filter((e) => e.dataset.level === 'ward').length, sakyo: ls.find((e) => e.dataset.code === '26103')?.querySelector('.mch-n').textContent, wop: JSON.stringify(window.__kyotoMap.getPaintProperty('cov-choro-w', 'fill-opacity')), ov }; });
+  check('coverage: clicking Kyoto City zooms in and it splits into its wards, each with its own number (Sakyo 92); still no overlaps', wz.z >= 10 && wz.city === '0' && wz.wards >= 8 && wz.sakyo === '92' && wz.wop.includes('zoom') && wz.ov === 0, JSON.stringify(wz));
+  await rp.screenshot({ path: `${out}/27b-coverage-wards.png` });
+  await rp.mouse.move(5, 300);
+}
 await rp.locator('.theme-toggle').first().click(); await rp.waitForTimeout(2500);
 check('theme switch recolours the finished municipal boundary (plain line colour, not a cached gradient)', (await rp.evaluate(() => window.__kyotoMap.getPaintProperty('cov-line', 'line-color'))) === '#2f2924' && !(await rp.evaluate(() => window.__kyotoMap.getPaintProperty('cov-line', 'line-gradient'))));
+check('theme switch recolours the colour blocks in the light density colours', JSON.stringify(await rp.evaluate(() => window.__kyotoMap.getPaintProperty('cov-choro', 'fill-color'))).includes('#8c2622'));
 await rp.locator('.theme-toggle').first().click(); await rp.waitForTimeout(2500);
 await rp.getByRole('button', { name: 'Hide coverage' }).click();
-check('Hide coverage hides the layers and the callouts', (await rp.evaluate(() => window.__kyotoMap.getLayoutProperty('cov-line', 'visibility'))) === 'none' && (await rp.evaluate(() => !document.querySelector('.mc.on') && !document.querySelector('.mc-lb.in'))));
+check('Hide coverage hides the blocks, their labels and the key, and brings the points back', await rp.evaluate(() => { const m = window.__kyotoMap; return m.getLayoutProperty('cov-line', 'visibility') === 'none' && m.getLayoutProperty('cov-choro', 'visibility') === 'none' && !document.querySelector('.mch.on') && !document.querySelector('.mch-lb.in') && m.getLayoutProperty('attractions-pt', 'visibility') === 'visible' && m.getLayoutProperty('transport-pt', 'visibility') === 'visible'; }));
 
 // routes: nothing without a start; then a real route; failure; rapid changes; cinematic
 await exploreTab(rp); await rp.locator('#q').fill('A00265'); await rp.locator('.results button').first().click();

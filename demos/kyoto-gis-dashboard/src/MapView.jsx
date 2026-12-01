@@ -5,7 +5,7 @@ import { ATTRACTION_CATS, TRANSPORT_TYPES } from './lib/data.js';
 import { addTransitIcons } from './lib/icons.js';
 import { addLandmarkImages } from './lib/landmarks.js';
 import { themeOf } from './lib/theme.js';
-import { createMuniCallouts, muniStats } from './lib/muniCallouts.js';
+import { createChoroplethLabels, hatchImage, muniChoropleth, WARD_ZOOM } from './lib/muniChoropleth.js';
 
 // Basemaps, no API key. See README for usage terms.
 // "night" is a vector basemap (OpenFreeMap, OSM data) drawn in our own style, with only a few town names so
@@ -272,7 +272,8 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
   }, [route?.key, origin?.key]);
   useEffect(() => () => { camCtl.current.token++; cancelAnimationFrame(camCtl.current.raf); camCtl.current.label?.remove(); }, []);
 
-  // ---------- "Show coverage": municipal boundaries drawn along their real outlines ----------
+  // ---------- "Show coverage": municipal boundaries drawn along their real outlines, each municipality filled
+  // by its number of attraction records, with its number and name written inside it (lib/muniChoropleth.js) ----------
   const covCtl = useRef({ raf: 0, token: 0 });
   useEffect(() => {
     const map = mapRef.current;
@@ -283,16 +284,20 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
       const token = ++K.token;
       const on = !!coverage?.on;
       for (const l of COV_LAYERS) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
-      // the callouts (municipality names and record counts on leader lines); made once, on first use
-      if (on && !K.mc && data?.pointMuni) K.mc = createMuniCallouts(map, muniStats(data));
-      if (!on) K.mc?.hide();
+      // the points make way for the colour blocks while they are shown
+      showPoints(map, latest.current.pointsOn && !on, !on);
+      // the blocks and their labels; made once, on first use
+      if (on && !K.ch && data?.pointMuni && map.getSource('cov-choro')) {
+        const model = K.model || (K.model = muniChoropleth(data));
+        if (model) { map.getSource('cov-choro').setData(model.fc); K.ch = map.__covLabels = createChoroplethLabels(map, model); K.ch.theme(themeOf(latest.current.theme)); }
+      }
+      if (!on) K.ch?.hide();
       if (!on || !map.getLayer('cov-line')) return;
       const reduce = prefersReducedMotion();
-      const wide = map.getContainer().clientWidth >= 700;
       const start = () => {
         if (token !== K.token) return;
-        // the lines start while the boundaries are still being drawn, north first
-        K.mc?.show(reduce ? 0 : 1100, reduce);
+        // the labels come in while the boundaries are still being drawn, north first
+        K.ch?.show(reduce ? 0 : 900, reduce);
         if (reduce) { setCoverageProgress(map, themeOf(latest.current.theme), 1); return; }
         const t0 = performance.now(), dur = 3400;
         const frame = (now) => {
@@ -304,13 +309,11 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
         K.raf = requestAnimationFrame(frame);
       };
       setCoverageProgress(map, themeOf(latest.current.theme), 0);
-      // bring the whole covered area into view first when it is not already
-      // (with room at the sides for the two columns of callouts on a wide map)
+      // bring the whole covered area into view first (room on the left for the map tools, at the bottom for the key)
       const bb = coverage.bbox;
-      const v = map.getBounds();
-      const inView = bb && v.getWest() <= bb[0] && v.getSouth() <= bb[1] && v.getEast() >= bb[2] && v.getNorth() >= bb[3];
-      if (bb && (!inView || (wide && K.mc))) {
-        const pad = wide && K.mc ? { top: 40, bottom: 40, left: 200, right: 200 } : 30;
+      if (bb) {
+        const wide = map.getContainer().clientWidth >= 700;
+        const pad = wide ? { top: 30, bottom: 64, left: 76, right: 30 } : { top: 20, bottom: 64, left: 20, right: 20 };
         map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad, pitch: 0, bearing: 0, duration: reduce ? 0 : 1600, essential: true });
         if (reduce) start(); else map.once('moveend', start);
       } else start();
@@ -318,12 +321,21 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     if (map.getLayer('cov-line')) run(); else map.once('idle', run);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coverage?.on, coverage?.token]);
+  useEffect(() => () => { cancelAnimationFrame(covCtl.current.raf); covCtl.current.ch?.destroy(); }, []);
+  // the blocks' counts and label places take about a tenth of a second: worked out when the browser is idle,
+  // so "Show coverage" starts at once
+  useEffect(() => {
+    if (!data?.pointMuni || covCtl.current.model) return undefined;
+    const ric = window.requestIdleCallback || ((f) => setTimeout(f, 1500)), cic = window.cancelIdleCallback || clearTimeout;
+    const id = ric(() => { if (!covCtl.current.model) covCtl.current.model = muniChoropleth(data); }, { timeout: 6000 });
+    return () => cic(id);
+  }, [data?.pointMuni]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // attraction and stop points on or off; the density layers do not depend on them
+  // attraction and stop points on or off (and off while the coverage blocks are shown); the density layers do not depend on them
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.getLayer('attractions-pt')) return;
-    for (const l of ['attractions-glow', 'attractions-pt', ...LM_BASE, 'lm-search']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', pointsOn ? 'visible' : 'none');
+    showPoints(map, pointsOn && !coverage?.on, !coverage?.on);
   }, [pointsOn]);
 
   useEffect(() => {
@@ -819,7 +831,11 @@ function restyleData(map, theme) {
   set('attractions-pt', 'circle-stroke-width', ptStroke(T));
   set('transport-hover', 'circle-stroke-color', transitColorExpr(T));
   addTransitIcons(map, theme);
-  set('cov-fill', 'fill-color', T.coverage.fill);
+  set('cov-choro', 'fill-color', choroColor(T, 'cc'));
+  set('cov-choro-w', 'fill-color', choroColor(T, 'c'));
+  set('cov-hl', 'line-color', T.coverage.line);
+  if (map.hasImage('cov-hatch')) map.updateImage('cov-hatch', hatchImage(T.choro.hatch));
+  map.__covLabels?.theme(T);
   set('route-ends', 'circle-stroke-color', ['match', ['get', 'kind'], 'start', T.route.start, T.route.end]);
   set('route-head', 'circle-color', T.route.core);
   setRouteProgress(map, T, routeP);
@@ -949,12 +965,20 @@ function addDataLayers(map, data, theme) {
   // hovered stop: a ring in its type colour
   map.addLayer({ id: 'transport-hover', type: 'circle', source: 'transport', filter: NONE,
     paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 7, 14, 13], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': transitColorExpr(T), 'circle-stroke-width': 2, 'circle-stroke-opacity': 0.9 } }, 'transport-sym-bus');
-  // municipal boundaries for "Show coverage" (hidden until asked): faint fill, white glow, thin white line.
-  // One line per ring, so islands and holes are drawn separately and never joined.
+  // "Show coverage" (hidden until asked): the colour blocks (a fill per municipality by its record count; Kyoto
+  // City's wards take the city's count until zoomed in, then their own, fading across WARD_ZOOM; no record:
+  // hatched), then white glow and thin white line along the boundaries, and an outline for the hovered block.
+  // The blocks' data is set on first use. One line per ring, so islands and holes are drawn separately and never joined.
   map.addSource('coverage', { type: 'geojson', data: data.coverageLines || EMPTY, lineMetrics: true });
-  if (data.municipalities) map.addLayer({ id: 'cov-fill', type: 'fill', source: 'muni', layout: { visibility: 'none' }, paint: { 'fill-color': T.coverage.fill, 'fill-opacity': 0 } }, map.getLayer('outline-fill') ? 'outline-fill' : undefined);
+  map.addSource('cov-choro', { type: 'geojson', data: EMPTY });
+  if (!map.hasImage('cov-hatch')) map.addImage('cov-hatch', hatchImage(T.choro.hatch), { pixelRatio: 2 });
+  const under = map.getLayer('muni-line') ? 'muni-line' : undefined;
+  map.addLayer({ id: 'cov-choro', type: 'fill', source: 'cov-choro', layout: { visibility: 'none' }, paint: { 'fill-color': choroColor(T, 'cc'), 'fill-opacity': 0 } }, under);
+  map.addLayer({ id: 'cov-choro-w', type: 'fill', source: 'cov-choro', filter: ['==', ['get', 'ward'], true], layout: { visibility: 'none' }, paint: { 'fill-color': choroColor(T, 'c'), 'fill-opacity': 0 } }, under);
+  map.addLayer({ id: 'cov-zero', type: 'fill', source: 'cov-choro', filter: ['==', ['get', 'cc'], 0], layout: { visibility: 'none' }, paint: { 'fill-pattern': 'cov-hatch', 'fill-opacity': 0 } }, under);
   map.addLayer({ id: 'cov-glow', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-width': 4, 'line-blur': 3.5, 'line-gradient': CLEAR } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
   map.addLayer({ id: 'cov-line', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 12, 1.4], 'line-gradient': CLEAR } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
+  map.addLayer({ id: 'cov-hl', type: 'line', source: 'cov-choro', filter: ['in', ['get', 'code'], ['literal', []]], layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': T.coverage.line, 'line-width': 2.6 } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
   // the route sits above the points and symbols but under the map's own labels and controls
   map.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true });
   map.addSource('route-ends', { type: 'geojson', data: EMPTY });
@@ -969,7 +993,15 @@ function addDataLayers(map, data, theme) {
 
 // ---------- route and coverage drawing helpers ----------
 const CLEAR = ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(0,0,0,0)', 1, 'rgba(0,0,0,0)'];
-const COV_LAYERS = ['cov-fill', 'cov-glow', 'cov-line'];
+const COV_LAYERS = ['cov-choro', 'cov-choro-w', 'cov-zero', 'cov-glow', 'cov-line', 'cov-hl'];
+// the five classes of the colour blocks, in the map's density colours; class 0 is transparent (hatched by cov-zero)
+const choroColor = (T, key) => ['match', ['get', key], ...T.choro.ramp.flatMap((c, i) => [i + 1, c]), 'rgba(0,0,0,0)'];
+// attraction points follow "Points on map"; stop points stay unless the coverage blocks are shown
+const ATT_LAYERS = ['attractions-glow', 'attractions-pt', ...LM_BASE, 'lm-search'], STOP_LAYERS = ['transport-pt', 'transport-sym-bus', 'transport-sym-rail'];
+function showPoints(map, att, stops) {
+  for (const l of ATT_LAYERS) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', att ? 'visible' : 'none');
+  for (const l of STOP_LAYERS) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', stops ? 'visible' : 'none');
+}
 let routeP = 1, covP = 1;
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 // visible up to p of each line's own length (line-progress runs 0..1 along every feature)
@@ -998,7 +1030,12 @@ function setCoverageProgress(map, T, p) {
   if (!map.getLayer('cov-line')) return;
   drawn(map, 'cov-line', T.coverage.line, 1, p);
   drawn(map, 'cov-glow', T.coverage.glow, T.coverage.glowOp, p);
-  if (map.getLayer('cov-fill')) map.setPaintProperty('cov-fill', 'fill-opacity', T.coverage.fillOp * p);
+  if (map.getLayer('cov-choro')) {
+    const op = T.choro.op * p;
+    map.setPaintProperty('cov-choro', 'fill-opacity', op);
+    map.setPaintProperty('cov-choro-w', 'fill-opacity', ['interpolate', ['linear'], ['zoom'], WARD_ZOOM - 0.35, 0, WARD_ZOOM + 0.35, op]);
+    map.setPaintProperty('cov-zero', 'fill-opacity', p);
+  }
 }
 // Endpoints pulse twice, gently, then stay still.
 function pulseEnds(map, reduce, alive) {

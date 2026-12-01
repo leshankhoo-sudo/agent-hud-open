@@ -14,11 +14,12 @@ const Bars = ({ items, className }) => (
   </svg>
 );
 
-export default function Seam({ mark, ja, en }) {
+// dark: the join out of the dark seasons section, from its colour into the page's
+export default function Seam({ mark, ja, en, dark = false }) {
   const ref = useRef(null);
   useScene(ref);
   return (
-    <div className="seam" ref={ref} aria-hidden="true">
+    <div className={'seam' + (dark ? ' from-dark' : '')} ref={ref} aria-hidden="true">
       <Bars items={BARS_A} className="seam-mist a" />
       <Bars items={BARS_B} className="seam-mist b" />
       <span className="seam-line l" />

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 // line beside it, the others small and faint. Each number is a button to that part.
 // Hidden over the map (the dashboard has its own panels on that side) and on phones.
 // Positions are measured only when something changes size, never inside the scroll frame.
-export const PAGES = [['top', 'Cover'], ['seasons', 'Seasons'], ['panorama', 'Look around'], ['explore', 'Places'], ['features', 'Features'], ['dashboard', 'Map'], ['credits', 'Team']];
+export const PAGES = [['top', 'Cover'], ['seasons', 'Seasons'], ['explore', 'Places'], ['features', 'Features'], ['dashboard', 'Map'], ['credits', 'Team']];
 const pad = (i) => String(i + 1).padStart(2, '0');
 // parts whose background is light in the light theme
 const PALE = new Set(['explore', 'features', 'credits']);
