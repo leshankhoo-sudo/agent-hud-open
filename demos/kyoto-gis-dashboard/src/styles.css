@@ -1933,20 +1933,22 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
   transform: translate3d(calc(-50% + var(--x, 0px)), var(--y, 0px), var(--z, 0px)) rotateY(var(--ry, 0deg)) rotateX(var(--rx, 0deg)) rotateZ(var(--rz, 0deg)) scale(var(--s, 1));
   filter: drop-shadow(0 20px 26px rgba(4, 10, 26, .55));
 }
-/* cards further round the ring are darker: an overlay's opacity, so no filter is repainted while it turns */
-.explore .ex-card::after { content: ''; position: absolute; inset: 0; z-index: 3; border-radius: 12px; background: #070b14; opacity: var(--dim, 0); pointer-events: none; }
+/* cards further round the ring are darker: an overlay's opacity, so no filter is repainted while it turns.
+   The overlay sits on each face, inside the button that grows on hover, so it always covers the photo exactly
+   (an overlay on the card itself stayed at the old size and showed as a pale-edged block over the grown photo). */
+.explore .ex-face::before { content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; background: #070b14; opacity: var(--dim, 0); pointer-events: none; }
 /* hover a card: its photo grows a little and lights up; on leaving it springs back with a small elastic settle.
    The deck places the cards by script (transform on .ex-card), so the zoom is the inner button's own `scale`. */
 @media (hover: hover) and (pointer: fine) {
   .explore.fan .ex-card { pointer-events: auto; }
   .ex-flip { transition: transform .9s cubic-bezier(.3, 1.2, .35, 1), scale .62s linear(0, .55 8%, 1.12 20%, .95 33%, 1.03 46%, .99 62%, 1.005 78%, 1); }
   .ex-card:hover .ex-flip { scale: 1.07; transition: transform .9s cubic-bezier(.3, 1.2, .35, 1), scale .3s cubic-bezier(.23, 1, .32, 1); }
-  .explore .ex-card::after { transition: opacity .3s cubic-bezier(.23, 1, .32, 1); }
-  .explore .ex-card:hover::after { opacity: calc(var(--dim, 0) * .35); }
+  .explore .ex-face::before { transition: opacity .3s cubic-bezier(.23, 1, .32, 1); }
+  .explore .ex-card:hover .ex-face::before { opacity: 0; }
   .ex-deck.dragging .ex-card:hover .ex-flip { scale: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .ex-flip, .ex-card:hover .ex-flip { transition: none; } .ex-card:hover .ex-flip { scale: 1.03; } }
-:root[data-theme='light'] .explore .ex-card::after { background: #3a332c; }
+:root[data-theme='light'] .explore .ex-face::before { background: #3a332c; }
 .explore .ex-face { clip-path: none; border-radius: 12px; }
 .explore .ex-card.front .ex-front { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); }
 .explore .ex-card .ex-front::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22); pointer-events: none; }

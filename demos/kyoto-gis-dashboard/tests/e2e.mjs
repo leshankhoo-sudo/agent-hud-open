@@ -177,6 +177,9 @@ check('dragging the deck sideways moves to the previous card', (await page.locat
   const side = page.locator('.ex-card.front + .ex-card .ex-flip');
   await side.hover({ force: true }); await page.waitForTimeout(450);
   const zin = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
+  // the darkening layer lies on the face inside the grown photo (same size, never a smaller block over it) and clears on hover
+  const dimIn = await page.evaluate(() => { const f = document.querySelector('.ex-card.front + .ex-card .ex-front'), r = f.getBoundingClientRect(), a = getComputedStyle(f, '::before'); return { op: +a.opacity, inside: a.content !== 'none' && a.position === 'absolute', card: !!getComputedStyle(f.closest('.ex-card'), '::after').content.match(/^""|^''/) , w: Math.round(r.width) }; });
+  check('Explore: the darkening of a side card covers its photo exactly and lifts on hover (no grey block)', dimIn.op < 0.02 && dimIn.inside && !dimIn.card, JSON.stringify(dimIn));
   await page.mouse.move(5, 5); await page.waitForTimeout(800);
   const zout = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
   check('Explore: hovering a card grows its photo a little, and it springs back when the pointer leaves', Math.abs(+zin - 1.07) < 0.01 && (zout === 'none' || Math.abs(+zout - 1) < 0.01), JSON.stringify({ zin, zout }));
@@ -1383,14 +1386,18 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const settled = () => tp.waitForFunction(() => !document.documentElement.dataset.vt, null, { timeout: 5000 }).catch(() => {});
   const nv0 = await navAt();
   await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(1600);   // hover() brings it into view first
-  const peek = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), lb = nav.querySelector('.tn-i[data-k="agenda"] .lb'); return { peek: nav.classList.contains('peek'), w: Math.round(nav.getBoundingClientRect().width), rail: getComputedStyle(document.querySelector('.trip')).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1), label: +getComputedStyle(lb).opacity, typed: nav.querySelector('.tn-search .lb').textContent }; });
+  const peek = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), lb = nav.querySelector('.tn-i[data-k="agenda"] .lb'); return { peek: nav.classList.contains('peek'), w: Math.round(nav.getBoundingClientRect().width), rail: getComputedStyle(document.querySelector('.trip')).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1), label: +getComputedStyle(lb).opacity, typed: nav.querySelector('.tn-search .lb').textContent,
+    // a floating layer: the pin button inside the panel, a nearly opaque panel, the page under it dimmed
+    foldIn: (() => { const n = nav.getBoundingClientRect(), f = document.querySelector('.tn-fold').getBoundingClientRect(); return f.left >= n.left && f.right <= n.right - 4; })(),
+    alpha: +(getComputedStyle(nav).backgroundColor.match(/[\d.]+(?=\))/) || [1])[0], dim: +getComputedStyle(document.querySelector('.trip'), '::after').opacity }; });
   await tp.mouse.move(1300, 520); await tp.waitForFunction(() => document.querySelector('.tp-nav').getBoundingClientRect().width < 80, null, { timeout: 4000 }).catch(() => {});
-  const unpeek = await tp.evaluate(() => ({ peek: document.querySelector('.tp-nav').classList.contains('peek'), w: Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width) }));
+  await tp.waitForTimeout(400);
+  const unpeek = await tp.evaluate(() => ({ peek: document.querySelector('.tp-nav').classList.contains('peek'), w: Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width), dim: +getComputedStyle(document.querySelector('.trip'), '::after').opacity }));
   await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(700);
   const nv1 = await navAt();
-  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering unfolds it over the picture (the page does not move) with the labels and a typing search hint, and leaving folds it; pinned open, the trip card moves aside, labels show, the pill becomes a capsule under Trip, and it is remembered',
+  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering unfolds it over the picture as a floating layer (the page does not move but dims a little, the panel nearly opaque, the pin button inside it) with the labels and a typing search hint, and leaving folds it; pinned open, the trip card moves aside, labels show, the pill becomes a capsule under Trip, and it is remembered',
     !nv0.open && nv0.rail === '84px' && nv0.on === 'trip' && nv0.pillOn && nv0.pillW <= 48 && nv0.fold === 'false'
-    && peek.peek && peek.w > 200 && peek.rail === '84px' && peek.feat === nv0.feat && peek.label === 1 && /^(Search places…|[A-Z][\w -]*)\/?$/.test(peek.typed) && !unpeek.peek && unpeek.w < 80
+    && peek.peek && peek.w > 200 && peek.rail === '84px' && peek.feat === nv0.feat && peek.label === 1 && /^(Search places…|[A-Z][\w -]*)\/?$/.test(peek.typed) && !unpeek.peek && unpeek.w < 80 && peek.foldIn && peek.alpha >= 0.9 && peek.dim > 0.9 && unpeek.dim < 0.05
     && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true', JSON.stringify({ nv0, peek, unpeek, nv1 }));
 
   // the other views, Support, and back to the GIS dashboard
