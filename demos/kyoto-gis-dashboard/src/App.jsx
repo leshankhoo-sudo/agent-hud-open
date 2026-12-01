@@ -1319,7 +1319,6 @@ function RouteCard({ sel, origin, res, mode, picking, locErr, onMode, onPick, on
         <h3>Route</h3>
         <div className="seg sm modes" role="radiogroup" aria-label="Travel mode">
           {MODES.map((x) => <button key={x.key} type="button" role="radio" aria-checked={mode === x.key} className={mode === x.key ? 'on' : ''} onClick={() => onMode(x.key)}>{x.label}</button>)}
-          <button type="button" disabled title={TRANSIT_NOTE} aria-label={`Transit: ${TRANSIT_NOTE}`}>Transit</button>
         </div>
       </div>
       <ol className="rt-ends">
@@ -1327,6 +1326,7 @@ function RouteCard({ sel, origin, res, mode, picking, locErr, onMode, onPick, on
         <li className="e"><i aria-hidden="true" /><span className="k">To</span><b lang="ja">{isStart ? '—' : sel.label}</b></li>
       </ol>
       {!origin && <p className="xs">Choose a start to draw the route.</p>}
+      <p className="xs muted rt-transit">{TRANSIT_NOTE}</p>
       {isStart && <p className="xs">This place is the start. Select a destination on the map or in Explore.</p>}
       {res?.status === 'loading' && <p className="xs rt-load"><span className="spin" aria-hidden="true" />Getting the route from {ROUTE_SERVICE.host}…</p>}
       {res?.status === 'error' && (

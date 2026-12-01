@@ -5,6 +5,7 @@ import { ATTRACTION_CATS, TRANSPORT_TYPES } from './lib/data.js';
 import { addTransitIcons } from './lib/icons.js';
 import { addLandmarkImages } from './lib/landmarks.js';
 import { themeOf } from './lib/theme.js';
+import { createMuniCallouts, muniStats } from './lib/muniCallouts.js';
 
 // Basemaps, no API key. See README for usage terms.
 // "night" is a vector basemap (OpenFreeMap, OSM data) drawn in our own style, with only a few town names so
@@ -282,10 +283,16 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
       const token = ++K.token;
       const on = !!coverage?.on;
       for (const l of COV_LAYERS) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+      // the callouts (municipality names and record counts on leader lines); made once, on first use
+      if (on && !K.mc && data?.pointMuni) K.mc = createMuniCallouts(map, muniStats(data));
+      if (!on) K.mc?.hide();
       if (!on || !map.getLayer('cov-line')) return;
       const reduce = prefersReducedMotion();
+      const wide = map.getContainer().clientWidth >= 700;
       const start = () => {
         if (token !== K.token) return;
+        // the lines start while the boundaries are still being drawn, north first
+        K.mc?.show(reduce ? 0 : 1100, reduce);
         if (reduce) { setCoverageProgress(map, themeOf(latest.current.theme), 1); return; }
         const t0 = performance.now(), dur = 3400;
         const frame = (now) => {
@@ -298,11 +305,13 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
       };
       setCoverageProgress(map, themeOf(latest.current.theme), 0);
       // bring the whole covered area into view first when it is not already
+      // (with room at the sides for the two columns of callouts on a wide map)
       const bb = coverage.bbox;
       const v = map.getBounds();
       const inView = bb && v.getWest() <= bb[0] && v.getSouth() <= bb[1] && v.getEast() >= bb[2] && v.getNorth() >= bb[3];
-      if (bb && !inView) {
-        map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 30, pitch: 0, bearing: 0, duration: reduce ? 0 : 1600, essential: true });
+      if (bb && (!inView || (wide && K.mc))) {
+        const pad = wide && K.mc ? { top: 40, bottom: 40, left: 200, right: 200 } : 30;
+        map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad, pitch: 0, bearing: 0, duration: reduce ? 0 : 1600, essential: true });
         if (reduce) start(); else map.once('moveend', start);
       } else start();
     };

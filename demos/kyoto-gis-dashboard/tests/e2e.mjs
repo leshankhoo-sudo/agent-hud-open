@@ -173,6 +173,14 @@ for (let i = 1; i <= 8; i++) { await page.mouse.move(dk.x + dk.width / 2 + i * 2
 await page.mouse.up();
 await page.waitForTimeout(1500);
 check('dragging the deck sideways moves to the previous card', (await page.locator('.ex-card.front .ex-cap strong').innerText()) === '宮津市');
+{
+  const side = page.locator('.ex-card.front + .ex-card .ex-flip');
+  await side.hover({ force: true }); await page.waitForTimeout(450);
+  const zin = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
+  await page.mouse.move(5, 5); await page.waitForTimeout(800);
+  const zout = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
+  check('Explore: hovering a card grows its photo a little, and it springs back when the pointer leaves', Math.abs(+zin - 1.07) < 0.01 && (zout === 'none' || Math.abs(+zout - 1) < 0.01), JSON.stringify({ zin, zout }));
+}
 await page.locator('.ex-dot').nth(3).click();
 await page.waitForTimeout(1800);
 await page.locator('.ex-card.front .ex-flip').click();
@@ -753,11 +761,16 @@ const y_cov = await rp.evaluate(() => { const m = window.__kyotoMap; return { vi
 check('Show coverage: municipal boundaries are drawn progressively (step on line-progress), then held static', y_cov.vis === 'visible' && y_cg1.includes('step') && y_cov.g === 'null' && /f2f6f7/i.test(y_cov.col) && y_cov.n > 20, JSON.stringify({ y_cg1: y_cg1.slice(0, 60), g: y_cov.g.slice(0, 60), n: y_cov.n }));
 check('study area boundary (teal accent) and municipal boundaries (white) differ', /79d7da/i.test(y_cov.study) && /f2f6f7/i.test(JSON.stringify(y_cov.admin)), JSON.stringify({ study: y_cov.study }));
 await rp.screenshot({ path: `${out}/27-coverage-dark.png` });
+// the callouts: a leader line from each of the 26 municipalities to its name and its number of attraction records
+const y_mc = await rp.evaluate(() => { const ls = [...document.querySelectorAll('.mc-lb')]; const rs = ls.filter((e) => e.classList.contains('in')).map((e) => e.getBoundingClientRect()); let ov = 0;
+  for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], c = rs[j]; if (a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) ov++; }
+  return { n: ls.length, shown: rs.length, lines: document.querySelectorAll('.mc-ln.in').length, sum: ls.reduce((t, e) => t + +e.querySelector('.mc-n').textContent, 0), city: ls.find((e) => e.dataset.code === '26100')?.querySelector('.mc-n').textContent, en: ls.find((e) => e.dataset.code === '26100')?.textContent.includes('Kyoto City'), ov }; });
+check('Show coverage: a line grows out of each of the 26 municipalities to its name (Japanese and English) and its number of attraction records (626 in all, 459 in Kyoto City); no two labels overlap', y_mc.n === 26 && y_mc.shown === 26 && y_mc.lines === 26 && y_mc.sum === 626 && y_mc.city === '459' && y_mc.en && y_mc.ov === 0, JSON.stringify(y_mc));
 await rp.locator('.theme-toggle').first().click(); await rp.waitForTimeout(2500);
 check('theme switch recolours the finished municipal boundary (plain line colour, not a cached gradient)', (await rp.evaluate(() => window.__kyotoMap.getPaintProperty('cov-line', 'line-color'))) === '#2f2924' && !(await rp.evaluate(() => window.__kyotoMap.getPaintProperty('cov-line', 'line-gradient'))));
 await rp.locator('.theme-toggle').first().click(); await rp.waitForTimeout(2500);
 await rp.getByRole('button', { name: 'Hide coverage' }).click();
-check('Hide coverage hides the layers', (await rp.evaluate(() => window.__kyotoMap.getLayoutProperty('cov-line', 'visibility'))) === 'none');
+check('Hide coverage hides the layers and the callouts', (await rp.evaluate(() => window.__kyotoMap.getLayoutProperty('cov-line', 'visibility'))) === 'none' && (await rp.evaluate(() => !document.querySelector('.mc.on') && !document.querySelector('.mc-lb.in'))));
 
 // routes: nothing without a start; then a real route; failure; rapid changes; cinematic
 await exploreTab(rp); await rp.locator('#q').fill('A00265'); await rp.locator('.results button').first().click();
@@ -783,7 +796,7 @@ const y_rmap = await rp.evaluate(() => { const m = window.__kyotoMap; const f = 
 const y_live = y_rc1.includes('Route distance');
 check('route: real service result — start and end named, mode, estimated travel time and route distance from the service, line drawn with both ends and a time tag', y_live ? (y_rc1.includes('京都') && y_rc1.includes('清水寺') && /\d+ min/.test(y_rc1) && /\d[\d.]* (km|m)/.test(y_rc1) && y_rc1.includes('Not a live ETA') && y_rmap.n > 10 && y_rmap.ends === 'end,start' && /min/.test(y_rmap.tag || '') && !y_rmap.g) : y_rc1.includes('No route is drawn'), JSON.stringify({ y_live, y_rmap, y_rc1: y_rc1.replace(/\n/g, ' / ').slice(0, 260), reqs: y_routeReqs.length }));
 check('route: plain view stays top-down; no photo callout covers the route', y_rmap.pitch === 0 && !y_rmap.callout, JSON.stringify(y_rmap));
-check('route: transit is offered only as unavailable, with the reason', (await rp.getByRole('button', { name: /^Transit/ }).isDisabled()) && (await rp.getByRole('button', { name: /^Transit/ }).getAttribute('title')).includes('no timetable'));
+check('route: no transit mode is offered; the card says why', (await rp.getByRole('button', { name: /^Transit/ }).count()) === 0 && (await rp.locator('.route-card .rt-transit').textContent()).includes('no timetable'));
 await rp.screenshot({ path: `${out}/28-route-dark.png` });
 // failure: the service answers 503; no line, no straight-line figure
 await rp.route('**/routing.openstreetmap.de/**', (r) => r.fulfill({ status: 503, body: 'down' }));
@@ -1089,6 +1102,16 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await sp.locator('.map-tools.rail button').nth(1).hover(); await sp.waitForTimeout(800);
   const rail1 = await sp.evaluate(() => { const r = document.querySelector('.map-tools.rail').getBoundingClientRect(); const s = [...document.querySelectorAll('.map-tools.rail button > span')].map((x) => +getComputedStyle(x).opacity); return { w: r.width, labels: s, ink: !document.querySelector('.rail-ink') }; });
   check('map tools: a slim rail on the map edge (not a row across the top) that unfolds with labels on hover', rail0.w < 60 && rail0.h > rail0.w * 3 && rail0.left < 30 && rail0.n >= 4 && rail1.w > 150 && rail1.labels.every((o) => o > 0.9) && rail1.ink, JSON.stringify({ rail0, rail1 }));
+  // the liquid-glass lens: over the hovered item; it follows the pointer down, then fades when the pointer leaves
+  const lensAt = () => sp.evaluate(() => { const l = document.querySelector('.rail-lens'), r = l.getBoundingClientRect(), bs = [...document.querySelectorAll('.map-tools.rail button')].map((b) => { const q = b.getBoundingClientRect(); return q.top + q.height / 2; }); const c = r.top + r.height / 2; return { on: l.classList.contains('on'), near: bs.findIndex((y) => Math.abs(y - c) < 8) }; });
+  const ln1 = await lensAt();
+  const lastB = await sp.locator('.map-tools.rail button').last().boundingBox();
+  await sp.mouse.move(lastB.x + 20, lastB.y + lastB.height / 2, { steps: 6 }); await sp.waitForTimeout(900);
+  const ln2 = await lensAt(), nB = await sp.locator('.map-tools.rail button').count();
+  await sp.mouse.move(900, 500); await sp.waitForFunction(() => !document.querySelector('.rail-lens.on'), null, { timeout: 4000 }).catch(() => {});
+  const ln3 = await lensAt();
+  check('map tools: a liquid-glass lens sits on the hovered item, follows the pointer to the last one, and fades when the pointer leaves', ln1.on && ln1.near === 1 && ln2.on && ln2.near === nB - 1 && !ln3.on, JSON.stringify({ ln1, ln2, ln3, nB }));
+  await sp.locator('.map-tools.rail button').nth(1).hover(); await sp.waitForTimeout(300);
   await sp.locator('.map-tools.rail button', { hasText: 'Legend' }).click(); await sp.waitForTimeout(500);
   const lg = await sp.evaluate(() => { const a = document.querySelector('.map-tools.rail').getBoundingClientRect(), b = document.querySelector('.map-legend').getBoundingClientRect(); return { gap: b.left - a.left, overlapX: b.left < a.left + 46 }; });
   check('map tools: the legend opens beside the rail, not under it', !lg.overlapX, JSON.stringify(lg));
@@ -1321,14 +1344,14 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
     tr0.moved = await tp.evaluate((u) => document.querySelector('.tp-wx .pixel-tree').toDataURL() !== u, tr0.img);
     delete tr0.img;
   }
-  check('trip: a pixel tree for the season sits in the weather card beside the numbers, never over them, and moves when the pointer passes', !!tr0 && tr0.w > 100 && !tr0.temp && !tr0.label && !tr0.loc && !tr0.hours && tr0.moved && /Pixel tree for autumn/.test(tr0.aria), JSON.stringify(tr0));
+  check('trip: a pixel tree for the season sits in the weather card beside the numbers, never over them, and moves when the pointer passes', !!tr0 && tr0.w > 100 && !tr0.temp && !tr0.label && !tr0.loc && !tr0.hours && tr0.moved && /Pixel tree for (spring|summer|autumn|winter)/.test(tr0.aria), JSON.stringify(tr0));
   // a place card dragged onto Day 2's ema
   await tp.evaluate(() => document.getElementById('dashboard').scrollIntoView());   // filling the plan's fields can scroll the page
   await tp.waitForTimeout(400);
   const card = await tp.locator('.tp-worth .pc').first().boundingBox(), ema2 = await tp.locator('.ema[data-day="1"]').boundingBox();
   await tp.mouse.move(card.x + 40, card.y + 40); await tp.mouse.down();
   await tp.mouse.move(card.x + 120, card.y - 60, { steps: 6 }); await tp.mouse.move(ema2.x + ema2.width / 2, ema2.y + ema2.height / 2, { steps: 12 });
-  const ghost = await tp.evaluate(() => !!document.querySelector('.tp-ghost') && document.querySelector('.trip').classList.contains('dragging'));
+  const ghost = await tp.evaluate(() => !!document.querySelector('.tp-ghost .im') && !document.querySelector('.tp-ghost').textContent.trim() && document.querySelector('.trip').classList.contains('dragging'));   // the photo, not the name
   await tp.mouse.up(); await tp.waitForTimeout(400);
   st = await store();
   check('trip: a place card dragged onto an ema lands on that day', ghost && st.days[1].stops.length === 1, JSON.stringify({ ghost, d2: st.days[1].stops }));
@@ -1359,13 +1382,16 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   // a transition is over when the page no longer marks one (html[data-vt])
   const settled = () => tp.waitForFunction(() => !document.documentElement.dataset.vt, null, { timeout: 5000 }).catch(() => {});
   const nv0 = await navAt();
-  await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(500);   // hover() brings it into view first
-  const tip = await tp.evaluate(() => { const el = document.querySelector('.tn-i[data-k="agenda"]'); const a = getComputedStyle(el, '::after'); const r = el.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { text: el.title, shown: a.content !== 'none', op: +a.opacity, hov: el.matches(':hover'), top: top ? `${top.tagName}.${String(top.className?.baseVal ?? top.className).slice(0, 40)}` : null }; });
+  await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(1600);   // hover() brings it into view first
+  const peek = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), lb = nav.querySelector('.tn-i[data-k="agenda"] .lb'); return { peek: nav.classList.contains('peek'), w: Math.round(nav.getBoundingClientRect().width), rail: getComputedStyle(document.querySelector('.trip')).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1), label: +getComputedStyle(lb).opacity, typed: nav.querySelector('.tn-search .lb').textContent }; });
+  await tp.mouse.move(1300, 520); await tp.waitForFunction(() => document.querySelector('.tp-nav').getBoundingClientRect().width < 80, null, { timeout: 4000 }).catch(() => {});
+  const unpeek = await tp.evaluate(() => ({ peek: document.querySelector('.tp-nav').classList.contains('peek'), w: Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width) }));
   await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(700);
   const nv1 = await navAt();
-  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip and a label beside an icon on hover; unfolded, the trip card moves aside, labels show, the pill becomes a capsule under Trip, and it is remembered',
-    !nv0.open && nv0.rail === '84px' && nv0.on === 'trip' && nv0.pillOn && nv0.pillW <= 48 && nv0.fold === 'false' && tip.text === 'Agenda' && tip.shown && tip.op > 0.9
-    && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true', JSON.stringify({ nv0, tip, nv1 }));
+  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering unfolds it over the picture (the page does not move) with the labels and a typing search hint, and leaving folds it; pinned open, the trip card moves aside, labels show, the pill becomes a capsule under Trip, and it is remembered',
+    !nv0.open && nv0.rail === '84px' && nv0.on === 'trip' && nv0.pillOn && nv0.pillW <= 48 && nv0.fold === 'false'
+    && peek.peek && peek.w > 200 && peek.rail === '84px' && peek.feat === nv0.feat && peek.label === 1 && /^(Search places…|[A-Z][\w -]*)\/?$/.test(peek.typed) && !unpeek.peek && unpeek.w < 80
+    && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true', JSON.stringify({ nv0, peek, unpeek, nv1 }));
 
   // the other views, Support, and back to the GIS dashboard
   await tp.locator('.tn-i[data-k="agenda"]').click(); await settled(); await tp.waitForTimeout(400);

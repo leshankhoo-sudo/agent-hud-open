@@ -749,6 +749,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     if (k === 'ask') { onAsk?.(); return; }
     if (k === 'back') onClose();
   };
+  const hint = useTypingHint(!query && sheet !== 'add');
   const placesN = trip.days.reduce((s, x) => s + x.stops.length, 0);
   const sub = isPlanned ? `${NUM[trip.days.length] || trip.days.length} ${seasonWord(trip.days[0].date)} day${trip.days.length > 1 ? 's' : ''}` : 'Not planned yet';
   const hour = Math.floor(nowTokyoMin() / 60);
@@ -763,7 +764,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
       </header>
       <div className="tp-tools">
         <label className="tp-search"><Ic k="search" /><span className="sr-only">Search places to add</span>
-          <input type="search" placeholder="Search places…" value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value) setSheet('add'); }} onFocus={() => query && setSheet('add')} />
+          <input type="search" placeholder={hint ? `Try “${hint}”` : 'Search places…'} value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value) setSheet('add'); }} onFocus={() => query && setSheet('add')} />
         </label>
         <button type="button" className="tp-bell" onClick={() => setSheet(sheet === 'notes' ? null : 'notes')} aria-expanded={sheet === 'notes'} aria-label={`Plan notes (${notes.length})`}><Ic k="bell" s={22} />{notes.length > 0 && <i />}</button>
       </div>
@@ -902,7 +903,11 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
         </div></div>
       )}
       {sheet === 'help' && <Help onClose={() => setSheet(null)} onAsk={onAsk} onReset={() => { setTrip(TP.emptyTrip()); legCache.clear(); setActive(0); setPlanner(null); setSheet(null); say('Your plan was cleared.'); }} />}
-      {drag?.moved && <div className="tp-ghost" style={{ left: drag.x, top: drag.y }}>{info(drag.id)?.name}</div>}
+      {drag?.moved && (() => { const q = info(drag.id); return (
+        <div className={'tp-ghost' + (q?.photo ? '' : ' none')} style={{ left: drag.x, top: drag.y }} aria-label={q?.name}>
+          {q?.photo ? <span className="im" style={{ backgroundImage: `url("${BASE}${q.photo.src}")` }} /> : <span className="im"><Ic k="house" s={26} /></span>}
+        </div>
+      ); })()}
       {toast && <p className="tp-toast" role="status">{toast}</p>}
     </section>
   );
@@ -1127,9 +1132,41 @@ function viewTransition(kind, change) {
   vt.finished.finally(() => { if (html.dataset.vt === kind) delete html.dataset.vt; });
 }
 
+// the search slot types a few place names in and out, to show what it is for (only while it can be seen)
+const HINTS = ['Kiyomizu-dera', 'Fushimi Inari', 'Arashiyama', 'Kinkaku-ji', 'Uji'];
+function useTypingHint(active) {
+  const [t, setT] = useState('');
+  useEffect(() => {
+    if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) { setT(''); return undefined; }
+    let k = 0, n = 0, dir = 1, timer;
+    const tick = () => {
+      const word = HINTS[k % HINTS.length];
+      n += dir; setT(word.slice(0, n));
+      let wait = dir > 0 ? 70 + Math.random() * 50 : 32;
+      if (dir > 0 && n >= word.length) { dir = -1; wait = 1500; }
+      else if (dir < 0 && n <= 0) { dir = 1; k++; wait = 380; }
+      timer = setTimeout(tick, wait);
+    };
+    timer = setTimeout(tick, 600);
+    return () => clearTimeout(timer);
+  }, [active]);
+  return t;
+}
+
+
 function TripNav({ open, onToggle, view, onPick, notes }) {
   const nav = useRef(null);
   const [pill, setPill] = useState(null);   // where the "you are here" pill sits: { y, h }
+  // hovering (or keyboard focus inside) unfolds it over the picture, without pushing anything; the button pins it
+  // open (then it pushes the page aside). A short delay each way, so passing over it does nothing.
+  const [peek, setPeek] = useState(false);
+  const hov = useRef(0);
+  const fine = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const enter = () => { if (!fine()) return; clearTimeout(hov.current); hov.current = setTimeout(() => setPeek(true), 90); };
+  const leave = () => { clearTimeout(hov.current); hov.current = setTimeout(() => setPeek(false), 260); };
+  useEffect(() => () => clearTimeout(hov.current), []);
+  const shown = open || peek;
+  const typed = useTypingHint(shown);
   useLayoutEffect(() => {
     const el = nav.current?.querySelector(`[data-k="${view}"]`);
     if (!el) return;
@@ -1138,17 +1175,18 @@ function TripNav({ open, onToggle, view, onPick, notes }) {
   }, [view, open]);
   let i = 0;
   return (
-    <div className={'tn-wrap' + (open ? ' open' : '')}>
-      <nav ref={nav} className={'tp-nav' + (open ? ' open' : '')} aria-label="Trip planner">
+    <div className={'tn-wrap' + (open ? ' open' : '') + (peek && !open ? ' peek' : '')} onPointerEnter={enter} onPointerLeave={leave}
+      onFocus={() => { clearTimeout(hov.current); setPeek(true); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); }}>
+      <nav ref={nav} className={'tp-nav' + (open ? ' open' : '') + (peek && !open ? ' peek' : '')} aria-label="Trip planner">
         {pill && <span className="tn-pill" aria-hidden="true" style={{ translate: `0 ${pill.y}px`, height: pill.h }} />}
-        <button type="button" className="tn-i tn-search" data-k="search" onClick={() => onPick('search')} title={open ? undefined : 'Search places'}>
-          <Ic k="search" s={19} /><span className="lb" style={{ '--i': i++ }}>Search places…</span><kbd className="lb" style={{ '--i': i }}>/</kbd>
+        <button type="button" className="tn-i tn-search" data-k="search" onClick={() => onPick('search')} aria-label="Search places">
+          <Ic k="search" s={19} /><span className="lb" style={{ '--i': i++ }} aria-hidden="true">{typed ? <>{typed}<i className="tn-caret" /></> : 'Search places…'}</span><kbd className="lb" style={{ '--i': i }}>/</kbd>
         </button>
         {NAV.map(([sec, items]) => (
           <div key={sec} className="tn-sec">
-            <p className="tn-h" aria-hidden={!open}><span className="lb" style={{ '--i': i++ }}>{sec}</span></p>
+            <p className="tn-h" aria-hidden={!shown}><span className="lb" style={{ '--i': i++ }}>{sec}</span></p>
             {items.map(([k, ic, lb]) => (
-              <button key={k} type="button" data-k={k} className={'tn-i' + (view === k ? ' on' : '')} aria-current={view === k ? 'page' : undefined} onClick={() => onPick(k)} title={open ? undefined : lb}>
+              <button key={k} type="button" data-k={k} className={'tn-i' + (view === k ? ' on' : '')} aria-current={view === k ? 'page' : undefined} onClick={() => onPick(k)} style={{ '--i': i }}>
                 <Ic k={ic} s={20} /><span className="lb" style={{ '--i': i++ }}>{lb}</span>
                 {k === 'notes' && notes > 0 && <i className="tn-badge" aria-label={`${notes} notes`}>{notes}</i>}
               </button>
@@ -1156,7 +1194,7 @@ function TripNav({ open, onToggle, view, onPick, notes }) {
           </div>
         ))}
       </nav>
-      <button type="button" className="tn-fold" onClick={onToggle} aria-expanded={open} aria-label={open ? 'Fold the menu' : 'Unfold the menu'} title={open ? 'Fold the menu' : 'Unfold the menu'}>
+      <button type="button" className="tn-fold" onClick={() => { setPeek(false); onToggle(); }} aria-expanded={open} aria-label={open ? 'Unpin the menu' : 'Pin the menu open'} title={open ? 'Unpin the menu' : 'Pin the menu open'}>
         <Ic k="chev" s={14} strokeWidth="2.6" />
       </button>
     </div>
