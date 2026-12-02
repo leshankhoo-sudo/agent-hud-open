@@ -315,11 +315,13 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
         K.raf = requestAnimationFrame(frame);
       };
       setCoverageProgress(map, themeOf(latest.current.theme), 0);
-      // bring the whole covered area into view first (room on the left for the map tools, at the bottom for the key)
+      // bring the whole covered area into view first: room on the left for the map tools, and for the key at the
+      // top right (on a wide map it sits over the sea; on a narrow one the prefecture fills the width, so the
+      // map leaves a band for it at the top)
       const bb = coverage.bbox;
       if (bb) {
         const wide = map.getContainer().clientWidth >= 700;
-        const pad = wide ? { top: 30, bottom: 64, left: 76, right: 30 } : { top: 20, bottom: 64, left: 20, right: 20 };
+        const pad = wide ? { top: 30, bottom: 30, left: 76, right: 30 } : { top: 96, bottom: 24, left: 20, right: 20 };
         map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad, pitch: 0, bearing: 0, duration: reduce ? 0 : 1600, essential: true });
         if (reduce) start(); else map.once('moveend', start);
       } else start();
