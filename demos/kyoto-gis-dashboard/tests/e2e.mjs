@@ -1321,7 +1321,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   }));
   await tp.screenshot({ path: `${out}/20-trip-empty.png` });
   check('trip: "Plan your trip" in the panel switches the whole dashboard behind shoji doors; not planned yet, the ema are pinned on the board with a hint', doors && e0.hidden === 'hidden' && !e0.photo && e0.pinned === 4 && e0.add === 1 && e0.hint && e0.sub === 'Not planned yet', JSON.stringify(e0));
-  check('trip: the sidebar (folded at first) has Search, Trip, Agenda, Trip map, Plan notes, Help, Ask the atlas, Dashboard; dock is Play day, hours, +, Best order, Export; the atlas house at the bottom left in place of Support; popular places have photos', JSON.stringify(e0.rail) === JSON.stringify(['search', 'trip', 'agenda', 'map', 'notes', 'help', 'ask', 'back']) && e0.folded && e0.dock.length === 5 && /Play day/.test(e0.dock[0]) && /Best order/.test(e0.dock[3]) && /Export/.test(e0.dock[4]) && e0.support === 'hidden' && e0.house && e0.cards.length === 4 && e0.cards.every(Boolean) && /Popular in/.test(e0.title), JSON.stringify(e0));
+  check('trip: the sidebar (folded at first) has Search, Trip, Agenda, Trip map, Gallery, Plan notes, Help, Ask the atlas, Dashboard; dock is Play day, hours, +, Best order, Export; the atlas house at the bottom left in place of Support; popular places have photos', JSON.stringify(e0.rail) === JSON.stringify(['search', 'trip', 'agenda', 'map', 'gallery', 'notes', 'help', 'ask', 'back']) && e0.folded && e0.dock.length === 5 && /Play day/.test(e0.dock[0]) && /Best order/.test(e0.dock[3]) && /Export/.test(e0.dock[4]) && e0.support === 'hidden' && e0.house && e0.cards.length === 4 && e0.cards.every(Boolean) && /Popular in/.test(e0.title), JSON.stringify(e0));
 
   // an ema opens its day's strip (a thread runs from the ema, the trip card steps aside); the "+" ema adds a day
   await tp.locator('.ema.add').click();
@@ -1463,6 +1463,99 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await tp.keyboard.press('Escape'); await tp.waitForTimeout(300);
   check('trip sidebar: Search opens the search panel with its field ready and the places listed; so does the / key', srch.open && srch.focus === 'Search places' && srch.n > 20 && slash, JSON.stringify({ srch, slash }));
 
+  // ---- the gallery (TripGallery.jsx): a corridor per room, the places with a real photo on both walls ----
+  {
+    const gst = () => tp.evaluate(() => ({ gal: !!document.querySelector('.tp-gal'), side: document.querySelector('.tp-side') ? getComputedStyle(document.querySelector('.tp-side')).display : 'gone', room: document.querySelector('.gal-pill span')?.textContent,
+      frames: document.querySelectorAll('.gframe').length, past: document.querySelector('.gal-ui.past b')?.textContent, cnt: document.querySelector('.gal-ui.past .cnt')?.textContent, tf: document.querySelector('.gal-world')?.style.transform,
+      looking: !!document.querySelector('.tp-gal.looking'), on: document.querySelector('.gframe.on')?.dataset.id || null, card: document.querySelector('.gal-card h4')?.textContent || null, noren: document.querySelector('.gal-noren')?.className, title: document.querySelector('.gal-title h3')?.textContent }));
+    const idx = (c) => parseInt(c || '0', 10);
+    await tp.locator('.tn-i[data-k="gallery"]').click(); await tp.waitForTimeout(1800);
+    const g0 = await gst();
+    await tp.screenshot({ path: `${out}/20g-gallery.png` });
+    check('gallery: Gallery in the sidebar opens a corridor in the middle and right columns (the side cards hide), the first room is Kyoto City · Temples with its 78 pictures, only the nearest ones in the page, its curtain parted',
+      g0.gal && g0.side === 'none' && g0.room === 'Kyoto City · Temples' && g0.cnt === '1 / 78' && g0.frames >= 6 && g0.frames <= 20 && /open/.test(g0.noren) && /TEMPLES/i.test(g0.title), JSON.stringify(g0));
+    const sb = await tp.locator('.gal-stage').boundingBox();
+    await tp.mouse.move(sb.x + sb.width / 2, sb.y + sb.height * 0.3);
+    for (let i = 0; i < 5; i++) { await tp.mouse.wheel(0, 260); await tp.waitForTimeout(60); }
+    await tp.waitForTimeout(1400);
+    const g1 = await gst();
+    await tp.keyboard.press('ArrowRight'); await tp.waitForTimeout(900); await tp.keyboard.press('ArrowRight'); await tp.waitForTimeout(1300);
+    const g2 = await gst();
+    await tp.keyboard.press('ArrowLeft'); await tp.waitForTimeout(1300);
+    const g3 = await gst();
+    check('gallery: scrolling walks along the corridor (the picture being walked past and its number change); → steps on to a later picture, ← back',
+      idx(g1.cnt) > 1 && g1.past !== g0.past && idx(g2.cnt) > idx(g1.cnt) && idx(g3.cnt) === idx(g2.cnt) - 1 && g2.tf !== g0.tf, JSON.stringify({ g1: [g1.cnt, g1.past], g2: [g2.cnt, g2.past], g3: [g3.cnt, g3.past] }));
+    // look closer at a picture in view, then open its card
+    const pick = await tp.evaluate(() => {
+      const st = document.querySelector('.gal-stage').getBoundingClientRect();
+      for (const el of document.querySelectorAll('.gframe')) {
+        const b = el.querySelector('.mat').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+        if (b.width > 60 && x > st.left + 60 && x < st.right - 60 && y > st.top + 60 && y < st.bottom - 60 && el.contains(document.elementFromPoint(x, y))) return { x, y, id: el.dataset.id, name: el.querySelector('.glab b').textContent };
+      }
+      return null;
+    });
+    await tp.mouse.click(pick.x, pick.y); await tp.waitForTimeout(1500);
+    const g4 = await gst();
+    const fit = await tp.evaluate(() => { const st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect(), l = document.querySelector('.gframe.on .glab').getBoundingClientRect(); return { w: Math.round(m.width), top: m.top >= st.top + 50, bottom: l.bottom <= st.bottom - 30, mid: Math.abs((m.left + m.right) / 2 - (st.left + st.right) / 2) < 40, open: !!document.querySelector('.gframe.on .glab .open') }; });
+    await tp.screenshot({ path: `${out}/20h-gallery-look.png` });
+    check('gallery: a click on a picture turns to face it ("look closer"): bigger, in the middle, with its label and an "Open the card" hint, between the controls and the bottom line',
+      !!pick && g4.looking && g4.on === pick.id && fit.w > 300 && fit.top && fit.bottom && fit.mid && fit.open && g4.past === pick.name, JSON.stringify({ pick, g4: [g4.on, g4.tf, g4.past], fit }));
+    const on = await tp.locator('.gframe.on .mat').boundingBox();
+    await tp.mouse.click(on.x + on.width / 2, on.y + on.height / 2); await tp.waitForTimeout(1200);
+    const cd = await tp.evaluate(() => { const c = document.querySelector('.gal-card'), st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect();
+      return c && { name: c.querySelector('h4').textContent, ja: c.querySelector('.ja')?.textContent || '', meta: c.querySelector('.meta').textContent, cr: c.querySelector('.cr').textContent, commons: c.querySelector('.cr a')?.href || '', facts: [...c.querySelectorAll('dt')].map((d) => d.textContent), add: c.querySelector('.tp-btn')?.textContent || c.querySelector('.added')?.textContent, map: !!c.querySelector(':scope > .lnk'), photo: /url\(/.test(c.querySelector('.ph').style.backgroundImage),
+        beside: m.right <= c.getBoundingClientRect().left + 8 && m.left >= st.left }; });
+    await tp.screenshot({ path: `${out}/20i-gallery-card.png` });
+    check('gallery: a second click opens the place card beside the picture: photo with its credit, licence and Commons page, name, kind and area, the nearest bus stop or station, "Add to Day 1" (no trip-map link while the place is not in the trip)',
+      cd && cd.name === pick.name && cd.photo && /Photo: .+ · CC|Photo: .+ · Public|Photo: .+ · /.test(cd.cr) && /commons\.wikimedia\.org/.test(cd.commons) && /·/.test(cd.meta) && /^Add to Day \d/.test(cd.add) && !cd.map && cd.beside, JSON.stringify(cd));
+    const dayN = idx((cd?.add || '').replace(/\D+/g, ' ').trim());
+    await tp.locator('.gal-card .tp-btn').click(); await tp.waitForTimeout(800);
+    const tr = await tp.evaluate(() => ({ tray: document.querySelector('.gal-tray header b')?.textContent, items: [...document.querySelectorAll('.gal-tray li span')].map((x) => x.textContent), added: document.querySelector('.gal-card .added')?.textContent, tag: document.querySelector('.gframe.on .tag')?.textContent, link: document.querySelector('.gal-tray .lnk')?.textContent, map: document.querySelector('.gal-card > .lnk')?.textContent || '' }));
+    const stG = await store();
+    check('gallery: Add to Day puts the place in that day (saved), the card says it is in the day, a tray shows the day\'s places, the picture gets a Day sticker, and the card can now show it on the trip map',
+      stG.days[dayN - 1]?.stops.some((x) => x.id === pick.id) && tr.tray === `Day ${dayN}` && tr.items.includes(pick.name) && tr.added === `In Day ${dayN}` && tr.tag === `Day ${dayN}` && /Open Day \d in the planner/.test(tr.link) && /Show on the trip map/.test(tr.map), JSON.stringify({ tr, dayN }));
+    await tp.keyboard.press('Escape'); await tp.waitForTimeout(500);
+    const e1 = await gst();
+    await tp.keyboard.press('Escape'); await tp.waitForTimeout(1300);
+    const e2 = await gst();
+    check('gallery: Esc closes the card, a second Esc steps back from the wall into the corridor (the planner stays on the gallery)', !e1.card && e1.looking && !e2.looking && !e2.on && e2.gal, JSON.stringify({ e1: [e1.card, e1.looking], e2: [e2.looking, e2.tf] }));
+    // the rooms: a list of all eleven; choosing one closes a curtain in its colour, and it opens on the new room
+    await tp.locator('.gal-rooms .gal-pill').click(); await tp.waitForTimeout(300);
+    const menu = await tp.evaluate(() => [...document.querySelectorAll('.gal-menu li')].map((l) => [l.querySelector('b').textContent, +l.querySelector('em').textContent]));
+    const ub = await tp.locator('.gal-menu button', { hasText: 'Uji' }).boundingBox();
+    await tp.mouse.click(ub.x + ub.width / 2, ub.y + ub.height / 2); await tp.waitForTimeout(200);
+    const nr = await tp.evaluate(() => ({ cls: document.querySelector('.gal-noren').className, text: document.querySelector('.gal-noren').textContent }));
+    await tp.waitForTimeout(1600);
+    const g5 = await gst();
+    check('gallery: the room list has the eleven rooms with their picture counts (330 in all); choosing Uji closes a curtain showing Uji, which parts on the Uji room, at its entrance',
+      menu.length === 11 && menu.reduce((t, m) => t + m[1], 0) === 330 && menu[0][0] === 'Kyoto City · Temples' && /closing/.test(nr.cls) && /宇治市/.test(nr.text) && g5.room === 'Uji' && g5.cnt === '1 / 12' && /open/.test(g5.noren), JSON.stringify({ menu, nr, g5: [g5.room, g5.cnt, g5.noren] }));
+    // the corridor winds: from the entrance the door to the next room is out of sight round the last corner;
+    // walking to the end brings it into view
+    const doorSeen = () => tp.evaluate(() => { const d = document.querySelector('.gdoor'); if (!d) return false; const r = d.getBoundingClientRect(), st = document.querySelector('.gal-stage').getBoundingClientRect(); const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; return x > st.left && x < st.right && y > st.top && y < st.bottom && d.contains(document.elementFromPoint(x, y)); });
+    const yawNow = () => tp.evaluate(() => parseFloat(document.querySelector('.gal-world').style.transform.match(/rotateY\(([-\d.]+)deg\)/)[1]));
+    const d0 = await doorSeen(), yaws = [await yawNow()];
+    await tp.mouse.move(sb.x + sb.width / 2, sb.y + sb.height * 0.3);
+    for (let i = 0; i < 30; i++) { await tp.mouse.wheel(0, 300); await tp.waitForTimeout(60); if (i % 3 === 2) yaws.push(await yawNow()); }
+    await tp.waitForTimeout(1800);
+    const d1 = await doorSeen(), w8 = await tp.evaluate(() => ({ walls: document.querySelectorAll('.gw').length, floor: document.querySelectorAll('.gfl').length }));
+    await tp.screenshot({ path: `${out}/20j-gallery-door.png` });
+    check('gallery: the corridor winds (the view turns as you walk, walls and floor drawn in short pieces), and the door to the next room is out of sight from the entrance, round the last corner, coming into view at the end',
+      !d0 && d1 && Math.max(...yaws) - Math.min(...yaws) > 30 && w8.walls > 10 && w8.floor > 10, JSON.stringify({ d0, d1, yaws: yaws.map((y) => Math.round(y)), w8 }));
+    // List: the Add a place sheet showing the same room, with the places that have no photo
+    await tp.locator('.gal-seg button', { hasText: 'List' }).click(); await tp.waitForTimeout(600);
+    const li = await tp.evaluate(() => ({ sheet: !!document.querySelector('.tp-modal[aria-label="Add a place"]'), chip: document.querySelector('.tp-roomchip')?.textContent || '', n: document.querySelectorAll('.tp-modal .res li').length, seg: [...document.querySelectorAll('.tp-viewseg button')].map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')) }));
+    await tp.locator('.tp-viewseg button', { hasText: 'Gallery' }).click(); await tp.waitForTimeout(1300);
+    const g6 = await gst();
+    check('gallery: List shows the room as the Add a place list (all 19 Uji places, 7 of them without a photo); Gallery there goes back to the same room',
+      li.sheet && /Uji/.test(li.chip) && /19 places, 7 without a photo/.test(li.chip) && li.n === 19 && li.seg.join() === 'Gallery,List*' && g6.gal && g6.room === 'Uji' && !(await tp.locator('.tp-modal').count()), JSON.stringify({ li, g6: g6.room }));
+    // from the Trip view, "Walk the gallery" in the Popular strip opens it again, in the room last seen
+    await tp.locator('.tn-i[data-k="trip"]').click(); await tp.waitForTimeout(900);
+    await tp.locator('.tp-worth button.lnk', { hasText: 'Walk the gallery' }).click(); await tp.waitForTimeout(1500);
+    const g7 = await gst();
+    check('gallery: "Walk the gallery ›" in the Popular strip opens it, in the room last seen (remembered)', g7.gal && g7.room === 'Uji' && (await tp.evaluate(() => localStorage.getItem('kyoto-trip-gallery-room'))) === 'uji', JSON.stringify(g7.room));
+    await tp.locator('.tn-i[data-k="trip"]').click(); await tp.waitForTimeout(900);
+  }
+
   // the other views, Support, and back to the GIS dashboard
   await tp.locator('.tn-i[data-k="agenda"]').click(); await settled(); await tp.waitForTimeout(400);
   const nvA = await navAt();
@@ -1533,7 +1626,29 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const ph = await pp2.evaluate(() => { const t = document.querySelector('.trip'), dk = document.querySelector('.tp-dock').getBoundingClientRect(); const em = [...document.querySelectorAll('.ema')].map((e) => e.getBoundingClientRect()); return { sw: t.scrollWidth, cw: t.clientWidth, dock: dk.bottom <= innerHeight && dk.top > innerHeight - 120, emaIn: em.every((r) => r.left >= 0 && r.right <= innerWidth) }; });
   await pp2.screenshot({ path: `${out}/23-trip-phone.png` });
   check('trip, phone: one column, no sideways scroll, the dock stays at the bottom, the ema on the board are on screen', ph.sw <= ph.cw + 1 && ph.dock && ph.emaIn, JSON.stringify(ph));
+  // the gallery on a phone: a row of pictures to swipe; a picture opens its card as a sheet from the bottom
+  const gb = await pp2.locator('.tn-i[data-k="gallery"]').boundingBox();
+  await pp2.touchscreen.tap(gb.x + gb.width / 2, gb.y + gb.height / 2); await pp2.waitForTimeout(1800);
+  const gp = await pp2.evaluate(() => { const g = document.querySelector('.tp-gal'), t = document.querySelector('.trip'), st = document.querySelector('.gal-strip'), r = g.getBoundingClientRect(), c0 = document.querySelector('.gcard .mat').getBoundingClientRect(), bar = document.querySelector('.gal-ui.bar').getBoundingClientRect();
+    return { phone: g.classList.contains('phone'), stage: !!document.querySelector('.gal-stage'), cards: document.querySelectorAll('.gcard').length, top: Math.round(r.top), h: Math.round(r.height), sw: t.scrollWidth, cw: t.clientWidth, swipe: st.scrollWidth > st.clientWidth, pic: c0.height > 220 && c0.bottom <= r.bottom, bar: bar.top >= r.top && bar.right <= r.right + 1, title: getComputedStyle(document.querySelector('.gal-title')).opacity }; });
+  await pp2.screenshot({ path: `${out}/23g-gallery-phone.png` });
+  const c1 = await pp2.locator('.gcard').nth(0).boundingBox();
+  await pp2.touchscreen.tap(c1.x + Math.min(c1.width / 2, 120), c1.y + 120); await pp2.waitForTimeout(800);
+  const gpc = await pp2.evaluate(() => { const c = document.querySelector('.gal-card'), g = document.querySelector('.tp-gal'); if (!c) return null; const r = c.getBoundingClientRect(), q = g.getBoundingClientRect(); return { name: c.querySelector('h4').textContent, sheet: Math.abs(r.bottom - q.bottom) < 2 && r.left - q.left < 2 && q.right - r.right < 2 }; });
+  check('gallery, phone: a full-height panel with the room\'s controls, its title and a row of pictures to swipe (78 and the next room), no 3D corridor, no sideways page scroll; a picture opens its card as a bottom sheet',
+    gp.phone && !gp.stage && gp.cards === 79 && gp.swipe && gp.pic && gp.bar && gp.title === '1' && gp.sw <= gp.cw + 1 && gp.h >= 520 && gpc?.sheet && !!gpc.name, JSON.stringify({ gp, gpc }));
   await tph.close();
+  // with reduced motion the camera moves at once
+  const grm = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const pr = await grm.newPage();
+  await pr.goto(url); await pr.waitForSelector('.plan-entry', { timeout: 60000, state: 'attached' });
+  await pr.evaluate(() => { document.getElementById('dashboard').scrollIntoView(); document.querySelector('.plan-entry').click(); });
+  await pr.waitForSelector('.trip .tn-i[data-k="gallery"]', { timeout: 10000 }); await pr.waitForTimeout(1200);
+  await pr.locator('.tn-i[data-k="gallery"]').click(); await pr.waitForTimeout(900);
+  await pr.keyboard.press('ArrowRight');
+  const rmv = await pr.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => { const a = document.querySelector('.gal-world').style.transform; setTimeout(() => res({ a, b: document.querySelector('.gal-world').style.transform }), 600); }))));
+  check('gallery, reduced motion: a step moves the camera at once (no glide)', rmv.a === rmv.b && !/translate3d\(0px, 0px, 120px\)/.test(rmv.a), JSON.stringify(rmv));
+  await grm.close();
 }
 
 // ---------- the atlas house and the girl in a kimono (AtlasHouse.jsx) ----------

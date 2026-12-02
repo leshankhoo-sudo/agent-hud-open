@@ -1161,7 +1161,8 @@ export default function App() {
           ))}
         </>
       )}
-      <TripDashboard open={tripOpen} onShown={setTripShown} onClose={() => setTripOpen(false)} d={d} byId={byId} A={A} Tr={Tr} theme={theme} seasonPick={seasonMode === 'auto' ? null : seasonMode} fetchBusVariant={fetchBusVariant} addRequest={tripAdd} goRequest={tripGo} onAsk={openAsk} />
+      <TripDashboard open={tripOpen} onShown={setTripShown} onClose={() => setTripOpen(false)} d={d} byId={byId} A={A} Tr={Tr} theme={theme} seasonPick={seasonMode === 'auto' ? null : seasonMode} fetchBusVariant={fetchBusVariant} addRequest={tripAdd} goRequest={tripGo} onAsk={openAsk}
+        walkFacts={(id) => { const w = walkIndex?.byAttraction.get(id); return w ? ['bus', 'rail'].filter((k) => w[k]).map((k) => ({ k, text: walkText(w[k]) })) : null; }} />
     </div>
     {askOn && <Assistant open={askOpen} onClose={() => setAskOpen(false)} getCtx={askCtx} side="house" enFirst={enFirst} onHelp={tripShown ? () => dispatchEvent(new CustomEvent('kyoto-trip-help')) : null} />}
     <AtlasHouse open={askOpen} onOpen={openAsk} enFirst={enFirst} />

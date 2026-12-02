@@ -189,7 +189,9 @@
 /* CSS animations rest while their section is off screen (App.jsx sets data-anim), while the trip planner covers
    the panel (the cards' turning border light), and the sort hint unless the dashboard is turned over */
 [data-anim='off'], [data-anim='off'] *, [data-anim='off'] *::before, [data-anim='off'] *::after, [data-anim='off']::before, [data-anim='off']::after { animation-play-state: paused !important; }
-.app.trip-open .right.panel .card::before, .app.trip-open .detail::before, .app.trip-open .detail::after { animation-play-state: paused; }
+.app.trip-open .right.panel .card::before, .app.trip-open .detail::before, .app.trip-open .detail::after { animation-play-state: paused !important; }   /* over :root #dashboard … */
+/* everything the trip planner covers rests while it is shown (the top bar's sweep, the panel's lights) */
+.app.trip-shown > :not(.trip-root) *, .app.trip-shown > :not(.trip-root) *::before, .app.trip-shown > :not(.trip-root) *::after { animation-play-state: paused !important; }
 .app:not(.face-back) .sc-hint .dbl i { animation-play-state: paused; }
 /* the passage (about 700 SVG shapes) has a fixed height, so nothing moves when it comes back into view */
 .passage { content-visibility: auto; }

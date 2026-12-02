@@ -8,6 +8,8 @@ import { CATEGORY_LABEL, ATTRACTION_CATS, recordLabel } from './lib/data.js';
 import { ICONIC } from './lib/landmarks.js';
 import { OFFLINE_PREVIEW, basemapStyle } from './MapView.jsx';
 import PixelTree from './PixelTree.jsx';
+import TripGallery from './TripGallery.jsx';
+import { galleryRooms } from './lib/gallery.js';
 import './trip.css';
 
 // "Plan your trip": a second dashboard for the visitor's own plan. It covers the GIS dashboard (the
@@ -61,6 +63,8 @@ const I = {
   chev: <path d="m9 6 6 6-6 6" />,
   spark: <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" /></>,
   house: <path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6" />,
+  frame: <><rect x="4" y="3" width="16" height="15" rx="1" /><rect x="7.5" y="6.5" width="9" height="8" /><path d="M8 21h8" /></>,
+  list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
 };
 const Ic = ({ k, s = 20, ...p }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>{I[k]}</svg>;
 function WxIcon({ icon, night, s = 30 }) {
@@ -432,7 +436,7 @@ function useForecast(spots) {
 }
 
 // ---------- the dashboard ----------
-export default function TripDashboard({ open, onShown, onClose, d, byId, A, Tr, theme, seasonPick, fetchBusVariant, addRequest, goRequest, onAsk }) {
+export default function TripDashboard({ open, onShown, onClose, d, byId, A, Tr, theme, seasonPick, fetchBusVariant, addRequest, goRequest, onAsk, walkFacts }) {
   const [vis, setVis] = useState(false);
   const doors = useRef(null);
   const busy = useRef(false);
@@ -473,13 +477,13 @@ export default function TripDashboard({ open, onShown, onClose, d, byId, A, Tr, 
   return (
     <div className="trip-root">
       {vis && <Trip d={d} byId={byId} A={A} Tr={Tr} theme={theme} seasonPick={seasonPick} fetchBusVariant={fetchBusVariant} onClose={onClose} addRequest={addRequest && addRequest.n !== usedAdd.current ? addRequest : null} onUsed={(n) => { usedAdd.current = n; }}
-        goRequest={goRequest && goRequest.n !== usedGo.current ? goRequest : null} onGoUsed={(n) => { usedGo.current = n; }} onAsk={onAsk} />}
+        goRequest={goRequest && goRequest.n !== usedGo.current ? goRequest : null} onGoUsed={(n) => { usedGo.current = n; }} onAsk={onAsk} walkFacts={walkFacts} />}
       <div className="tp-doors" ref={doors} aria-hidden="true"><i /><i /></div>
     </div>
   );
 }
 
-function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, addRequest, onUsed, goRequest, onGoUsed, onAsk }) {
+function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, addRequest, onUsed, goRequest, onGoUsed, onAsk, walkFacts }) {
   const rootRef = useRef(null);
   useMist(rootRef);
   const base = useMemo(() => ({ outline: d.outline, attractions: d.attractions }), [d.outline, d.attractions]);
@@ -487,7 +491,10 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   const [trip, setTripState] = useState(() => TP.loadTrip());
   const setTrip = (f) => setTripState((t) => { const n = typeof f === 'function' ? f(t) : f; TP.saveTrip(n); return n; });
   const [active, setActive] = useState(0);
-  const [view, setView] = useState('trip');          // 'trip' | 'agenda' | 'map'
+  const [view, setView] = useState('trip');          // 'trip' | 'agenda' | 'map' | 'gallery'
+  const [galRoom, setGalRoomState] = useState(() => { try { return localStorage.getItem(GAL_KEY) || 'kc-temples'; } catch { return 'kc-temples'; } });
+  const setGalRoom = (r) => { setGalRoomState(r); try { localStorage.setItem(GAL_KEY, r); } catch { /* not kept */ } };
+  const [addRoom, setAddRoom] = useState(null);      // the list shows one gallery room (opened from the gallery)
   const [navOpen, setNavOpenState] = useState(() => { try { return localStorage.getItem(NAV_KEY) === '1'; } catch { return false; } });
   const setNavOpen = (v) => { setNavOpenState(v); try { localStorage.setItem(NAV_KEY, v ? '1' : '0'); } catch { /* not kept */ } };
   const [planner, setPlanner] = useState(null);      // day index whose scroll is open
@@ -514,6 +521,15 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     return { id, p, layer: h.layer, xy: h.f.geometry.coordinates, name: en || recordLabel(p), ja: en ? (p.name || '') : '', cat: CATEGORY_LABEL[p.category] || p.category, area: code ? (pm.names_en?.[code] || pm.names?.[code] || '').replace(/^Kyoto City,?\s*/, '') : '', photo: photos[id] || null };
   }, [byId, pm, photos]);
   const ctx = useMemo(() => ({ xy: (id) => byId.get(id)?.f.geometry.coordinates || null, bus: d.bus, fetchBusVariant, legCache }), [byId, d.bus, fetchBusVariant, legCache]);
+  // the gallery's rooms (lib/gallery.js); in each, the dashboard's best-known places first, then by name
+  const galModel = useMemo(() => {
+    const m = galleryRooms({ attractions: A, pointMuni: d.pointMuni, photos: d.photos?.photos });
+    const nm = (id) => info(id)?.name || id;
+    for (const r of m.rooms) r.ids.sort((a, b) => (ICONIC[a]?.rank ?? 99) - (ICONIC[b]?.rank ?? 99) || nm(a).localeCompare(nm(b)));
+    return m;
+  }, [A, d.pointMuni, d.photos, info]);
+  const openGallery = (roomId) => { if (roomId) setGalRoom(roomId); setSheet(null); setAddRoom(null); if (view !== 'gallery') viewTransition('view', () => setView('gallery')); };
+  const openList = (roomId) => { setAddRoom(roomId); setAddKind('all'); setQuery(''); setSheet('add'); };
   useEffect(() => { if (addRequest?.id) { onUsed(addRequest.n); addPlace(addRequest.id, addRequest.day ?? di); } }, [addRequest?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // the planner's help now opens from the assistant's chat (the house took the Support button's place)
   useEffect(() => { const f = () => setSheet('help'); addEventListener('kyoto-trip-help', f); return () => removeEventListener('kyoto-trip-help', f); }, []);
@@ -806,6 +822,11 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
           <div className="tp-daykey">{trip.days.map((x, j) => <span key={x.id} style={{ '--dc': DAY_HUES[j % 7] }}>Day {j + 1} · {TP.dayLabel(x.date)}</span>)}</div>
         </div>
       )}
+      {view === 'gallery' && (
+        <TripGallery model={galModel} info={info} trip={trip} di={di} roomId={galRoom} onRoom={setGalRoom} onAdd={(id, dj) => addPlace(id, dj)} onList={openList}
+          onOpenDay={(j) => { viewTransition('view', () => setView('trip')); openDay(j); }} onShowMap={() => viewTransition('view', () => setView('map'))}
+          walkFacts={walkFacts} badge={PHOTO_BADGE} dayLabel={TP.dayLabel} dayHues={DAY_HUES} />
+      )}
 
       <aside className="tp-side">
         <div className="tp-card tp-wx">
@@ -852,7 +873,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
       {view === 'trip' && (
         <section className="tp-card tp-worth" aria-label="Places worth adding">
           <div className="hd"><h4>{pts.length ? <>Worth adding near <em>Day {di + 1}</em></> : <>Popular in <em>Kyoto</em></>}</h4>
-            <span className="pg">{pages > 1 && <><button type="button" onClick={() => setPageAt((p) => (p - 1 + pages) % pages)} aria-label="Previous places">‹</button><button type="button" onClick={() => setPageAt((p) => (p + 1) % pages)} aria-label="More places">›</button></>}<button type="button" className="lnk" onClick={() => setSheet('add')}>View all</button></span></div>
+            <span className="pg">{pages > 1 && <><button type="button" onClick={() => setPageAt((p) => (p - 1 + pages) % pages)} aria-label="Previous places">‹</button><button type="button" onClick={() => setPageAt((p) => (p + 1) % pages)} aria-label="More places">›</button></>}<button type="button" className="lnk" onClick={() => openGallery(null)}>Walk the gallery ›</button><button type="button" className="lnk" onClick={() => setSheet('add')}>View all</button></span></div>
           <div className="cards">
             {worth.slice(page * perPage, page * perPage + perPage).map((x) => (
               <div key={x.id} className="pc" onPointerDown={(e) => { if (e.button === 0) { e.preventDefault(); setDrag({ id: x.id, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }); } }}
@@ -891,7 +912,9 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
           {notes.length ? <ul>{notes.map((n, k) => <li key={k}>{n}</li>)}</ul> : <p className="muted">Nothing to check on this day.</p>}
         </div>
       )}
-      {sheet === 'add' && <AddSheet kind0={addKind} A={A} Tr={Tr} info={info} trip={trip} di={di} query={query} setQuery={setQuery} onAdd={addPlace} onFrom={(id) => { setTrip((t) => TP.setFrom(t, di, id)); say('Start place set.'); }} onClose={() => { setSheet(null); setQuery(''); setAddKind('all'); }} />}
+      {sheet === 'add' && <AddSheet kind0={addKind} A={A} Tr={Tr} info={info} trip={trip} di={di} query={query} setQuery={setQuery} onAdd={addPlace}
+        room={addRoom ? galModel.rooms.find((r) => r.id === addRoom) : null} onRoomClear={() => setAddRoom(null)}
+        onGallery={(kind) => openGallery(addRoom || KIND_ROOM[kind] || null)} onFrom={(id) => { setTrip((t) => TP.setFrom(t, di, id)); say('Start place set.'); }} onClose={() => { setSheet(null); setQuery(''); setAddKind('all'); }} />}
       {sheet === 'order' && order && (
         <div className="tp-modal" role="dialog" aria-label="Best order"><div className="tp-sheet small">
           <header><h4>Best order · Day {di + 1}</h4><button type="button" className="x" onClick={() => setSheet(null)} aria-label="Close"><Ic k="x" /></button></header>
@@ -1064,24 +1087,29 @@ function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocu
 }
 
 // ---------- add a place ----------
-function AddSheet({ kind0 = 'all', A, Tr, info, trip, di, query, setQuery, onAdd, onFrom, onClose }) {
+// Gallery and List are two ways of choosing a place: the list can show one gallery room, including its places
+// without a photo, and its switch goes to the gallery (to the room of the chosen kind).
+function AddSheet({ kind0 = 'all', A, Tr, info, trip, di, query, setQuery, onAdd, onFrom, onClose, room = null, onRoomClear, onGallery }) {
   const [kind, setKind] = useState(kind0);
   const [target, setTarget] = useState(di);
   const q = query.trim().toLowerCase();
   const KINDS = [['all', 'All'], ['temple', 'Temples'], ['shrine', 'Shrines'], ['museum', 'Museums'], ['garden', 'Gardens'], ['viewpoint', 'Viewpoints'], ['station', 'Stations']];
   const list = useMemo(() => {
-    const pool = kind === 'station' ? Tr.filter((f) => f.properties.transport_type === 'rail') : A.filter((f) => kind === 'all' || f.properties.category === kind);
+    const inRoom = room ? new Set(room.all) : null;
+    const pool = kind === 'station' ? Tr.filter((f) => f.properties.transport_type === 'rail') : A.filter((f) => (kind === 'all' || f.properties.category === kind) && (!inRoom || inRoom.has(f.properties.id)));
     const hit = (f) => { const p = f.properties; return !q || [p.name, p.name_en, p.display_name, p.search_text, p.id].some((v) => v && String(v).toLowerCase().includes(q)); };
     return pool.filter(hit).map((f) => info(f.properties.id)).filter(Boolean).sort((a, b) => (!!b.photo - !!a.photo) || ((ICONIC[a.id]?.rank ?? 99) - (ICONIC[b.id]?.rank ?? 99)) || a.name.localeCompare(b.name)).slice(0, 60);
-  }, [kind, q, A, Tr]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, q, A, Tr, room]); // eslint-disable-line react-hooks/exhaustive-deps
   const inDay = new Set(trip.days[target]?.stops.map((s) => s.id));
   return (
     <div className="tp-modal" role="dialog" aria-label="Add a place" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="tp-sheet">
         <header><h4>Add a place</h4>
+          {onGallery && <div className="tp-viewseg" role="group" aria-label="View"><button type="button" onClick={() => onGallery(kind)} aria-pressed="false"><Ic k="frame" s={15} />Gallery</button><button type="button" className="on" aria-pressed="true"><Ic k="list" s={15} />List</button></div>}
           <label className="to">to <select value={target} onChange={(e) => setTarget(+e.target.value)}>{trip.days.map((x, j) => <option key={x.id} value={j}>Day {j + 1} · {TP.dayLabel(x.date)}</option>)}</select></label>
           <button type="button" className="x" onClick={onClose} aria-label="Close"><Ic k="x" /></button></header>
         <label className="tp-search in"><Ic k="search" /><input autoFocus type="search" placeholder="Name in English or Japanese" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search places" /></label>
+        {room && <p className="tp-roomchip" style={{ '--rc': room.color }}><i />In the gallery room <b>{room.en}</b> · {room.all.length} places, {room.without} without a photo<button type="button" onClick={onRoomClear} aria-label="Show every place">×</button></p>}
         <div className="kinds">{KINDS.map(([k, l]) => <button key={k} type="button" className={kind === k ? 'on' : ''} onClick={() => setKind(k)} aria-pressed={kind === k}>{l}</button>)}</div>
         <ul className="res">
           {list.map((x) => (
@@ -1108,11 +1136,14 @@ function AddSheet({ kind0 = 'all', A, Tr, info, trip, di, query, setQuery, onAdd
 // frame by frame); without them, or with reduced motion, they simply happen.
 const NAV_KEY = 'kyoto-trip-nav';
 const NAV = [
-  ['Plan', [['trip', 'home', 'Trip'], ['agenda', 'agenda', 'Agenda'], ['map', 'map', 'Trip map']]],
+  ['Plan', [['trip', 'home', 'Trip'], ['agenda', 'agenda', 'Agenda'], ['map', 'map', 'Trip map'], ['gallery', 'frame', 'Gallery']]],
   ['Tools', [['notes', 'bell', 'Plan notes'], ['help', 'support', 'Help']]],
   ['Atlas', [['ask', 'spark', 'Ask the atlas'], ['back', 'back', 'Dashboard']]],
 ];
-const VIEWS = new Set(['trip', 'agenda', 'map']);
+const VIEWS = new Set(['trip', 'agenda', 'map', 'gallery']);
+const GAL_KEY = 'kyoto-trip-gallery-room';
+// a kind chosen in the list leads to the matching Kyoto City room in the gallery
+const KIND_ROOM = { temple: 'kc-temples', shrine: 'kc-shrines', museum: 'kc-museums', viewpoint: 'kc-views', garden: 'kc-sights' };
 // run a state change as a View Transition; kind names the transition for the CSS (html[data-vt])
 // a number that rolls into place digit by digit (each digit a column of 0-9 that slides, composited), like a
 // counter; it starts from 0 when it first shows and rolls on when it changes. The text itself is there for

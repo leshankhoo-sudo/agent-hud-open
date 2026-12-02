@@ -135,7 +135,7 @@ html[data-vt^='nav'] .trip .tp-credit { view-transition-name: tp-credit; }
 html[data-vt^='nav'] .trip .tp-strip { view-transition-name: tp-strip; }
 html[data-vt] .trip .tp-feat { view-transition-name: tp-feat; }
 html[data-vt] .trip .tp-worth { view-transition-name: tp-worth; }
-html[data-vt] .trip .tp-agenda, html[data-vt] .trip .tp-full { view-transition-name: tp-view; }
+html[data-vt] .trip .tp-agenda, html[data-vt] .trip .tp-full, html[data-vt] .trip .tp-gal { view-transition-name: tp-view; }
 html[data-vt='view'] .trip .tp-scene { view-transition-name: tp-scene; }
 html[data-vt^='nav']::view-transition-group(tp-nav), html[data-vt^='nav']::view-transition-group(tp-head), html[data-vt^='nav']::view-transition-group(tp-dock),
 html[data-vt^='nav']::view-transition-group(tp-credit), html[data-vt^='nav']::view-transition-group(tp-strip), html[data-vt^='nav']::view-transition-group(tp-feat),
@@ -627,3 +627,14 @@ button.ds-stop:hover, .ds-row.open .ds-stop { background: color-mix(in srgb, var
   .trip > * { flex-shrink: 0; }   /* the page scrolls; no panel is squeezed under the next one */
   .tp-side .tp-mapcard { height: 320px; flex: none; }
 }
+
+/* the Add a place sheet: Gallery / List switch, and the room it shows when opened from the gallery */
+.tp-viewseg { display: inline-flex; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--tp-ink) 6%, transparent); margin-left: 8px; }
+.tp-viewseg button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border: 0; border-radius: 999px; background: none; color: var(--tp-ink2); font: 600 11.5px var(--sans); cursor: pointer; }
+.tp-viewseg button.on { background: var(--tp-teal); color: #fff; }
+:root:not([data-theme='light']) .tp-viewseg button.on { color: #062220; }
+.tp-roomchip { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 8px 6px 12px; border-radius: 12px; font-size: 12px; color: var(--tp-ink2); background: color-mix(in srgb, var(--rc) 12%, transparent); }
+.tp-roomchip i { width: 10px; height: 10px; border-radius: 50%; background: var(--rc); flex: none; }
+.tp-roomchip b { color: var(--tp-ink); }
+.tp-roomchip button { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; border: 0; background: none; color: var(--tp-ink2); cursor: pointer; font-size: 16px; }
+.tp-worth .hd .pg .lnk + .lnk { margin-left: 12px; }

@@ -1,0 +1,176 @@
+/* The planner's gallery (TripGallery.jsx). A corridor like a temple gallery: washi walls with a wooden rail and
+   skirting, a wooden floor with a runner in the room's colour (--rc), framed photos with a mat, each lit from
+   above, a museum label under each. The corridor winds (lib/corridor.js): its walls are short flat panels, its
+   floor and ceiling SVG plans; only the camera's transform moves. */
+.tp-gal { --g-wall: #eee6d8; --g-wall-2: #e2d7c4; --g-rail: #9b7d5b; --g-floor: #b8976c; --g-floor-2: #d6bf9b; --g-ceil: #f5f0e7;
+  --g-frame: #3a2c22; --g-mat: #fbf8f1; --g-ink: #2f2924; --g-ink2: #6f6358; --g-fog: rgba(238, 230, 216, .96); --g-spot: rgba(255, 238, 205, .7);
+  grid-column: 2 / 4; grid-row: 2 / 4; position: relative; margin: 6px 0 10px; min-height: 0; border-radius: 26px; overflow: hidden; isolation: isolate;
+  background: var(--g-wall-2); box-shadow: var(--tp-shadow); color: var(--g-ink); outline: none; }
+:root:not([data-theme='light']) .tp-gal { --g-wall: #222025; --g-wall-2: #18171a; --g-rail: #5d4a37; --g-floor: #2c231d; --g-floor-2: #3b2f26; --g-ceil: #131215;
+  --g-frame: #b9a27c; --g-mat: #efe8dc; --g-ink: #efe8dc; --g-ink2: #aba196; --g-fog: rgba(24, 23, 26, .97); --g-spot: rgba(255, 214, 150, .42); }
+.trip.v-gallery .tp-side { display: none; }
+
+/* ---------- the corridor ---------- */
+.gal-stage { position: absolute; inset: 0; perspective: 800px; perspective-origin: 50% 47%; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background: linear-gradient(180deg, var(--g-ceil) 0%, var(--g-ceil) 22%, var(--g-wall) 46%, var(--g-wall-2) 100%); }   /* the ceiling, plain */
+.gal-stage:active { cursor: grabbing; }
+.gal-world { position: absolute; left: 50%; top: 47%; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.gw, .gfl { position: absolute; display: block; pointer-events: none; }
+.gw { top: -360px; height: 720px;
+  background: linear-gradient(180deg, var(--g-ceil) 0%, var(--g-wall) 14%, var(--g-wall) 66%, var(--g-rail) 66.4%, var(--g-rail) 67.4%, var(--g-wall-2) 67.8%, var(--g-wall-2) 92%, var(--g-rail) 92.3%, color-mix(in srgb, var(--g-rail) 70%, #000) 100%); }
+.gw.end { left: -520px; width: 1040px; }
+.gfl.f0 { background: color-mix(in srgb, var(--g-floor) 55%, var(--g-floor-2)); }
+.gfl.f1 { background: color-mix(in srgb, var(--rc) 66%, var(--g-floor)); }
+/* far down the corridor everything fades into the wall colour, as in soft light; it follows the bend (moved
+   sideways by TripGallery.jsx to where the corridor goes) */
+.gal-fog { position: absolute; inset: 0 -50%; pointer-events: none; will-change: transform; background: radial-gradient(ellipse 10% 26% at 50% 47%, var(--g-fog) 0%, color-mix(in srgb, var(--g-fog) 55%, transparent) 50%, transparent 100%); transition: opacity .45s cubic-bezier(.23, 1, .32, 1); }
+.tp-gal.looking .gal-fog { opacity: 0; }
+
+/* ---------- a picture ---------- */
+.gframe, .gframe.l, .gframe.r { text-align: left; }
+.gframe { position: absolute; left: -140px; top: -175px; width: 280px; height: 350px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.gframe::before { content: ''; position: absolute; left: -90px; right: -90px; top: -150px; height: 330px; pointer-events: none; background: radial-gradient(closest-side, var(--g-spot), transparent); }
+.gframe .mat { position: absolute; inset: 0; padding: 18px; background: var(--g-mat); border: 9px solid var(--g-frame); border-radius: 2px;
+  box-shadow: 0 22px 34px -10px rgba(30, 20, 10, .38), inset 0 0 0 1px rgba(0, 0, 0, .06); transition: transform .35s cubic-bezier(.23, 1, .32, 1); }
+.gframe img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (hover: hover) and (pointer: fine) { .gframe:not(.on):hover .mat { transform: translateZ(14px); } }
+.gframe:focus-visible { outline: none; }
+.gframe:focus-visible .mat { box-shadow: 0 0 0 4px var(--tp-teal), 0 22px 34px -10px rgba(30, 20, 10, .38); }
+.glab { position: absolute; left: 4px; right: -40px; top: calc(100% + 20px); display: grid; gap: 2px; line-height: 1.25; color: var(--g-ink); }
+.glab b { font: 600 14px var(--tp-serif); }
+.glab span[lang='ja'] { font-size: 11.5px; color: var(--g-ink2); }
+.glab small { font-size: 10.5px; color: var(--g-ink2); }
+.glab em { font-style: normal; font-size: 9px; letter-spacing: .02em; color: var(--g-ink2); opacity: .85; }
+.glab .tag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--dc); color: #fff; font: 600 10px var(--sans); font-style: normal; }
+.glab .open { justify-self: start; margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: var(--g-ink); color: var(--g-wall-2); font: 600 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+
+/* ---------- the door to the next room: a noren curtain in that room's colour ---------- */
+.gdoor { position: absolute; left: -260px; top: -320px; width: 520px; height: 600px; padding: 0; border: 0; cursor: pointer; color: var(--g-ink); font: inherit;
+  background: linear-gradient(180deg, var(--g-wall-2), color-mix(in srgb, var(--g-wall-2) 80%, #000)); box-shadow: inset 0 0 0 12px var(--g-rail); }
+.gdoor .nr { position: absolute; left: 40px; right: 40px; top: 12px; height: 300px; display: flex; gap: 6px; }
+.gdoor .nr::before { content: ''; position: absolute; left: -16px; right: -16px; top: -6px; height: 10px; border-radius: 5px; background: var(--g-rail); }
+.gdoor .nr i { flex: 1; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 82%, #000), var(--rc) 40%, color-mix(in srgb, var(--rc) 88%, #fff) 60%, var(--rc)); border-radius: 0 0 4px 4px;
+  transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); transform-origin: top center; }
+.gdoor .nr b { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: 600 110px/1 var(--tp-serif); color: rgba(255, 255, 255, .92); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .gdoor:hover .nr i:first-child { transform: rotate(4deg); } .gdoor:hover .nr i:last-of-type { transform: rotate(-4deg); } }
+.gdoor .dl { position: absolute; left: 0; right: 0; bottom: 70px; display: grid; justify-items: center; gap: 4px; }
+.gdoor .dl small { font: 600 11px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--g-ink2); }
+.gdoor .dl b { font: 600 26px var(--tp-serif); }
+.gdoor .dl span { font-size: 15px; color: var(--g-ink2); }
+
+/* ---------- the room's title, at the entrance ---------- */
+.gal-title { position: absolute; left: 34px; bottom: 76px; z-index: 3; max-width: 60%; pointer-events: none; }
+.gal-title p[lang='ja'] { margin: 0 0 6px; font: 600 15px var(--tp-serif); letter-spacing: .1em; color: var(--g-ink2); }
+.gal-title h3 { margin: 0; font: 600 clamp(32px, 4.4vw, 60px)/.98 var(--tp-serif); letter-spacing: -.01em; color: var(--g-ink); text-transform: uppercase; }
+.gal-title .sub { margin: 10px 0 0; font-size: 12.5px; color: var(--g-ink2); pointer-events: auto; }
+.gal-title .lnk { font-size: 12.5px; }
+
+/* ---------- controls over the corridor ---------- */
+.gal-ui { z-index: 5; }
+.gal-ui.bar { position: absolute; left: 16px; right: 16px; top: 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.gal-pill { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; color: var(--tp-ink); cursor: pointer;
+  background: color-mix(in srgb, var(--tp-solid) 88%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .14), inset 0 0 0 1px var(--tp-line); font: 600 12.5px var(--sans); }
+.gal-pill .dot, .gal-menu .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rc) 30%, transparent); flex: none; }
+.gal-pill.day select { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.gal-rooms { position: relative; }
+.gal-menu { position: absolute; left: 0; top: 44px; z-index: 7; width: 330px; max-height: min(60vh, 480px); overflow: auto; margin: 0; padding: 6px; list-style: none; border-radius: 16px;
+  background: var(--tp-solid); box-shadow: 0 18px 40px rgba(30, 45, 40, .24), inset 0 0 0 1px var(--tp-line); animation: galIn .22s cubic-bezier(.23, 1, .32, 1) both; }
+.gal-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--tp-ink); text-align: left; cursor: pointer; font: inherit; }
+.gal-menu button span { display: grid; flex: 1; }
+.gal-menu button b { font-size: 13px; font-weight: 600; }
+.gal-menu button small { font-size: 11px; color: var(--tp-mute); }
+.gal-menu button em { font: 500 11.5px var(--mono); font-style: normal; color: var(--tp-mute); }
+.gal-menu button.on { background: color-mix(in srgb, var(--rc) 14%, transparent); }
+@media (hover: hover) and (pointer: fine) { .gal-menu button:hover { background: color-mix(in srgb, var(--tp-ink) 6%, transparent); } }
+.gal-seg { margin-left: auto; display: flex; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--tp-solid) 88%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .14), inset 0 0 0 1px var(--tp-line); }
+.gal-seg button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: var(--tp-ink2); font: 600 12px var(--sans); cursor: pointer; }
+.gal-seg button.on { background: var(--tp-teal); color: #fff; }
+:root:not([data-theme='light']) .gal-seg button.on { color: #062220; }
+.gal-ui.steps { position: absolute; left: 18px; top: 50%; translate: 0 -50%; display: grid; gap: 10px; }
+.gal-ui.steps button { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--tp-ink);
+  background: color-mix(in srgb, var(--tp-solid) 86%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .16), inset 0 0 0 1px var(--tp-line); transition: scale .18s cubic-bezier(.23, 1, .32, 1); }
+.gal-ui.steps button:active { scale: .92; }
+.gal-ui.past { position: absolute; left: 34px; bottom: 18px; margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--g-ink); pointer-events: none; }
+.gal-ui.past small { font: 600 10px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--g-ink2); }
+.gal-ui.past b { font: 600 13.5px var(--tp-serif); }
+.gal-ui.past .cnt { font: 500 11px var(--mono); color: var(--g-ink2); }
+.gal-ui.hint { position: absolute; right: 22px; bottom: 18px; margin: 0; max-width: 44%; text-align: right; font: 600 10px/1.5 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--g-ink2); pointer-events: none; }
+
+/* ---------- the place card and the day tray ---------- */
+.gal-card { position: absolute; right: 16px; top: 64px; bottom: 16px; width: min(380px, 42%); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; overflow: auto; border-radius: 20px;
+  background: var(--tp-solid); color: var(--tp-ink); box-shadow: 0 24px 50px rgba(30, 45, 40, .26), inset 0 0 0 1px var(--tp-line); z-index: 6; animation: galCard .34s cubic-bezier(.23, 1, .32, 1) both; }
+@keyframes galCard { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes galIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.gal-card .x, .gal-tray .x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--tp-ink2); background: color-mix(in srgb, var(--tp-solid) 80%, transparent); z-index: 1; }
+.gal-card .ph { flex: none; aspect-ratio: 4 / 3; border-radius: 14px; background-size: cover; background-position: center; background-color: var(--tp-tint); }
+.gal-card .cr { margin: 0; font-size: 10.5px; color: var(--tp-mute); }
+.gal-card h4 { margin: 6px 0 0; font: 600 23px/1.15 var(--tp-serif); }
+.gal-card .ja { margin: 0; font-size: 14px; color: var(--tp-ink2); }
+.gal-card .meta { margin: 0; font-size: 12.5px; color: var(--tp-ink2); }
+.gal-card dl { margin: 6px 0 0; display: grid; gap: 8px; }
+.gal-card dl div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--tp-ink) 5%, transparent); }
+.gal-card dt { display: flex; align-items: center; gap: 6px; font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tp-mute); }
+.gal-card dd { margin: 0; font-size: 12.5px; }
+.gal-card .acts { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 10px; }
+.gal-card .acts .tp-btn { flex: 1; justify-content: center; gap: 6px; }
+.gal-card .acts select { height: 38px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--tp-line); background: var(--tp-solid); color: var(--tp-ink); font: inherit; font-size: 12px; max-width: 46%; }
+.gal-card .added { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 999px; background: color-mix(in srgb, var(--tp-teal) 14%, transparent); color: var(--tp-teal); font-weight: 600; font-size: 13px; }
+.gal-card > .lnk { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+.gal-tray { position: absolute; right: 16px; bottom: 56px; width: 300px; max-height: 50%; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 18px; overflow: hidden;
+  background: var(--tp-solid); color: var(--tp-ink); box-shadow: 0 20px 44px rgba(30, 45, 40, .26), inset 0 0 0 1px var(--tp-line), inset 0 4px 0 var(--dc); z-index: 6; animation: galCard .32s cubic-bezier(.23, 1, .32, 1) both; }
+.tp-gal.carded .gal-tray { right: calc(min(380px, 42%) + 28px); }
+.gal-tray header { display: flex; align-items: baseline; gap: 8px; padding-right: 30px; }
+.gal-tray header b { color: var(--dc); font-size: 14px; }
+.gal-tray header span { font-size: 12px; color: var(--tp-mute); }
+.gal-tray ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; overflow: auto; }
+.gal-tray li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.gal-tray li i { flex: none; width: 34px; height: 34px; border-radius: 8px; background-size: cover; background-position: center; background-color: var(--tp-tint); }
+
+/* ---------- the curtain at the door ---------- */
+.gal-noren { position: absolute; inset: 0; z-index: 8; display: flex; pointer-events: none; }
+.gal-noren i { flex: 1; display: flex; align-items: center; color: #fff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 86%, #000), var(--rc) 30%, color-mix(in srgb, var(--rc) 90%, #fff) 70%, var(--rc)); }
+.gal-noren i:first-child { justify-content: flex-end; padding-right: 28px; box-shadow: inset -10px 0 18px rgba(0, 0, 0, .18); }
+.gal-noren i:last-child { flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding-left: 28px; box-shadow: inset 10px 0 18px rgba(0, 0, 0, .18); }
+.gal-noren b { font: 600 clamp(90px, 14vw, 180px)/1 var(--tp-serif); opacity: .95; }
+.gal-noren span[lang='ja'] { font: 600 24px var(--tp-serif); letter-spacing: .12em; }
+.gal-noren span:not([lang]) { font: 600 12px var(--sans); letter-spacing: .2em; text-transform: uppercase; opacity: .9; }
+.gal-noren.shut i { transform: none; transition: none; }
+.gal-noren.closing i { transform: none; transition: transform .38s cubic-bezier(.55, 0, .75, .2); }
+.gal-noren.open i { transition: transform .78s cubic-bezier(.65, 0, .35, 1) .12s; }
+.gal-noren.open i:first-child { transform: translateX(-101%); }
+.gal-noren.open i:last-child { transform: translateX(101%); }
+
+/* ---------- phones: a row of pictures to swipe ---------- */
+/* the room's controls, its title and the row stack down the panel, which fills the screen above the dock; each
+   picture takes the height the row has left after its label */
+.tp-gal.phone { display: flex; flex-direction: column; height: clamp(520px, calc(100svh - 92px), 820px); margin: 0; border-radius: 22px; }
+.tp-gal.phone .gal-ui.bar { order: -2; position: relative; left: auto; right: auto; top: auto; z-index: 6; padding: 12px 12px 0; gap: 8px; }
+.tp-gal.phone .gal-rooms { flex: 1 1 100%; min-width: 0; }
+.tp-gal.phone .gal-rooms > .gal-pill { width: 100%; }
+.tp-gal.phone .gal-rooms > .gal-pill span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-gal.phone .gal-pill.day { flex: 1 1 auto; min-width: 0; }
+.tp-gal.phone .gal-pill.day select { min-width: 0; max-width: 100%; }
+.tp-gal.phone .gal-menu { width: auto; right: 0; max-height: min(56svh, 460px); }
+.tp-gal.phone .gal-title { order: -1; position: relative; left: auto; bottom: auto; max-width: none; padding: 14px 18px 2px; }
+.tp-gal.phone .gal-title h3 { font-size: 26px; }
+.tp-gal.phone .gal-title .sub { margin-top: 6px; }
+.gal-strip { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 10px 18px 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.gal-strip::-webkit-scrollbar { display: none; }
+.gcard { position: relative; flex: 0 0 76%; display: flex; flex-direction: column; gap: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; scroll-snap-align: center; cursor: pointer; }
+.gcard .mat { display: block; flex: 1; min-height: 0; padding: 10px; background: var(--g-mat); border: 7px solid var(--g-frame); box-shadow: 0 14px 26px -10px rgba(30, 20, 10, .38); }
+.gcard img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gcard .glab { position: static; flex: none; margin-top: 10px; }
+.gcard.next { flex-basis: 60%; justify-content: center; align-items: center; gap: 6px; border-radius: 18px; background: var(--rc); color: #fff; }
+.gcard.next small { font: 600 11px var(--sans); letter-spacing: .2em; text-transform: uppercase; }
+.gcard.next b { font: 600 22px var(--tp-serif); }
+.tp-gal.phone .gal-card { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 82%; border-radius: 22px 22px 0 0; animation-name: galSheet; }
+@keyframes galSheet { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.tp-gal.phone .gal-tray { left: 12px; right: 12px; width: auto; bottom: 12px; }
+@media (max-width: 760px) { .gal-seg { margin-left: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gal-noren i, .gal-noren.open i, .gal-noren.closing i { transition: none; }
+  .gal-card, .gal-tray, .gal-menu { animation: none; }
+  .gframe .mat, .gdoor .nr i, .gal-fog { transition: none; }
+}

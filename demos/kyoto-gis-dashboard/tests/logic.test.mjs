@@ -871,3 +871,71 @@ test('pole of inaccessibility: the middle of a square, and the wide part of an L
   const [x, y, d] = pole(() => true, E, [0, 0, 4, 4], 0.001);
   assert.ok(Math.abs(x - 2) < 0.01 && Math.abs(y - 2) < 0.01 && Math.abs(d - 2) < 0.01);
 });
+
+// ---- the planner's gallery (lib/gallery.js) ----
+import { galleryRooms, ROOMS } from '../src/lib/gallery.js';
+import { existsSync } from 'node:fs';
+test('gallery: 11 rooms hold all 626 places once; 330 hang a real photo, the rest are counted for the list', () => {
+  const places = filterAttractions(A, ['attraction', 'viewpoint', 'museum', 'castle', 'temple', 'shrine', 'garden']);
+  const pm = J('point_municipality.json'), photos = J('photos.json').photos;
+  const { rooms, byId } = galleryRooms({ attractions: places, pointMuni: pm, photos });
+  assert.equal(rooms.length, 11);
+  assert.deepEqual(rooms.map((r) => r.id), ['kc-temples', 'kc-shrines', 'kc-sights', 'kc-views', 'kc-museums', 'uji', 'yamashiro', 'nantan', 'chutan', 'tango', 'miyazu']);
+  const counts = Object.fromEntries(rooms.map((r) => [r.id, [r.ids.length, r.all.length, r.without]]));
+  assert.deepEqual(counts, {
+    'kc-temples': [78, 89, 11], 'kc-shrines': [24, 27, 3], 'kc-sights': [51, 133, 82], 'kc-views': [84, 135, 51], 'kc-museums': [27, 75, 48],
+    uji: [12, 19, 7], yamashiro: [8, 42, 34], nantan: [7, 18, 11], chutan: [6, 27, 21], tango: [8, 29, 21], miyazu: [25, 32, 7],
+  });
+  const all = rooms.flatMap((r) => r.all);
+  assert.equal(all.length, 626);
+  assert.equal(new Set(all).size, 626);                                   // no place in two rooms
+  assert.equal(byId.size, 626);
+  assert.equal(rooms.reduce((t, r) => t + r.ids.length, 0), 330);
+  const cat = new Map(places.map((f) => [f.properties.id, f.properties.category]));
+  for (const r of rooms) {
+    for (const id of r.all) {
+      const code = pm.points[id];
+      if (r.id.startsWith('kc-')) assert.ok(code.startsWith('261'), `${id} in ${r.id} is in Kyoto City`);
+      else assert.ok(ROOMS.find((x) => x.id === r.id).codes.includes(code), `${id} in ${r.id}`);
+    }
+    for (const id of r.ids) {                                             // a picture is a real file with its licence
+      assert.ok(photos[id]?.src && existsSync(new URL('../public/' + photos[id].src, import.meta.url)), id);
+      assert.ok(photos[id].license, id);
+    }
+    assert.equal(r.without, r.all.filter((id) => !photos[id]?.src).length);
+  }
+  // Kyoto City's rooms are by kind: every temple of the city is in its temple room, and so on
+  assert.ok(rooms[0].all.every((id) => cat.get(id) === 'temple') && rooms[1].all.every((id) => cat.get(id) === 'shrine'));
+  // the region rooms cover the other 25 municipalities, each once
+  const codes = ROOMS.filter((r) => r.codes).flatMap((r) => r.codes);
+  assert.equal(codes.length, 25);
+  assert.equal(new Set(codes).size, 25);
+  const others = new Set(Object.values(pm.points).filter((c) => !c.startsWith('261')));
+  for (const c of others) assert.ok(codes.includes(c), `municipality ${c} has a room`);
+});
+
+// ---- the gallery's winding corridor (lib/corridor.js) ----
+import { buildCorridor, uAt as corridorU } from '../src/lib/corridor.js';
+test('gallery corridor: every room winds without folding or crossing itself, keeps its pictures apart, and hides its door round the last corner', () => {
+  const places = filterAttractions(A, ['attraction', 'viewpoint', 'museum', 'castle', 'temple', 'shrine', 'garden']);
+  const { rooms } = galleryRooms({ attractions: places, pointMuni: J('point_municipality.json'), photos: J('photos.json').photos });
+  const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x)); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
+  for (const r of rooms) {
+    const n = r.ids.length, G = buildCorridor(n, r.id);
+    const radius = (from, to) => { let m = Infinity; for (let s = from; s < to; s += 10) { const a = G.at(s - 10), b = G.at(s + 10), k = Math.abs(b.t - a.t) / 20; if (k > 1e-9) m = Math.min(m, 1 / k); } return m; };
+    assert.ok(radius(G.sMin + 20, G.end) > 560, `${r.id}: the walls never fold (the inner wall keeps a radius)`);
+    assert.ok(radius(0, corridorU(n - 1) + 300) > 1700, `${r.id}: gentle bends where pictures hang`);
+    let swing = 0; for (let s = 0; s < G.corner[0]; s += 50) swing = Math.max(swing, Math.abs(G.at(s).t));
+    if (n > 20) assert.ok(swing > 0.8, `${r.id}: it really winds (${swing.toFixed(2)} rad)`);
+    for (let i = 0; i + 2 < n; i++) { const a = G.frame(i), b = G.frame(i + 2); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 300, `${r.id}: pictures ${i} and ${i + 2} apart on their wall`); }
+    for (let s1 = 0; s1 < G.end; s1 += 100) for (let s2 = s1 + 2000; s2 <= G.end; s2 += 100) { const a = G.at(s1), b = G.at(s2); assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1300, `${r.id}: never back within a corridor of itself`); }
+    const walls = []; for (let k = G.kMin; k < G.kEnd; k++) for (const sd of [-1, 1]) walls.push([G.vtx(k, sd), G.vtx(k + 1, sd)]);
+    const door = G.at(G.end);
+    const seen = (s) => { const c = G.at(s); return [-200, 0, 200].map((o) => ({ x: door.x + o * Math.cos(door.t), z: door.z + o * Math.sin(door.t) })).filter((p) => !walls.some(([a, b]) => cross(c, p, a, b))).length; };
+    assert.equal(seen(0), 0, `${r.id}: the door is out of sight from the entrance`);
+    assert.equal(seen(Math.max(0, corridorU(n - 1) - 660)), 0, `${r.id}: and from the last picture`);
+    assert.equal(seen(G.end - 540), 3, `${r.id}: and in full view once the corner is turned`);
+  }
+  // the same room always winds the same way
+  assert.deepEqual(buildCorridor(24, 'kc-shrines').at(5000), buildCorridor(24, 'kc-shrines').at(5000));
+});
