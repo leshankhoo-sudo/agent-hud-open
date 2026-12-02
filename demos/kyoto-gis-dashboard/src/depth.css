@@ -34,8 +34,14 @@
    Passage.jsx). The front (--fg) is the seasons section's background. */
 .landing { z-index: 2; background: transparent; }
 .landing .ld-stage { background: #0e0b10; opacity: calc(1 + (var(--p, 0) + .18) * 1.9); }
-/* the cover's foot fades into the colour at the top of the sky behind it (season and theme), so it melts away */
-.landing::after { height: 26vh; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ps-sk1) 88%, transparent) 72%, var(--ps-sk1)); opacity: calc(1 + var(--p, 0) * 1.6); }
+/* At rest the cover keeps its own dark foot (styles.css). Only while it scrolls away does that foot give way
+   to the colour at the top of the sky behind it (season and theme), so the cover melts into the sky; at rest
+   that colour is not shown at all (in the light theme it is a pale peach or blue, which washed over the video). */
+.landing::after { opacity: calc(1 + var(--p, 0) * 2.4); }
+.landing::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26vh; z-index: 1; pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ps-sk1) 88%, transparent) 72%, var(--ps-sk1));
+  opacity: calc(var(--p, 0) * -2.4); }
+@media (prefers-reduced-motion: reduce) { .landing::before { display: none; } .landing::after { opacity: 1; } }
 .passage { --fg: #0c0a0f; position: relative; z-index: 1; height: calc(max(100svh, 560px) + 220svh); margin-top: calc(-1 * max(100svh, 560px)); }
 .ps-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; background: var(--fg); }
 .ps-art { position: absolute; inset: 0; }
