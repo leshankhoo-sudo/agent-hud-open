@@ -60,7 +60,7 @@
    into a panel with labels. --rail is its column: 84px folded, 248px unfolded. */
 .trip { --tn-ease: cubic-bezier(.32, .72, 0, 1); --tn-out: cubic-bezier(.23, 1, .32, 1); }
 .trip.nav-open { --rail: 248px; }
-/* contain: layout keeps the panel's widening (hover peek) from laying out the whole planner grid each frame */
+/* contain: layout keeps the panel's widening from laying out the whole planner grid each frame */
 .tn-wrap { grid-column: 1; grid-row: 2 / 4; position: relative; z-index: 5; margin: 8px 0 10px 18px; min-height: 0; align-self: start; contain: layout; }
 .tp-nav { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 22px; width: calc(var(--rail) - 18px);
   transition: width .3s cubic-bezier(.32, .72, 0, 1), box-shadow .3s;
@@ -75,31 +75,27 @@
 .tn-i.on, .tn-i.on svg { color: #fff; }
 :root:not([data-theme='light']) .tn-i.on, :root:not([data-theme='light']) .tn-i.on svg { color: #062220; }
 .tn-i:focus-visible { outline: 2px solid var(--tp-teal); outline-offset: 2px; }
-/* peeking (hover or keyboard focus): it unfolds over the picture, the page does not move. It is a floating
-   layer, not a cut into the trip card: nearly opaque (the folded rail is see-through glass), a deep shadow,
-   and the page under it dims a little; the pin button moves inside the panel, beside the search row. */
-.tp-nav.peek { width: 230px; overflow: hidden; background: rgba(252, 250, 246, .94);
-  box-shadow: 0 28px 56px rgba(30, 45, 40, .26), 0 2px 8px rgba(30, 45, 40, .1), inset 0 0 0 1px rgba(255, 255, 255, .75);
-  transition: width .34s var(--tn-ease), box-shadow .3s var(--tn-out), background-color .3s var(--tn-out); }
-:root:not([data-theme='light']) .tp-nav.peek { background: rgba(19, 28, 31, .93);
-  box-shadow: 0 30px 60px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(170, 230, 222, .14), inset 0 1px 0 rgba(255, 255, 255, .07); }
-/* the dim lies under the sidebar (z-index 5) and over the scene, cards and dock (1 to 4) */
-.trip::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: rgba(28, 40, 36, .12); opacity: 0; transition: opacity .3s var(--tn-out); }
-:root:not([data-theme='light']) .trip::after { background: rgba(2, 8, 10, .3); }
-.trip:has(> .tn-wrap.peek)::after { opacity: 1; }
-/* the pin button: on the rail's edge while folded; inside the panel (top right, level with the search row)
-   when it peeks or is pinned. Moved with translate only. */
+/* the open button: on the rail's edge while folded; inside the panel (top right, level with the search row)
+   when open. Moved with translate only. */
 .tn-fold { transition: translate .34s var(--tn-ease), color .2s; }
-.tn-wrap.peek .tn-fold { translate: calc(230px - 36px - (var(--rail) - 31px)) 0; }
 .tn-wrap.open .tn-fold { translate: -23px 0; }
-.tp-nav.peek .tn-search, .tp-nav.open .tn-search { width: calc(100% - 34px); }
+.tp-nav.open .tn-search { width: calc(100% - 34px); }
 .tn-search .lb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tp-nav.peek .tn-h::before { opacity: 0; }
-/* labels flow in one after another with a little elastic overshoot; the icons nudge along with them */
-.tp-nav.peek .lb { animation: tnPop .46s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(70ms + var(--i, 0) * 24ms); }
-.tp-nav.peek .tn-i svg, .tp-nav.open .tn-i svg { animation: tnNudge .5s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(40ms + var(--i, 0) * 24ms); }
+/* opening: the labels flow in one after another with a little elastic overshoot, the icons nudge along */
+.tp-nav.open .tn-i svg { animation: tnNudge .5s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(40ms + var(--i, 0) * 24ms); }
 @keyframes tnPop { from { opacity: 0; transform: translateX(-12px) scale(.94); } to { opacity: 1; transform: none; } }
 @keyframes tnNudge { 0% { transform: none; } 45% { transform: translateX(3px) scale(1.08); } 100% { transform: none; } }
+/* folded: the name of the icon under the pointer (or reached with the keyboard) in a small bubble beside the
+   rail; it comes and goes quickly and nothing else moves */
+.tn-tip { position: absolute; left: calc(100% + 12px); top: 0; z-index: 7; display: flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 10px; white-space: nowrap; pointer-events: none;
+  font: 600 12.5px var(--sans); color: var(--tp-ink); background: var(--tp-solid); box-shadow: 0 10px 24px rgba(30, 45, 40, .18), inset 0 0 0 1px var(--tp-line);
+  opacity: 0; translate: -6px -50%; transition: opacity .12s var(--tn-out), translate .18s var(--tn-out); }
+.tn-tip::before { content: ''; position: absolute; left: -5px; top: 50%; width: 10px; height: 10px; margin-top: -5px; rotate: 45deg; background: var(--tp-solid); box-shadow: -1px 1px 0 var(--tp-line); }
+.tn-tip.on { opacity: 1; translate: 0 -50%; transition-delay: 60ms; }
+.tn-tip b { font-weight: 600; }
+.tn-tip kbd { font: 500 11px var(--mono); padding: 0 5px; border-radius: 5px; border: 1px solid var(--tp-line); color: var(--tp-mute); }
+:root:not([data-theme='light']) .tn-tip { box-shadow: 0 10px 24px rgba(0, 0, 0, .45), inset 0 0 0 1px var(--tp-line); }
+@media (hover: none) { .tn-tip { display: none; } }
 .tn-caret { display: inline-block; width: 1.5px; height: 1em; margin-left: 1px; vertical-align: -2px; background: var(--tp-teal); animation: tnCaret 1s steps(1) infinite; }
 @keyframes tnCaret { 50% { opacity: 0; } }
 .tn-search .lb { color: var(--tp-ink2); }
@@ -117,15 +113,14 @@
 .tp-nav:not(.open) .tn-badge { position: absolute; left: 30px; top: 6px; min-width: 9px; width: 9px; height: 9px; padding: 0; font-size: 0; box-shadow: 0 0 0 2px var(--tp-solid); }
 /* labels: hidden at once when folding; when unfolding they come in one after another, from the left */
 .tp-nav .lb { opacity: 0; transform: translateX(-6px); }
-.tp-nav.open .lb { animation: tnLabel .24s var(--tn-out) both; animation-delay: calc(110ms + var(--i, 0) * 18ms); }
-@keyframes tnLabel { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+.tp-nav.open .lb { animation: tnPop .46s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(90ms + var(--i, 0) * 24ms); }
 /* the fold button sits on the edge of the panel */
 .tn-fold { position: absolute; z-index: 6; top: 18px; left: calc(var(--rail) - 18px - 13px); width: 26px; height: 26px; padding: 0; border-radius: 50%; display: grid; place-items: center;
   border: 1px solid var(--tp-line); background: var(--tp-solid); color: var(--tp-ink2); box-shadow: 0 4px 12px rgba(30, 45, 40, .16); }
 .tn-fold svg { transition: rotate .26s var(--tn-ease); }
 .tn-wrap.open .tn-fold svg { rotate: 180deg; }
 @media (hover: hover) and (pointer: fine) { .tn-fold:hover { color: var(--tp-teal); } }
-.tp-nav:not(.open):not(.peek) .lb, .tp-nav:not(.open):not(.peek) kbd { visibility: hidden; }
+.tp-nav:not(.open) .lb, .tp-nav:not(.open) kbd { visibility: hidden; }
 
 /* View Transitions (html[data-vt] is set while one runs; see viewTransition in TripDashboard.jsx).
    Only the planner's own parts take part: the rest of the page (the Explore cards, the corner controls) keeps
@@ -472,8 +467,6 @@ button.ds-stop:hover, .ds-row.open .ds-stop { background: color-mix(in srgb, var
   .tn-i { flex: 1; flex-direction: column; justify-content: center; gap: 3px; height: 58px; padding: 0 4px; border-radius: 16px; font-size: 11px; }
   .tn-i.on { background: var(--tp-teal); }
   .tp-nav .lb, .tp-nav:not(.open) .lb { opacity: 1; transform: none; visibility: visible; animation: none; }
-  .tp-nav.peek { width: auto; }
-  .trip::after { display: none; }
   .tp-scene { min-height: 660px; margin: 0 -12px; flex: none; }
   .tp-feat { left: 12px; right: 12px; width: auto; top: auto; bottom: 34px; height: auto; }
   .tp-feat .txt { padding: 16px 18px; }
@@ -496,8 +489,8 @@ button.ds-stop:hover, .ds-row.open .ds-stop { background: color-mix(in srgb, var
   .tp-pop.hours { left: 50%; transform: translateX(-50%); bottom: 80px; position: fixed; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tn-pill, .tn-fold svg, .roll .rc, .tp-nav, .tn-fold, .trip::after { transition: none; }
-  .tp-nav.peek .lb, .tp-nav .tn-i svg { animation: none; opacity: 1; transform: none; }
+  .tn-pill, .tn-fold svg, .roll .rc, .tp-nav, .tn-fold, .tn-tip { transition: none; }
+  .tp-nav .tn-i svg { animation: none; opacity: 1; transform: none; }
   .tp-nav.open .lb { animation: none; opacity: 1; transform: none; }
   .trip, .tp-strip, .ds-tl > li, .tp-thread path, .tp-hint, .tp-head .wave, .tp-scene.photo .tp-photo { animation: none !important; }
   .ema:hover, .ema:focus-visible { animation: none; }

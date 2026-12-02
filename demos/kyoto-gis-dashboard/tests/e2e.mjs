@@ -1434,20 +1434,34 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   // a transition is over when the page no longer marks one (html[data-vt])
   const settled = () => tp.waitForFunction(() => !document.documentElement.dataset.vt, null, { timeout: 5000 }).catch(() => {});
   const nv0 = await navAt();
-  await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(1600);   // hover() brings it into view first
-  const peek = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), lb = nav.querySelector('.tn-i[data-k="agenda"] .lb'); return { peek: nav.classList.contains('peek'), w: Math.round(nav.getBoundingClientRect().width), rail: getComputedStyle(document.querySelector('.trip')).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1), label: +getComputedStyle(lb).opacity, typed: nav.querySelector('.tn-search .lb').textContent,
-    // a floating layer: the pin button inside the panel, a nearly opaque panel, the page under it dimmed
-    foldIn: (() => { const n = nav.getBoundingClientRect(), f = document.querySelector('.tn-fold').getBoundingClientRect(); return f.left >= n.left && f.right <= n.right - 4; })(),
-    alpha: +(getComputedStyle(nav).backgroundColor.match(/[\d.]+(?=\))/) || [1])[0], dim: +getComputedStyle(document.querySelector('.trip'), '::after').opacity }; });
-  await tp.mouse.move(1300, 520); await tp.waitForFunction(() => document.querySelector('.tp-nav').getBoundingClientRect().width < 80, null, { timeout: 4000 }).catch(() => {});
-  await tp.waitForTimeout(400);
-  const unpeek = await tp.evaluate(() => ({ peek: document.querySelector('.tp-nav').classList.contains('peek'), w: Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width), dim: +getComputedStyle(document.querySelector('.trip'), '::after').opacity }));
-  await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(700);
+  await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(500);   // hover() brings it into view first
+  const hov = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), t = document.querySelector('.tn-tip'), b = document.querySelector('.tn-i[data-k="agenda"]').getBoundingClientRect(), r = t.getBoundingClientRect();
+    return { w: Math.round(nav.getBoundingClientRect().width), tip: t.classList.contains('on') ? t.textContent : '', beside: r.left > b.right && Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 4, feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1) }; });
+  // clicking through the views never folds or unfolds it (it used to, as the change of view covers the page for a moment)
+  const navW = new Set();
+  for (const k of ['agenda', 'trip']) {
+    await tp.locator(`.tn-i[data-k="${k}"]`).click();
+    for (let n = 0; n < 8; n++) { navW.add(await tp.evaluate(() => Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width))); await tp.waitForTimeout(70); }
+    await settled();
+  }
+  await tp.mouse.move(1300, 520); await tp.waitForTimeout(300);
+  const tipOff = await tp.evaluate(() => !document.querySelector('.tn-tip').classList.contains('on'));
+  await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(800);
   const nv1 = await navAt();
-  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering unfolds it over the picture as a floating layer (the page does not move but dims a little, the panel nearly opaque, the pin button inside it) with the labels and a typing search hint, and leaving folds it; pinned open, the trip card moves aside, labels show, the pill becomes a capsule under Trip, and it is remembered',
+  const typed = await tp.evaluate(() => document.querySelector('.tn-search .lb').textContent);
+  check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering an icon shows its name in a bubble beside it and nothing changes size; clicking through the views never folds or unfolds it; its button opens it (the trip card moves aside, the names and a typing search hint come in, the pill becomes a capsule under Trip) and that is remembered',
     !nv0.open && nv0.rail === '84px' && nv0.on === 'trip' && nv0.pillOn && nv0.pillW <= 48 && nv0.fold === 'false'
-    && peek.peek && peek.w > 200 && peek.rail === '84px' && peek.feat === nv0.feat && peek.label === 1 && /^(Search places…|[A-Z][\w -]*)\/?$/.test(peek.typed) && !unpeek.peek && unpeek.w < 80 && peek.foldIn && peek.alpha >= 0.9 && peek.dim > 0.9 && unpeek.dim < 0.05
-    && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true', JSON.stringify({ nv0, peek, unpeek, nv1 }));
+    && hov.tip === 'Agenda' && hov.beside && hov.w < 80 && hov.feat === nv0.feat && navW.size === 1 && [...navW][0] < 80 && tipOff
+    && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.on === 'trip' && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true' && /^(Search places…|[A-Z][\w -]*)$/.test(typed),
+    JSON.stringify({ nv0, hov, navW: [...navW], tipOff, nv1, typed }));
+  // Search in the sidebar (or the / key) opens the search panel, its field ready and the places listed
+  await tp.locator('.tn-i[data-k="search"]').click(); await tp.waitForTimeout(500);
+  const srch = await tp.evaluate(() => ({ open: !!document.querySelector('.tp-modal[aria-label="Add a place"]'), focus: document.activeElement?.getAttribute('aria-label'), n: document.querySelectorAll('.tp-modal .res li').length }));
+  await tp.keyboard.press('Escape'); await tp.waitForTimeout(300);
+  await tp.mouse.move(1300, 520); await tp.keyboard.press('/'); await tp.waitForTimeout(500);
+  const slash = await tp.evaluate(() => !!document.querySelector('.tp-modal[aria-label="Add a place"]'));
+  await tp.keyboard.press('Escape'); await tp.waitForTimeout(300);
+  check('trip sidebar: Search opens the search panel with its field ready and the places listed; so does the / key', srch.open && srch.focus === 'Search places' && srch.n > 20 && slash, JSON.stringify({ srch, slash }));
 
   // the other views, Support, and back to the GIS dashboard
   await tp.locator('.tn-i[data-k="agenda"]').click(); await settled(); await tp.waitForTimeout(400);

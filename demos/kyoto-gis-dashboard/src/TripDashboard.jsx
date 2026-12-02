@@ -564,9 +564,12 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   }
   const openDay = (i) => { setActive(i); setPlanner(i); setTrip((t) => (t.hintSeen ? t : { ...t, hintSeen: true })); };
 
-  // Escape closes the open sheet first, then the day's scroll
+  // Escape closes the open sheet first, then the day's scroll; "/" (outside a text field) opens the search
   useEffect(() => {
-    const k = (e) => { if (e.key !== 'Escape') return; if (sheet) { setSheet(null); setQuery(''); } else if (planner != null) setPlanner(null); };
+    const k = (e) => {
+      if (e.key === '/' && !sheet && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.('input, textarea, select, [contenteditable="true"]')) { e.preventDefault(); setAddKind('all'); setSheet('add'); return; }
+      if (e.key !== 'Escape') return; if (sheet) { setSheet(null); setQuery(''); } else if (planner != null) setPlanner(null);
+    };
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [sheet, planner]);
@@ -743,7 +746,9 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   // the sidebar: a view (Trip, Agenda, Trip map) changes with a transition; the others act at once
   const pickNav = (k) => {
     if (VIEWS.has(k)) { if (k !== view) viewTransition('view', () => setView(k)); return; }
-    if (k === 'search') { rootRef.current?.querySelector('.tp-search input')?.focus(); return; }
+    // the search panel, with its field ready and the places listed (it only used to put a cursor in the small
+    // box at the top, which was easy to miss)
+    if (k === 'search') { setAddKind('all'); setSheet('add'); return; }
     if (k === 'notes') { setSheet(sheet === 'notes' ? null : 'notes'); return; }
     if (k === 'help') { setSheet('help'); return; }
     if (k === 'ask') { onAsk?.(); return; }
@@ -1155,46 +1160,52 @@ function useTypingHint(active) {
 
 
 function TripNav({ open, onToggle, view, onPick, notes }) {
-  const nav = useRef(null);
+  const nav = useRef(null), tip = useRef(null);
   const [pill, setPill] = useState(null);   // where the "you are here" pill sits: { y, h }
-  // hovering (or keyboard focus inside) unfolds it over the picture, without pushing anything; the button pins it
-  // open (then it pushes the page aside). A short delay each way, so passing over it does nothing.
-  const [peek, setPeek] = useState(false);
-  const hov = useRef(0);
-  const fine = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const enter = () => { if (!fine()) return; clearTimeout(hov.current); hov.current = setTimeout(() => setPeek(true), 90); };
-  const leave = () => { clearTimeout(hov.current); hov.current = setTimeout(() => setPeek(false), 260); };
-  useEffect(() => () => clearTimeout(hov.current), []);
-  const shown = open || peek;
-  const typed = useTypingHint(shown);
+  // It never opens or folds by itself: folded it is a rail of icons, and the button beside it opens it into a
+  // panel with names (that pushes the page aside, and is remembered). Hovering an icon, or reaching it with the
+  // keyboard, shows its name in a small bubble beside it; nothing changes size. (It used to unfold on hover,
+  // and folded and unfolded again on every click, as the change of view briefly covers the page.)
+  const typed = useTypingHint(open);
   useLayoutEffect(() => {
     const el = nav.current?.querySelector(`[data-k="${view}"]`);
     if (!el) return;
     const y = el.offsetTop, h = el.offsetHeight;
     setPill((p) => (p && p.y === y && p.h === h ? p : { y, h }));
   }, [view, open]);
+  const showTip = (e) => {
+    const b = e.currentTarget, t = tip.current;
+    if (open || !t || (e.type === 'focus' && !b.matches(':focus-visible'))) return;
+    t.firstChild.textContent = b.dataset.tip;
+    t.lastChild.textContent = b.dataset.key || '';
+    t.lastChild.hidden = !b.dataset.key;
+    t.style.top = `${b.offsetTop + b.offsetHeight / 2}px`;
+    t.classList.add('on');
+  };
+  const hideTip = () => tip.current?.classList.remove('on');
+  const tipProps = { onPointerEnter: showTip, onPointerLeave: hideTip, onFocus: showTip, onBlur: hideTip };
   let i = 0;
   return (
-    <div className={'tn-wrap' + (open ? ' open' : '') + (peek && !open ? ' peek' : '')} onPointerEnter={enter} onPointerLeave={leave}
-      onFocus={() => { clearTimeout(hov.current); setPeek(true); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); }}>
-      <nav ref={nav} className={'tp-nav' + (open ? ' open' : '') + (peek && !open ? ' peek' : '')} aria-label="Trip planner">
+    <div className={'tn-wrap' + (open ? ' open' : '')}>
+      <nav ref={nav} className={'tp-nav' + (open ? ' open' : '')} aria-label="Trip planner">
         {pill && <span className="tn-pill" aria-hidden="true" style={{ translate: `0 ${pill.y}px`, height: pill.h }} />}
-        <button type="button" className="tn-i tn-search" data-k="search" onClick={() => onPick('search')} aria-label="Search places">
+        <button type="button" className="tn-i tn-search" data-k="search" data-tip="Search places" data-key="/" onClick={() => { hideTip(); onPick('search'); }} aria-label="Search places" aria-keyshortcuts="/" {...tipProps}>
           <Ic k="search" s={19} /><span className="lb" style={{ '--i': i++ }} aria-hidden="true">{typed ? <>{typed}<i className="tn-caret" /></> : 'Search places…'}</span><kbd className="lb" style={{ '--i': i }}>/</kbd>
         </button>
         {NAV.map(([sec, items]) => (
           <div key={sec} className="tn-sec">
-            <p className="tn-h" aria-hidden={!shown}><span className="lb" style={{ '--i': i++ }}>{sec}</span></p>
+            <p className="tn-h" aria-hidden={!open}><span className="lb" style={{ '--i': i++ }}>{sec}</span></p>
             {items.map(([k, ic, lb]) => (
-              <button key={k} type="button" data-k={k} className={'tn-i' + (view === k ? ' on' : '')} aria-current={view === k ? 'page' : undefined} onClick={() => onPick(k)} style={{ '--i': i }}>
-                <Ic k={ic} s={20} /><span className="lb" style={{ '--i': i++ }}>{lb}</span>
+              <button key={k} type="button" data-k={k} data-tip={lb} className={'tn-i' + (view === k ? ' on' : '')} aria-label={lb} aria-current={view === k ? 'page' : undefined} onClick={() => { hideTip(); onPick(k); }} style={{ '--i': i }} {...tipProps}>
+                <Ic k={ic} s={20} /><span className="lb" style={{ '--i': i++ }} aria-hidden="true">{lb}</span>
                 {k === 'notes' && notes > 0 && <i className="tn-badge" aria-label={`${notes} notes`}>{notes}</i>}
               </button>
             ))}
           </div>
         ))}
       </nav>
-      <button type="button" className="tn-fold" onClick={() => { setPeek(false); onToggle(); }} aria-expanded={open} aria-label={open ? 'Unpin the menu' : 'Pin the menu open'} title={open ? 'Unpin the menu' : 'Pin the menu open'}>
+      <span className="tn-tip" ref={tip} aria-hidden="true"><b /><kbd /></span>
+      <button type="button" className="tn-fold" onClick={() => { hideTip(); onToggle(); }} aria-expanded={open} aria-label={open ? 'Fold the menu' : 'Open the menu'} title={open ? 'Fold the menu' : 'Open the menu'}>
         <Ic k="chev" s={14} strokeWidth="2.6" />
       </button>
     </div>
