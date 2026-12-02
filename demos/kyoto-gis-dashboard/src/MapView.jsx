@@ -165,6 +165,9 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     mapRef.current = map;
     if (externalRef) externalRef.current = map;
     window.__kyotoMap = map; // used by the automated tests
+    // while the map moves, the panel's koi pond holds still, so a drag or zoom has the whole frame (Koi.jsx)
+    map.on('movestart', () => dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: true })));
+    map.on('moveend', () => dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: false })));
 
     map.on('load', () => {
       // style.load can fire first and add the layers already (vector style)
@@ -299,11 +302,14 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
         // the labels come in while the boundaries are still being drawn, north first
         K.ch?.show(reduce ? 0 : 900, reduce);
         if (reduce) { setCoverageProgress(map, themeOf(latest.current.theme), 1); return; }
+        // the lines grow at about 30 steps a second: each step makes MapLibre rebuild the long outlines'
+        // gradients, and a drawn line reads as smooth at that rate
         const t0 = performance.now(), dur = 3400;
+        let lastSet = 0;
         const frame = (now) => {
           if (token !== K.token) return;
           const k = Math.max(0, Math.min(1, (now - t0) / dur));
-          setCoverageProgress(map, themeOf(latest.current.theme), 1 - Math.pow(1 - k, 2.2));
+          if (k >= 1 || now - lastSet >= 30) { lastSet = now; setCoverageProgress(map, themeOf(latest.current.theme), 1 - Math.pow(1 - k, 2.2)); }
           if (k < 1) K.raf = requestAnimationFrame(frame);
         };
         K.raf = requestAnimationFrame(frame);
@@ -322,13 +328,20 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [coverage?.on, coverage?.token]);
   useEffect(() => () => { cancelAnimationFrame(covCtl.current.raf); covCtl.current.ch?.destroy(); }, []);
-  // the blocks' counts and label places take about a tenth of a second: worked out when the browser is idle,
-  // so "Show coverage" starts at once
+  // the blocks' counts and label places take about a tenth of a second: worked out in idle time once the map
+  // comes near the window (not during the cover's opening), so "Show coverage" starts at once
   useEffect(() => {
-    if (!data?.pointMuni || covCtl.current.model) return undefined;
-    const ric = window.requestIdleCallback || ((f) => setTimeout(f, 1500)), cic = window.cancelIdleCallback || clearTimeout;
-    const id = ric(() => { if (!covCtl.current.model) covCtl.current.model = muniChoropleth(data); }, { timeout: 6000 });
-    return () => cic(id);
+    const box = mapRef.current?.getContainer();
+    if (!data?.pointMuni || covCtl.current.model || !box) return undefined;
+    const ric = window.requestIdleCallback || ((f) => setTimeout(f, 300)), cic = window.cancelIdleCallback || clearTimeout;
+    let id = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      id = ric(() => { if (!covCtl.current.model) covCtl.current.model = muniChoropleth(data); }, { timeout: 2500 });
+    }, { rootMargin: '120% 0px' });
+    io.observe(box);
+    return () => { io.disconnect(); if (id) cic(id); };
   }, [data?.pointMuni]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // attraction and stop points on or off (and off while the coverage blocks are shown); the density layers do not depend on them
@@ -756,18 +769,41 @@ function intro(map) {
     const c = map.getCenter(), z = map.getZoom();
     map.jumpTo({ center: [c.lng - 0.08, c.lat + 0.05], zoom: z - 0.45 });
     map.easeTo({ center: c, zoom: z, duration: 2200, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
-    // slow breathing of the prefecture glow after the intro
+    // slow breathing of the prefecture glow after the intro (a step every 120 ms). Each step redraws the whole map, so it breathes only
+    // while the map is on screen and not under the trip planner, and the tab is showing.
     setTimeout(() => {
       if (!map.getLayer('outline-glow')) return;
-      map.setPaintProperty('outline-glow', 'line-opacity-transition', { duration: 0, delay: 0 });
+      // no transitions on this layer: setting one paint property makes MapLibre restart the default 300 ms
+      // transition of the layer's others, and with a breath every 80 ms one would always be running, so the
+      // whole map was redrawn on every frame instead of once per breath
+      for (const k of ['line-opacity', 'line-color', 'line-width', 'line-blur']) map.setPaintProperty('outline-glow', `${k}-transition`, { duration: 0, delay: 0 });
+      // the same for the style's light, and for its sky: this map sets no sky, MapLibre (4.7) keeps a transparent
+      // default one whose transitions it also restarts on every style change, and its validator does not take
+      // transition settings for it, so its "still changing" answer is turned off (it never changes)
+      const none = { duration: 0, delay: 0 };
+      map.setLight({ 'color-transition': none, 'intensity-transition': none, 'position-transition': none });
+      if (map.style?.sky && !map.getStyle().sky) map.style.sky.hasTransition = () => false;
+      // labels and symbols fade in and out while the map moves; at rest nothing new is placed, but every breath
+      // would place them again and run that fade, keeping the map drawing on every frame. So the fade is on
+      // while the map moves and off once it has rested a moment.
+      const FADE = map._fadeDuration ?? 300;
+      let fadeT = 0;
+      map.on('movestart', () => { clearTimeout(fadeT); map._fadeDuration = FADE; });
+      map.on('moveend', () => { clearTimeout(fadeT); fadeT = setTimeout(() => { if (!map.isMoving()) map._fadeDuration = 0; }, FADE + 150); });
+      if (!map.isMoving()) map._fadeDuration = 0;
+      let onScreen = true, timer = 0;
       const breathe = () => {
-        if (!map.getLayer('outline-glow')) return;
+        clearTimeout(timer); timer = 0;
+        if (!map.getLayer('outline-glow') || !onScreen || document.hidden || document.querySelector('.trip')) return;
         const t = performance.now() / 1000;
         const o = themeOf(document.documentElement.dataset.theme).outline;   // the study area keeps its slow breathing, gentler in the dark theme
         map.setPaintProperty('outline-glow', 'line-opacity', o.glowOp + o.breathe * Math.sin(t * 1.2));
-        setTimeout(breathe, 80);
+        timer = setTimeout(breathe, 120);
       };
-      breathe();
+      new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; breathe(); }, { threshold: 0 }).observe(map.getContainer());
+      document.addEventListener('visibilitychange', breathe);
+      // back from the trip planner: the planner leaves the page, so look again now and then
+      setInterval(() => { if (!timer) breathe(); }, 1000);
     }, 1800);
   }
 }
@@ -834,6 +870,7 @@ function restyleData(map, theme) {
   set('cov-choro', 'fill-color', choroColor(T, 'cc'));
   set('cov-choro-w', 'fill-color', choroColor(T, 'c'));
   set('cov-hl', 'line-color', T.coverage.line);
+  set('cov-line-s', 'line-color', T.coverage.line);
   if (map.hasImage('cov-hatch')) map.updateImage('cov-hatch', hatchImage(T.choro.hatch));
   map.__covLabels?.theme(T);
   set('route-ends', 'circle-stroke-color', ['match', ['get', 'kind'], 'start', T.route.start, T.route.end]);
@@ -969,7 +1006,12 @@ function addDataLayers(map, data, theme) {
   // City's wards take the city's count until zoomed in, then their own, fading across WARD_ZOOM; no record:
   // hatched), then white glow and thin white line along the boundaries, and an outline for the hovered block.
   // The blocks' data is set on first use. One line per ring, so islands and holes are drawn separately and never joined.
-  map.addSource('coverage', { type: 'geojson', data: data.coverageLines || EMPTY, lineMetrics: true });
+  // The 53 rings longer than half a kilometre grow along their length (a line-gradient, which MapLibre rebuilds
+  // per feature on every frame of the drawing); the other 939, islets and slivers of 44 km in all where the
+  // growth could not be seen, fade in with one opacity instead, so the drawing no longer holds up the page.
+  const [covBig, covSmall] = splitRings(data.coverageLines, 0.5);
+  map.addSource('coverage', { type: 'geojson', data: covBig, lineMetrics: true });
+  map.addSource('coverage-s', { type: 'geojson', data: covSmall });
   map.addSource('cov-choro', { type: 'geojson', data: EMPTY });
   if (!map.hasImage('cov-hatch')) map.addImage('cov-hatch', hatchImage(T.choro.hatch), { pixelRatio: 2 });
   const under = map.getLayer('muni-line') ? 'muni-line' : undefined;
@@ -978,6 +1020,7 @@ function addDataLayers(map, data, theme) {
   map.addLayer({ id: 'cov-zero', type: 'fill', source: 'cov-choro', filter: ['==', ['get', 'cc'], 0], layout: { visibility: 'none' }, paint: { 'fill-pattern': 'cov-hatch', 'fill-opacity': 0 } }, under);
   map.addLayer({ id: 'cov-glow', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-width': 4, 'line-blur': 3.5, 'line-gradient': CLEAR } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
   map.addLayer({ id: 'cov-line', type: 'line', source: 'coverage', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 12, 1.4], 'line-gradient': CLEAR } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
+  map.addLayer({ id: 'cov-line-s', type: 'line', source: 'coverage-s', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': T.coverage.line, 'line-opacity': 0, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.9, 12, 1.4] } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
   map.addLayer({ id: 'cov-hl', type: 'line', source: 'cov-choro', filter: ['in', ['get', 'code'], ['literal', []]], layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': T.coverage.line, 'line-width': 2.6 } }, map.getLayer('outline-glow') ? 'outline-glow' : undefined);
   // the route sits above the points and symbols but under the map's own labels and controls
   map.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true });
@@ -993,7 +1036,18 @@ function addDataLayers(map, data, theme) {
 
 // ---------- route and coverage drawing helpers ----------
 const CLEAR = ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(0,0,0,0)', 1, 'rgba(0,0,0,0)'];
-const COV_LAYERS = ['cov-choro', 'cov-choro-w', 'cov-zero', 'cov-glow', 'cov-line', 'cov-hl'];
+const COV_LAYERS = ['cov-choro', 'cov-choro-w', 'cov-zero', 'cov-glow', 'cov-line', 'cov-line-s', 'cov-hl'];
+// coverage rings, split by length (km) into those drawn growing and those faded in
+function splitRings(fc, km) {
+  const big = [], small = [], kx = Math.cos(35 * Math.PI / 180) * 111.3;
+  for (const f of fc?.features || []) {
+    const c = f.geometry?.coordinates || [];
+    let L = 0;
+    for (let i = 1; i < c.length; i++) L += Math.hypot((c[i][0] - c[i - 1][0]) * kx, (c[i][1] - c[i - 1][1]) * 111.3);
+    (L >= km ? big : small).push(f);
+  }
+  return [{ type: 'FeatureCollection', features: big }, { type: 'FeatureCollection', features: small }];
+}
 // the five classes of the colour blocks, in the map's density colours; class 0 is transparent (hatched by cov-zero)
 const choroColor = (T, key) => ['match', ['get', key], ...T.choro.ramp.flatMap((c, i) => [i + 1, c]), 'rgba(0,0,0,0)'];
 // attraction points follow "Points on map"; stop points stay unless the coverage blocks are shown
@@ -1030,6 +1084,7 @@ function setCoverageProgress(map, T, p) {
   if (!map.getLayer('cov-line')) return;
   drawn(map, 'cov-line', T.coverage.line, 1, p);
   drawn(map, 'cov-glow', T.coverage.glow, T.coverage.glowOp, p);
+  if (map.getLayer('cov-line-s')) map.setPaintProperty('cov-line-s', 'line-opacity', p);
   if (map.getLayer('cov-choro')) {
     const op = T.choro.op * p;
     map.setPaintProperty('cov-choro', 'fill-opacity', op);

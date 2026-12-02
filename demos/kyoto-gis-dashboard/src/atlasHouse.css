@@ -16,8 +16,8 @@
 .ah-svg.open .ah-inside { opacity: 1; }
 .ah-svg.knocking .ah-door { animation: ahShake .9s steps(1) both; }
 @keyframes ahShake { 0%, 30%, 60% { transform: translateX(2px); } 10%, 40%, 70% { transform: translateX(-2px); } 20%, 50%, 80%, 100% { transform: none; } }
-.ah-halo { animation: ahGlow 2.8s ease-in-out infinite; }
-@keyframes ahGlow { 50% { opacity: .45; } }
+/* the lantern glows hold still: an opacity animation on SVG shapes restyles and repaints them every frame */
+.ah-halo { opacity: .8; }
 .ah-kon { position: absolute; font: 800 12px 'Yu Gothic UI', 'Hiragino Sans', sans-serif; color: #b0532f; pointer-events: none; animation: ahKon .45s ease-out both; text-shadow: 0 1px 0 #fff; }
 .ah-kon.a { left: 42%; top: 44%; }
 .ah-kon.b { left: 62%; top: 40%; animation-delay: .45s; }

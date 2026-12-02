@@ -157,13 +157,15 @@
   const STEP = 1 / 60;
 
   /*
-   * createPond({ canvas, palette, width?, height?, dpr?, dim?, reduce? })
+   * createPond({ canvas, palette, width?, height?, dpr?, dim?, reduce?, frameMs? })
+   * frameMs: the least time between two drawn frames (default 12: every frame on a 60 Hz screen)
    * palette() returns the colours: { water, ink, accent, koiLight, koiDark, dark }
    * dim() returns the title's box in canvas pixels, or null: the koi fade under it, and the letters take on their colour.
    */
   function createPond(opts) {
     const canvas = opts.canvas, ctx = canvas.getContext("2d");
     const reduce = !!opts.reduce;
+    const FRAME_MS = opts.frameMs > 0 ? opts.frameMs : 12;
     const MOST = Math.max(3, Math.round(opts.most || VARIETY.length));
     const N = 10, RAMP = " .:-=+*#%@", SUB = [0.25, 0.25, 0.75, 0.25, 0.25, 0.75, 0.75, 0.75];
     let vw = 0, vh = 0, dpr = 1, cw = 10, ch = 13, cols = 0, rows = 0, K = 1.85;
@@ -863,7 +865,7 @@
       const moving = !paused && !reduce;
       if (moving && dt > 0) advance(dt);
       if (!moving && !dirty) return;
-      if (now - drawn < 12 && !dirty) return;
+      if (now - drawn < FRAME_MS && !dirty) return;
       dirty = false;
       drawn = now;
       render();

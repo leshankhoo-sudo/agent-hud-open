@@ -910,6 +910,25 @@ const bCols = await rp.evaluate(() => getComputedStyle(document.querySelector('#
 check('bento: uneven grid — two columns in the default panel, wide tiles span both', bCols === 2 && (await rp.evaluate(() => getComputedStyle(document.querySelector('[data-tile="analysis"]')).gridColumnStart)) === 'span 2', String(bCols));
 const koi = await rp.evaluate(() => { const c = document.querySelector('.koi-layer canvas'); const l = document.querySelector('.koi-layer'); const card = document.querySelector('#explore-panel .card'); return { ok: !!c && c.width > 100, pe: getComputedStyle(l).pointerEvents, op: +getComputedStyle(c).opacity, under: +getComputedStyle(l).zIndex < +getComputedStyle(document.querySelector('#explore-panel')).zIndex, engine: !!window.AsciiKoi, fish: window.__koi ? window.__koi.fish.filter((f) => f.seen > 0).length : 0 }; });
 check('koi pond: drawn behind the panel cards, several small koi, takes no clicks', koi.ok && koi.engine && koi.pe === 'none' && koi.fish >= 6 && koi.under, JSON.stringify(koi));
+// the pond holds still while the map moves (so a drag or zoom has the whole frame), and swims again after
+{
+  const k0 = await rp.evaluate(() => window.__koi.paused);
+  const k1 = await rp.evaluate(() => new Promise((r) => { const m = window.__kyotoMap; m.easeTo({ zoom: m.getZoom() + 0.4, duration: 700 }); setTimeout(() => r(window.__koi.paused), 300); }));
+  await rp.waitForFunction(() => !window.__kyotoMap.isMoving(), null, { timeout: 5000 }).catch(() => {}); await rp.waitForTimeout(200);
+  const k2 = await rp.evaluate(() => window.__koi.paused);
+  check('koi pond: holds still while the map moves and swims again when it stops', k0 === false && k1 === true && k2 === false, JSON.stringify({ k0, k1, k2 }));
+}
+// the study area's glow breathes only while the map is on screen (each breath redraws the whole map)
+{
+  const glow = () => rp.evaluate(() => new Promise((r) => { const m = window.__kyotoMap, a = m.getPaintProperty('outline-glow', 'line-opacity'); setTimeout(() => r([a, m.getPaintProperty('outline-glow', 'line-opacity')]), 400); }));
+  const on1 = await glow();
+  const y0 = await rp.evaluate(() => scrollY);
+  await rp.evaluate(() => scrollTo(0, 0)); await rp.waitForTimeout(700);
+  const off = await glow();
+  await rp.evaluate((y) => scrollTo(0, y), y0); await rp.waitForTimeout(700);
+  const on2 = await glow();
+  check('study area glow: breathes while the map is on screen, rests while it is scrolled away', on1[0] !== on1[1] && off[0] === off[1] && on2[0] !== on2[1], JSON.stringify({ on1, off, on2 }));
+}
 // liquid glass (dark only), pointer glow and feeding ripples
 await rp.evaluate(() => document.getElementById('dashboard').scrollIntoView());
 const glass = await rp.evaluate(() => { const c = document.querySelector('#explore-panel .card'), s = getComputedStyle(c), l = getComputedStyle(document.querySelector('#explore-panel')); return { bf: s.backdropFilter || s.webkitBackdropFilter, bg: s.backgroundColor, fill: l.backgroundColor, theme: document.documentElement.dataset.theme || 'dark' }; });

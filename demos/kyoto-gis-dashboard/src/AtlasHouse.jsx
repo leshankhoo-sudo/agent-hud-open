@@ -206,19 +206,26 @@ function Girl({ season, pose, face, eyesRef }) {
 // open: the chat is open; onOpen asks the app to open it; ready: the atlas data has loaded
 const TUCK_KEY = 'kyoto-house-tucked';
 // where the house sits: in the trip planner the old Support slot, else the map's bottom-left corner, above
-// its credit line; null when neither is on screen
-function anchor() {
-  const phone = innerWidth <= 640, w = phone ? 64 : 96, h = Math.round(w * 1.03);
-  const slot = document.querySelector('.trip .tp-support');
-  if (slot) {
-    const r = slot.getBoundingClientRect();
-    if (r.width) return { x: Math.round(r.left + r.width / 2 - w / 2), y: Math.round(r.bottom - h + (phone ? 0 : 6)), w, h, where: 'trip' };
-  }
+// its credit line; null when neither is on screen. The slots are measured now and then (slots(), in page
+// coordinates) and the house is placed from the scroll position, so scrolling never makes the browser lay
+// the page out to find them.
+function slots() {
+  const x = scrollX, y = scrollY, page = (r) => ({ l: r.left + x, t: r.top + y, b: r.bottom + y, w: r.width });
+  const slot = document.querySelector('.trip .tp-support'), sr = slot?.getBoundingClientRect();
+  if (sr?.width) return { trip: page(sr) };
   const m = document.querySelector('#dashboard .center');
-  if (!m || document.querySelector('.trip')) return null;
-  const r = m.getBoundingClientRect(), bottom = r.bottom - (phone ? 26 : 30), top = bottom - h;
-  if (top < Math.max(0, r.top) || bottom > innerHeight || r.width < 200) return null;   // the corner is not on screen
-  return { x: Math.round(r.left + (phone ? 8 : 12)), y: Math.round(top), w, h, where: 'map' };
+  if (!m || document.querySelector('.trip')) return {};
+  return { map: page(m.getBoundingClientRect()) };
+}
+// V: the scroll position and window size, read in the scroll and resize events (reading them inside a frame,
+// after other scripts wrote styles, can also make the browser lay the page out)
+function anchor(S, V) {
+  const phone = V.w <= 640, w = phone ? 64 : 96, h = Math.round(w * 1.03), x = V.x, y = V.y;
+  if (S.trip) { const r = S.trip; return { x: Math.round(r.l - x + r.w / 2 - w / 2), y: Math.round(r.b - y - h + (phone ? 0 : 6)), w, h, where: 'trip' }; }
+  if (!S.map) return null;
+  const r = S.map, top0 = r.t - y, bottom = r.b - y - (phone ? 26 : 30), top = bottom - h;
+  if (top < Math.max(0, top0) || bottom > V.h || r.w < 200) return null;   // the corner is not on screen
+  return { x: Math.round(r.l - x + (phone ? 8 : 12)), y: Math.round(top), w, h, where: 'map' };
 }
 
 export default function AtlasHouse({ open, onOpen, ready = true, enFirst = false }) {
@@ -245,13 +252,14 @@ export default function AtlasHouse({ open, onOpen, ready = true, enFirst = false
   live.current = { phase, open, pos, placed: !!place, tucked };
   // follow the slot: on scroll and resize, and now and then for layout changes (the trip planner opening)
   useEffect(() => {
-    let raf = 0;
+    let raf = 0, S = {};
+    const V = { x: scrollX, y: scrollY, w: innerWidth, h: innerHeight };
     const kind = (a) => (a ? `${a.where}|${a.w}|${a.h}` : '');
     const upd = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        const a = anchor(), was = placeRef.current;
+        const a = anchor(S, V), was = placeRef.current;
         placeRef.current = a;
         if (kind(a) !== kind(was)) { setPlace(a); return; }
         if (!a || (a.x === was.x && a.y === was.y)) return;
@@ -260,10 +268,13 @@ export default function AtlasHouse({ open, onOpen, ready = true, enFirst = false
         if (badgeRef.current) badgeRef.current.style.translate = `${a.x}px ${a.y + a.h - 44}px`;
       });
     };
-    upd();
-    addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd);
-    const iv = setInterval(upd, 400);
-    return () => { removeEventListener('scroll', upd); removeEventListener('resize', upd); clearInterval(iv); cancelAnimationFrame(raf); };
+    // measured in a timer or the resize event, between frames, not inside one after other scripts wrote styles
+    const remeasure = () => { V.x = scrollX; V.y = scrollY; V.w = innerWidth; V.h = innerHeight; S = slots(); upd(); };
+    const onScroll = () => { V.x = scrollX; V.y = scrollY; upd(); };
+    remeasure();
+    addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', remeasure);
+    const iv = setInterval(remeasure, 400);
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', remeasure); clearInterval(iv); cancelAnimationFrame(raf); };
   }, []);
 
   useEffect(() => {

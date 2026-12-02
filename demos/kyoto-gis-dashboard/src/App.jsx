@@ -220,6 +220,13 @@ export default function App() {
   const seasonAuto = useMemo(() => seasonFor(new Date(), seasonInfo), [seasonInfo]);
   const visualSeason = seasonMode === 'auto' ? seasonAuto.visual : seasonMode;
   useEffect(() => { document.documentElement.dataset.season = visualSeason; }, [visualSeason]);
+  // CSS animations rest while their section is off screen (data-anim="off", see depth.css): they keep running
+  // otherwise, and some (the card borders' turning light, the sort hint) cost style work on every frame
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => { for (const e of es) e.target.dataset.anim = e.isIntersecting ? 'on' : 'off'; }, { rootMargin: '10% 0px' });
+    for (const id of ['top', 'passage', 'seasons', 'explore', 'features', 'dashboard', 'credits']) { const el = document.getElementById(id); if (el) io.observe(el); }
+    return () => io.disconnect();
+  }, [loaded]);
   const setSeasonMode = (m) => { setSeasonModeState(m); rememberSeasonMode(m); };
   // Theme: only colours change. Filters, selection, analysis state and the planned visit are untouched.
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -701,7 +708,7 @@ export default function App() {
   const densityLabel = densityMode === 'kde' ? 'KDE layer on' : densityMode === 'heat' ? 'Heatmap on' : 'Off';
   const anStatus = [densityMode === 'kde' && 'KDE on', densityMode === 'heat' && 'Heatmap on', walkShow && 'Walking routes shown', busRun && `Bus ${busRun.route.number} shown`, busHl && `Bus ${busHl.route.number} stops`].filter(Boolean);
   const pilotName = walk.pilotInfo?.name;
-  const cls = 'app' + (introDone ? '' : dashSeen ? ' intro' : ' waiting') + (rightOpen ? '' : ' no-right') + (selHit ? ' has-sel' : '') + (picking ? ' picking' : '') + (face === 'back' ? ' face-back' : '') + (side === 'back' ? ' side-back' : '') + (flipping ? ' flipping' : '') + (tripShown ? ' trip-shown' : '');
+  const cls = 'app' + (tripOpen ? ' trip-open' : '') + (introDone ? '' : dashSeen ? ' intro' : ' waiting') + (rightOpen ? '' : ' no-right') + (selHit ? ' has-sel' : '') + (picking ? ' picking' : '') + (face === 'back' ? ' face-back' : '') + (side === 'back' ? ' side-back' : '') + (flipping ? ' flipping' : '') + (tripShown ? ' trip-shown' : '');
   const cov = d.coverage;
   const covBbox = bboxOf(d.coverageLines);
   const toggleCoverage = () => setCovShow((c) => ({ on: !c.on, token: c.token + 1 }));
@@ -746,6 +753,7 @@ export default function App() {
     <Seam mark="図" ja="地図" en="The dashboard" />
     <div id="dashboard" className={cls} ref={appRef} style={{ '--pf': panelFrac }}>
       <header className="top">
+        <span className="top-sweep" aria-hidden="true" />
         <span className="wa-band" aria-hidden="true" />
         <button type="button" className="nav-btn" onClick={() => { if (rightOpen && ptab === 'explore') animateLayout(() => setRightOpen(false)); else { switchTab('explore'); if (!rightOpen) animateLayout(() => setRightOpen(true)); } }} aria-expanded={rightOpen && ptab === 'explore'} aria-controls="explore-panel">
           <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" fill="none" /></svg>
@@ -785,7 +793,7 @@ export default function App() {
       </header>
 
       <aside className="right panel" id="details" aria-label="Information panel" ref={panelRef}>
-        <Koi theme={theme} scroller={panelRef} paused={face === 'back'} />
+        <Koi theme={theme} scroller={panelRef} paused={face === 'back' || tripOpen} />
         <div className="phead">
           <div className="ptabs" role="tablist" aria-label="Panel">
             <button type="button" role="tab" id="ptab-explore" aria-selected={ptab === 'explore'} aria-controls="explore-panel" className={ptab === 'explore' ? 'on' : ''} onClick={() => switchTab('explore')}>Explore</button>

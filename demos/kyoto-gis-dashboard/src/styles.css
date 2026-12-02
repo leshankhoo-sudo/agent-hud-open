@@ -282,11 +282,14 @@ input[type='search'] { width: 100%; padding: 8px 10px; border: 1px solid var(--l
 @keyframes dropIn { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
 @keyframes cornerIn { from { opacity: 0; transform: scale(1.8); } to { opacity: 1; transform: none; } }
 
-/* A light that sweeps once along the top bar every few seconds (big-screen style). */
-.top::before { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+/* A light that sweeps once along the top bar every few seconds (big-screen style). It is moved with transform
+   inside a 1 px strip that clips it (moving the background instead repainted the bar on every frame). */
+.top-sweep { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; overflow: hidden; pointer-events: none; }
+.top-sweep::before { content: ''; position: absolute; left: 0; top: 0; width: 40%; height: 100%;
   background: linear-gradient(90deg, transparent 0%, rgba(127, 179, 255, 0) 40%, #9fd0ff 50%, rgba(127, 179, 255, 0) 60%, transparent 100%) no-repeat;
-  background-size: 40% 100%; animation: sweep 6s linear infinite; }
-@keyframes sweep { 0% { background-position: -60% 0; } 60%, 100% { background-position: 160% 0; } }
+  background-size: 100% 100%; animation: sweepX 6s linear infinite; }
+@keyframes sweepX { 0% { transform: translateX(-90%); } 60%, 100% { transform: translateX(240%); } }
+@media (prefers-reduced-motion: reduce) { .top-sweep::before { animation: none; opacity: 0; } }
 
 /* Live status dots pulse softly. */
 .chip.ok i { animation: dotPulse 2.4s ease-in-out infinite; }
@@ -501,7 +504,7 @@ input[type='search'] { width: 100%; padding: 8px 10px; border: 1px solid var(--l
 .detail::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 1;
   background: conic-gradient(from var(--ang), rgba(127,179,255,.08) 0deg, rgba(127,179,255,0) 200deg, rgba(79,157,255,.85) 290deg, #e6f1ff 336deg, rgba(79,157,255,0) 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: spinAng 7s linear infinite; }
+  animation: spinAng 7s steps(210) infinite; }
 .detail::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: -14px; height: 40px; border-radius: 50%; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, rgba(61,123,255,.55), rgba(61,123,255,0)); filter: blur(12px); animation: breathe 3.6s ease-in-out infinite; }
 @keyframes spinAng { to { --ang: 360deg; } }
@@ -802,7 +805,7 @@ details p { margin: 4px 0 2px; color: var(--ink-2); }
 }
 :root[data-theme='light'] body { background: radial-gradient(120% 80% at 50% -10%, #fcf9f3 0%, var(--bg) 60%) fixed, var(--bg); }
 :root[data-theme='light'] .top { background: linear-gradient(180deg, #fcf9f3, #f1eadc); border-bottom-color: rgba(110, 90, 70, .22); box-shadow: 0 1px 0 rgba(180, 84, 58, .22), 0 6px 20px rgba(90, 70, 50, .08); }
-:root[data-theme='light'] .top::before { background-image: linear-gradient(90deg, transparent 0%, rgba(217, 138, 111, 0) 40%, #d98a6f 50%, rgba(217, 138, 111, 0) 60%, transparent 100%); }
+:root[data-theme='light'] .top-sweep::before { background-image: linear-gradient(90deg, transparent 0%, rgba(217, 138, 111, 0) 40%, #d98a6f 50%, rgba(217, 138, 111, 0) 60%, transparent 100%); }
 :root[data-theme='light'] .brand h1 { background: none; -webkit-text-fill-color: currentColor; color: var(--ink-strong); text-shadow: none; }
 :root[data-theme='light'] .count .v, :root[data-theme='light'] .cov-big b, :root[data-theme='light'] .wx-temp, :root[data-theme='light'] .detail h2, :root[data-theme='light'] .sheet-h h2, :root[data-theme='light'] .sel-card b, :root[data-theme='light'] .stop-tag b { color: var(--ink-strong); text-shadow: none; }
 :root[data-theme='light'] .chip { background: rgba(110, 90, 70, .08); }
@@ -1049,7 +1052,7 @@ details p { margin: 4px 0 2px; color: var(--ink-2); }
   radial-gradient(60% 50% at 72% -6%, rgba(120, 100, 255, .26), transparent 70%), radial-gradient(46% 40% at -4% 34%, rgba(80, 70, 210, .16), transparent 70%), var(--bg);
   background-attachment: fixed; }
 :root:not([data-theme='light']) .top { background: rgba(9, 10, 18, .8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom-color: var(--line); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
-:root:not([data-theme='light']) .top::before { background-image: linear-gradient(90deg, transparent 0%, rgba(230, 226, 255, 0) 40%, #e6e2ff 50%, rgba(230, 226, 255, 0) 60%, transparent 100%); opacity: .7; }
+:root:not([data-theme='light']) .top-sweep::before { background-image: linear-gradient(90deg, transparent 0%, rgba(230, 226, 255, 0) 40%, #e6e2ff 50%, rgba(230, 226, 255, 0) 60%, transparent 100%); opacity: .7; }
 :root:not([data-theme='light']) .top::after { width: 120px; opacity: .8; }
 :root:not([data-theme='light']) .brand h1 { background: linear-gradient(180deg, #fff, #cfcbff); -webkit-background-clip: text; background-clip: text; text-shadow: none; }
 :root:not([data-theme='light']) .count { background: none; box-shadow: none; }
@@ -1158,7 +1161,7 @@ details p { margin: 4px 0 2px; color: var(--ink-2); }
 :root[data-theme='light'][data-season='winter'] { --season: #5b6f8f; --season-2: #8a9bb5; --petal: #ffffff; --petal-edge: rgba(90, 111, 143, .45); }
 
 /* the thin light line under the top bar takes the season colour */
-:root[data-season] .top::before { background-image: linear-gradient(90deg, transparent 0%, transparent 38%, var(--season) 50%, transparent 62%, transparent 100%); }
+:root[data-season] .top-sweep::before { background-image: linear-gradient(90deg, transparent 0%, transparent 38%, var(--season) 50%, transparent 62%, transparent 100%); }
 
 /* falling shapes: cherry petal (default), maple leaf (autumn, green in summer), snow, fireflies (summer night) */
 :root[data-season='autumn'] .petal-layer i, :root[data-season='summer'] .petal-layer i,
@@ -1357,8 +1360,12 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 .scard:not(.on):hover figcaption em { opacity: 1; }
 .scard-now { position: absolute; top: 12px; left: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 9px; border-radius: 999px;
   background: rgba(14, 11, 16, .4); border: 1px solid rgba(255, 255, 255, .3); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); font: 600 11px var(--sans); letter-spacing: .04em; }
-.scard-now::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 0 var(--c); animation: nowPulse 2.2s ease-out infinite; }
-@keyframes nowPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.scard-now::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); position: relative; z-index: 1; }
+/* the pulse is a ring that grows and fades (transform and opacity: it no longer repaints a shadow every frame) */
+.scard-now::after { content: ''; position: absolute; left: 9px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; pointer-events: none;
+  background: color-mix(in srgb, var(--c) 70%, transparent); animation: nowRing 2.2s ease-out infinite; }
+@keyframes nowRing { from { transform: scale(1); opacity: 1; } to { transform: scale(3.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .scard-now::after { animation: none; opacity: 0; } }
 .scard-pick { position: absolute; inset: 0; z-index: 3; border: 0; padding: 0; background: none; cursor: pointer; border-radius: inherit; }
 .scard-pick:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .story-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
@@ -1550,7 +1557,7 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
   background: var(--bg);
 }
 :root:not([data-theme='light']) #dashboard .top { background: #13181b; border-bottom: 1px solid var(--line); box-shadow: none; padding-top: 9px; padding-bottom: 9px; }
-:root:not([data-theme='light']) #dashboard .top::before { display: none; }
+:root:not([data-theme='light']) #dashboard .top-sweep::before { display: none; }
 :root:not([data-theme='light']) #dashboard .wa-band { opacity: .07; }
 :root:not([data-theme='light']) #dashboard .brand h1 { background: none; -webkit-text-fill-color: currentColor; color: var(--ink-strong); text-shadow: none; font-size: 18px; }
 :root:not([data-theme='light']) #dashboard .count { border-left-color: var(--glow); }
@@ -1757,7 +1764,9 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
   background: conic-gradient(from var(--ang), transparent 0deg, transparent 210deg, var(--loop-a, rgba(121, 215, 218, .5)) 300deg, var(--loop-b, rgba(237, 250, 250, .85)) 336deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: var(--loop-op, .55); animation: spinAng 9s linear infinite; animation-delay: var(--loop-delay, 0s);
+  /* stepped: 30 small moves a second look the same on so slow a light, and the browser skips its style work
+     between steps (an animated custom property is redrawn on the main thread at every change) */
+  opacity: var(--loop-op, .55); animation: spinAng 9s steps(270) infinite; animation-delay: var(--loop-delay, 0s);
 }
 :root #dashboard .right.panel .card:hover::after { opacity: 1; }
 :root #dashboard .right.panel .card:hover::before { opacity: 1; }
@@ -1771,12 +1780,12 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 #dashboard .tcol > .card:nth-child(2) { --loop-delay: -4.5s; }
 #dashboard .tcol > .card:nth-child(3) { --loop-delay: -7.5s; }
 /* the selected place keeps the original stronger light, a little faster, with its breathing backlight */
-:root #dashboard .right.panel .card.detail { --loop-op: 1; overflow: clip; animation: placeGlow 3.6s ease-in-out infinite; }
-:root #dashboard .right.panel .card.detail::before { animation-duration: 7s; padding: 1.5px; }
+:root #dashboard .right.panel .card.detail { --loop-op: 1; overflow: clip; animation: placeGlow 3.6s steps(27) infinite; }
+:root #dashboard .right.panel .card.detail::before { animation-duration: 7s; animation-timing-function: steps(210); padding: 1.5px; }
 @keyframes placeGlow { 0%, 100% { box-shadow: var(--shadow), 0 14px 34px -14px var(--loop-a, rgba(121, 215, 218, .55)); } 50% { box-shadow: var(--shadow), 0 10px 26px -16px var(--loop-a, rgba(121, 215, 218, .25)); } }
 :root[data-theme='light'] #dashboard .right.panel .card { --loop-a: rgba(180, 84, 58, .45); --loop-b: rgba(222, 120, 80, .8); }
 /* the top bar's light sweep, in the accent colour on the dark theme */
-:root:not([data-theme='light']) #dashboard .top::before { display: block; background-image: linear-gradient(90deg, transparent 0%, rgba(121, 215, 218, 0) 40%, #9fe2e4 50%, rgba(121, 215, 218, 0) 60%, transparent 100%); }
+:root:not([data-theme='light']) #dashboard .top-sweep::before { display: block; background-image: linear-gradient(90deg, transparent 0%, rgba(121, 215, 218, 0) 40%, #9fe2e4 50%, rgba(121, 215, 218, 0) 60%, transparent 100%); }
 @media (prefers-reduced-motion: reduce) {
   :root #dashboard .right.panel .card::before, :root #dashboard .right.panel .card.detail { animation: none; }
 }
@@ -1831,7 +1840,7 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
     radial-gradient(calc(230px + var(--gp, 0) * 130px) circle at calc(16% + sin(var(--flow)) * 9% + var(--gdx, 0px)) calc(2% + cos(var(--flow)) * 12% + var(--gdy, 0px)), rgb(92 156 204 / calc(.2 + var(--gp, 0) * .06)), transparent 72%),
     radial-gradient(calc(200px + var(--gp, 0) * 90px) circle at calc(90% - sin(var(--flow)) * 9% + var(--hdx, 0px)) calc(100% + cos(var(--flow)) * 10% + var(--hdy, 0px)), rgb(96 200 206 / calc(.12 + var(--gp, 0) * .03)), transparent 72%),
     radial-gradient(190px circle at calc(58% + cos(var(--flow)) * 22%) calc(55% + sin(var(--flow)) * 30%), rgb(84 196 170 / .06), transparent 72%);
-  animation: glassFlow 24s linear infinite; animation-delay: var(--loop-delay, 0s);
+  animation: glassFlow 24s steps(240) infinite; animation-delay: var(--loop-delay, 0s);   /* 10 moves a second: it drifts very slowly */
 }
 @keyframes glassFlow { to { --flow: 360deg; } }
 @media (prefers-reduced-motion: reduce) { :root:not([data-theme='light']) #dashboard .right.panel .card::after { animation: none; } }

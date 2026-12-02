@@ -266,7 +266,9 @@ export default function CursorLight({ on = true }) {
         }
         spread = Math.max(spread, Math.hypot(p.x - ptr.x, p.y - ptr.y));
       }
-      if (now - avoidAt > 120) { avoidAt = now; findAvoid(); }
+      // the popups to leave out are read just after this frame, where the page is already laid out (read here,
+      // after other scripts wrote styles in this frame, it would make the browser lay the page out first)
+      if (now - avoidAt > 120) { avoidAt = now; setTimeout(findAvoid, 0); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, w, h);

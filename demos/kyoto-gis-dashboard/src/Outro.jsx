@@ -97,12 +97,17 @@ export default function Outro({ manifest }) {
     return () => { io.disconnect(); clear(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Copy each quarter of the video into its panel canvas.
+  // Copy each quarter of the video into its panel canvas: only while the video plays (it is paused off
+  // screen), and once per new video frame where the browser can say when one is shown (before, a loop asked
+  // for every screen frame for as long as the page was open, which kept the whole page drawing).
   useEffect(() => {
-    let raf;
-    const draw = () => {
-      const v = video.current;
-      if (v.readyState >= 2 && !v.paused) {
+    const v = video.current;
+    let raf = 0, vfc = 0;
+    const byFrame = typeof v.requestVideoFrameCallback === 'function';
+    const loop = () => {
+      raf = 0; vfc = 0;
+      if (v.paused || v.ended) return;
+      if (v.readyState >= 2) {
         const qw = v.videoWidth / 4, h = v.videoHeight;
         canvases.current.forEach((c, i) => {
           if (!c) return;
@@ -110,10 +115,15 @@ export default function Outro({ manifest }) {
           c.getContext('2d').drawImage(v, qw * i, 0, qw, h, 0, 0, qw, h);
         });
       }
-      raf = requestAnimationFrame(draw);
+      if (byFrame) vfc = v.requestVideoFrameCallback(loop); else raf = requestAnimationFrame(loop);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    const start = () => { if (!raf && !vfc) loop(); };
+    v.addEventListener('play', start); v.addEventListener('playing', start);
+    start();
+    return () => {
+      v.removeEventListener('play', start); v.removeEventListener('playing', start);
+      cancelAnimationFrame(raf); if (vfc) v.cancelVideoFrameCallback(vfc);
+    };
   }, []);
 
   // where pointer n is at the current step

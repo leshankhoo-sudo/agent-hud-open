@@ -249,21 +249,30 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
     const redrawNow = () => { cancelAnimationFrame(raf); raf = 0; frame(performance.now()); };
     const ro = new ResizeObserver(() => { resize(); redrawNow(); });
     SEASON_ORDER.forEach((k) => ro.observe(canv.current[k]));
+    // where the section is on the page, measured when something changes size (not on every scroll event,
+    // where a read could make the browser lay the page out first)
+    let top = 0, height = 1, stale = true;
+    const place = () => { stale = false; const r = root.current.getBoundingClientRect(); top = r.top + scrollY; height = r.height; };
+    const pro = new ResizeObserver(() => { stale = true; onScroll(); });
+    pro.observe(document.body);
     const onScroll = () => {
-      const r = root.current.getBoundingClientRect();
-      S.target = phone.matches ? clamp((innerHeight - r.top) / (r.height + innerHeight)) : clamp(-r.top / Math.max(1, r.height - innerHeight));
+      if (stale) place();
+      const rt = top - scrollY;
+      S.target = phone.matches ? clamp((innerHeight - rt) / (height + innerHeight)) : clamp(-rt / Math.max(1, height - innerHeight));
       S.scrollV = (S.scrollV || 0) + (scrollY - (S.lastY ?? scrollY)); S.lastY = scrollY;
       kick();
     };
     addEventListener('scroll', onScroll, { passive: true });
     const onMove = (e) => { S.mouseT = [(e.clientX / innerWidth - 0.5) * 2, (e.clientY / innerHeight - 0.5) * 2]; };
     if (!reduce) addEventListener('pointermove', onMove, { passive: true });
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { S.seen = true; kick(); } }, { threshold: 0 });
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { S.seen = true; kick(); } }, { threshold: 0, rootMargin: '15% 0px' });
     io.observe(root.current);
 
     function frame(now) {
       raf = 0;
-      if (dead) return;
+      // nothing is drawn while the section is off screen (before, the cards were drawn every frame from the
+      // moment the page opened until the section was first seen, as "settled" waits for the entrance)
+      if (dead || !visible) return;
       const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
       S.prog += (S.target - S.prog) * (reduce ? 1 : Math.min(1, dt * 6));
       if (S.seen) S.enter = reduce ? 1 : Math.min(1, S.enter + dt / 1.8);
@@ -321,7 +330,7 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
     S.kick = () => { if (S.sizedFor !== S.season) { resize(); redrawNow(); } kick(); };
     onScroll();
     return () => {
-      dead = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect();
+      dead = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); pro.disconnect();
       removeEventListener('scroll', onScroll); removeEventListener('pointermove', onMove);
       Object.values(cards).forEach((c) => c.destroy());
     };

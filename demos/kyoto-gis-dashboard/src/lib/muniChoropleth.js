@@ -154,15 +154,12 @@ export function createChoroplethLabels(map, model, { onPick } = {}) {
   });
   let raf = 0, shown = false, timers = [], hover = null;
   const wardsOn = () => map.getZoom() >= WARD_ZOOM;
-  // label sizes, measured once (all parts shown, off screen)
+  // label sizes, measured once with all parts shown: every write first, then every read, so the page is
+  // laid out once (writing and reading in turn would lay it out again for each label)
   const measure = () => {
-    for (const it of items) {
-      it.el.dataset.tier = '3';
-      const g = (s) => it.el.querySelector(s).offsetWidth;
-      it.n0.textContent = String(it.n);
-      it.w = { n: g('.mch-n'), ja: g('.mch-ja'), en: g('.mch-en') };
-      it.n0.textContent = it.el.classList.contains('in') ? String(it.n) : '0';
-    }
+    for (const it of items) { it.el.dataset.tier = '3'; it.n0.textContent = String(it.n); }
+    for (const it of items) { const g = (s) => it.el.querySelector(s).offsetWidth; it.w = { n: g('.mch-n'), ja: g('.mch-ja'), en: g('.mch-en') }; }
+    for (const it of items) it.n0.textContent = it.el.classList.contains('in') ? String(it.n) : '0';
   };
   // how much fits: 3 number + Japanese + English, 2 number + Japanese, 1 number, 0 nothing
   const tierOf = (it, r) => {

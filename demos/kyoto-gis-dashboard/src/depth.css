@@ -43,11 +43,9 @@
 .ps-l { position: absolute; left: -6%; top: 0; width: 112%; height: 100%; display: block; overflow: visible; pointer-events: none; }
 .passage.live .ps-l, .passage.live .ps-orb { will-change: translate; }
 .ps-stars { fill: #fff; opacity: var(--ps-star-o, .8); }
-.ps-stars .tw { animation: psTw 3.6s ease-in-out infinite alternate; animation-delay: var(--d); }
-@keyframes psTw { from { opacity: .25; } to { opacity: 1; } }
+.ps-stars .tw { opacity: .45; }   /* still: an opacity animation on SVG shapes would restyle and repaint them on the main thread every frame, even behind the cover */
 .ps-far { fill: var(--ps-c-far); }
 .ps-mid { fill: var(--ps-c-mid); }
-
 .ps-mid .dai path { fill: none; stroke: var(--ps-dai); stroke-width: 3; stroke-linecap: round; }
 .ps-mist { fill: var(--ps-c-mist); opacity: var(--ps-mist-o); }
 .ps-city { fill: var(--ps-c-city); }
@@ -97,7 +95,6 @@
   .landing .ld-stage { opacity: 1; }
   .passage { height: 100svh; margin-top: 0; }
   .ps-l, .ps-orb { translate: none !important; }
-  .ps-stars .tw { animation: none; }
 }
 
 /* ----- Explore: only the blurred backdrop fades at the edges; text and cards stay sharp ----- */
@@ -183,6 +180,13 @@
    whole page at once. Their heights are fixed in CSS,
    so nothing moves when they come back into view. */
 .explore { content-visibility: auto; contain-intrinsic-size: auto 100svh; }
+/* CSS animations rest while their section is off screen (App.jsx sets data-anim), while the trip planner covers
+   the panel (the cards' turning border light), and the sort hint unless the dashboard is turned over */
+[data-anim='off'], [data-anim='off'] *, [data-anim='off'] *::before, [data-anim='off'] *::after, [data-anim='off']::before, [data-anim='off']::after { animation-play-state: paused !important; }
+.app.trip-open .right.panel .card::before, .app.trip-open .detail::before, .app.trip-open .detail::after { animation-play-state: paused; }
+.app:not(.face-back) .sc-hint .dbl i { animation-play-state: paused; }
+/* the passage (about 700 SVG shapes) has a fixed height, so nothing moves when it comes back into view */
+.passage { content-visibility: auto; }
 
 /* ---------- cover: top row after the travel-site reference (no pill: logo, a thin centred menu) ----------
    The music and theme controls keep their place on the right; the season button keeps the left. */
