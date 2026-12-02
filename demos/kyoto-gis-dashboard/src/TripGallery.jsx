@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { buildCorridor, uAt, sideOf, S } from './lib/corridor.js';
+import { buildCorridor, uAt, bAt, sideOf, S } from './lib/corridor.js';
 import './gallery.css';
 
 // The planner's gallery: a corridor in the manner of a Kyoto temple gallery (kairō), one room at a time, the
 // places with a real photo hung on both walls (lib/gallery.js). Scroll, drag or the arrow keys walk along it;
-// ← → step from picture to picture; a click turns to face a picture ("look closer"), a second click opens its
-// card, where it can be added to a day of the trip. A noren curtain in the room's colour parts at each door.
+// ← → step from picture to picture; a click turns to face a picture and opens its card beside it, where it can be
+// added to a day of the trip (a click on the picture hides or shows the card; Esc or a click on the wall steps
+// back). A noren curtain in the room's colour parts at each door.
 // Gallery and List are two ways of doing the same thing: List is the planner's "Add a place" sheet, showing the
 // same room, including the places without a photo.
 // The corridor winds, as in the reference recording (lib/corridor.js): it bends one way and then the other, so
@@ -22,6 +23,9 @@ const BEHIND = 100;               // nor pictures nearer than this (beside or be
 const WALLS_BACK = 700;           // walls this far behind the camera stay in the page (seen when turning to a picture)
 const NBSP = String.fromCharCode(160);   // keeps a room title's "·" at the end of its first line when it wraps
 const DEG = 180 / Math.PI;
+// the frames' material: temples black lacquer with a gold fillet, shrines vermilion lacquer, every other room plain
+// hinoki (gallery.css)
+const frameOf = (id) => (id === 'kc-temples' ? 'lacquer' : id === 'kc-shrines' ? 'vermilion' : 'hinoki');
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -45,6 +49,21 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
   const G = useMemo(() => buildCorridor(n, room.id), [n, room.id]);   // the room's winding corridor
   const sEnd = Math.max(0, G.end - 540);                     // the furthest the camera walks: the door in view
   const stopOf = (i) => clamp(uAt(i) - LEAD, 0, sEnd);       // where a step stops to show picture i
+  // the route (順路) along the bottom: the corridor's plan from the entrance to the last picture, turned to run
+  // left to right, a dot for each picture and one for you; it stops at the last picture, so the end stays unseen
+  const route = useMemo(() => {
+    if (!n) return null;
+    const s1 = uAt(n - 1) + S / 2, a = G.at(0), b = G.at(s1), ang = -Math.atan2(b.z - a.z, b.x - a.x);
+    const rot = (s) => { const p = G.at(s), dx = p.x - a.x, dz = p.z - a.z; return [dx * Math.cos(ang) - dz * Math.sin(ang), dx * Math.sin(ang) + dz * Math.cos(ang)]; };
+    const raw = []; for (let t = 0; t < s1; t += 100) raw.push(rot(t)); raw.push(rot(s1));
+    const ys = raw.map((q) => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), len = Math.max(1, raw[raw.length - 1][0]);
+    const W = Math.min(260, 40 + n * 6), H = 22, pad = 7, k = Math.min(W / len, H / Math.max(1, y1 - y0));
+    const oy = pad + (H - (y1 - y0) * k) / 2;
+    const map = (q) => [pad + q[0] * k, oy + (q[1] - y0) * k];
+    return { s1, w: W + pad * 2, h: H + pad * 2, at: (t) => map(rot(clamp(t, 0, s1))),
+      d: 'M' + raw.map((q) => map(q).map((v) => v.toFixed(1)).join(' ')).join('L'),
+      dots: frames.map((_, i) => map(rot(uAt(i)))) };
+  }, [G, n, frames]);
   const inTrip = useMemo(() => { const m = new Map(); trip.days.forEach((d, j) => d.stops.forEach((s) => { if (!m.has(s.id)) m.set(s.id, j); })); return m; }, [trip]);
 
   const [phone, setPhone] = useState(() => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches);
@@ -58,6 +77,7 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
   const [range, setRange] = useState([0, 12, -4, 14]);   // the pictures and the wall panels in the page
   const [noren, setNoren] = useState('shut');            // the curtain at the door: shut, then parting
   const [door, setDoor] = useState(null);                // the room being walked into, while its curtain closes
+  const marker = useRef(null), routeSvg = useRef(null);
   const root = useRef(null), strip = useRef(null), stage = useRef(null), world = useRef(null), fog = useRef(null), past = useRef(null), title = useRef(null), count = useRef(null);
   // the camera: s, its place on the centre line; b, how far it has turned from the centre line to the picture
   // looked at (0 walking, 1 facing it), whose standing place is lx, lz, lyaw. Each eases towards its target.
@@ -109,7 +129,10 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
       L.shown = k;
       if (past.current) past.current.textContent = k >= 0 ? frames[k].name : '';
       if (count.current) count.current.textContent = k >= 0 ? `${k + 1} / ${n}` : n ? `${n} pictures` : '';
+      routeSvg.current?.querySelectorAll('.rd').forEach((el, i) => el.classList.toggle('seen', i <= k));
     }
+    // you, on the route
+    if (marker.current && route) { const [mx, my] = route.at(c.s + LEAD); marker.current.style.transform = `translate(${mx.toFixed(1)}px, ${my.toFixed(1)}px)`; }   // moved, not laid out again
     // the room's title stands at the entrance and gives way as you walk in or turn to a picture
     if (title.current) title.current.style.opacity = L.phone ? '' : String(clamp(1 - c.s / 500, 0, 1) * clamp(1 - c.b * 2.2, 0, 1));
   };
@@ -141,18 +164,20 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
     go({ ...pose, s: uAt(i), b: 1 });
   };
   const stepBy = (s) => {
-    if (focus >= 0) { const j = focus + 2 * s; if (j >= 0 && j < n) { setFocus(j); setCard(null); turnTo(j); } return; }
+    if (focus >= 0) { const j = focus + 2 * s; if (j >= 0 && j < n) { setFocus(j); setCard(card ? frames[j].id : null); turnTo(j, !!card); } return; }
     const here = nearest(), cur = stopOf(here);
     let j = here;
     if (s > 0) j = tgt.current.s >= cur - 20 ? here + 1 : here; else j = tgt.current.s <= cur + 20 ? here - 1 : here;
     j = clamp(j, 0, n - 1);
     go({ s: stopOf(j), b: 0 });
   };
-  const look = (i) => { setFocus(i); setCard(null); turnTo(i); };
+  // one click: the camera turns to the picture and its card opens beside it
+  const look = (i) => { setFocus(i); setCard(frames[i].id); turnTo(i, true); };
+  // one step back: the room list closes, or the camera steps back from the picture (and its card closes)
   const back = () => {
     if (rooms) { setRooms(false); return true; }
+    if (focus >= 0) { const f = focus; setFocus(-1); setCard(null); go({ s: stopOf(f), b: 0 }); return true; }
     if (card) { setCard(null); return true; }
-    if (focus >= 0) { const f = focus; setFocus(-1); go({ s: stopOf(f), b: 0 }); return true; }
     return false;
   };
 
@@ -240,7 +265,48 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
     return () => document.removeEventListener('pointerdown', f, true);
   }, [rooms]);
   useEffect(() => { const k = (e) => keysRef.current(e); addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true); }, []);
-  const clickFrame = (i) => { if (drag.current?.moved) return; if (focus === i) setCard(frames[i].id); else look(i); };
+  // a click on the picture in view hides or shows its card; on another picture, turns to it. A mouse click leaves
+  // the keyboard with the gallery, so no focus ring stays on the picture (the keyboard's own ring is a thin gold line)
+  const clickFrame = (e, i) => {
+    if (drag.current?.moved) return;
+    if (e.detail > 0) root.current?.focus({ preventScroll: true });
+    if (focus === i) setCard(card ? null : frames[i].id); else look(i);
+  };
+  // the hover tip: the picture's name and what a click does, drawn flat over the scene so it is always sharp
+  const tip = useRef(null);
+  const hover = (e) => {
+    const t = tip.current; if (!t) return;
+    const f = !drag.current?.moved && e.target.closest?.('.gframe');
+    const i = f ? +f.dataset.i : -1;
+    if (i < 0 || !frames[i]) { t.classList.remove('on'); return; }
+    const r = root.current.getBoundingClientRect();
+    const key = `${i}.${focus}.${card ? 1 : 0}`;
+    if (t.dataset.k !== key) {
+      t.dataset.k = key;
+      t.firstChild.textContent = frames[i].name;
+      t.lastChild.textContent = focus === i ? (card ? 'Click to hide the card' : 'Click for its card') : 'Click to see it';
+    }
+    t.style.transform = `translate3d(${Math.round(e.clientX - r.left + 16)}px, ${Math.round(e.clientY - r.top + 18)}px, 0)`;
+    t.classList.add('on');
+  };
+
+  // a click on the route walks to the picture nearest it
+  const routeClick = (e) => {
+    if (!route || !routeSvg.current) return;
+    const r = routeSvg.current.getBoundingClientRect(), x = (e.clientX - r.left) * (route.w / r.width), y = (e.clientY - r.top) * (route.h / r.height);
+    let best = 0; route.dots.forEach(([dx, dy], i) => { if (Math.hypot(dx - x, dy - y) < Math.hypot(route.dots[best][0] - x, route.dots[best][1] - y)) best = i; });
+    setFocus(-1); setCard(null); go({ s: stopOf(best), b: 0 });
+  };
+  // the next few photos past the furthest in the page are fetched and decoded ahead, so none appears late
+  const pre = useRef(new Set());
+  useEffect(() => {
+    for (let i = range[1] + 1; i <= Math.min(n - 1, range[1] + 4); i++) {
+      const src = `${BASE}${frames[i].photo.src}`;
+      if (pre.current.has(src)) continue;
+      pre.current.add(src);
+      const im = new Image(); im.decoding = 'async'; im.src = src; im.decode?.().catch(() => {});
+    }
+  }, [range[1], frames]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (id) => {
     onAdd(id, day);
@@ -252,31 +318,50 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
   const nr = (door && model.rooms.find((r) => r.id === door)) || room;   // the curtain shows the room it leads into
   const facts = c ? walkFacts?.(c.id) : null;
   const dayOpts = trip.days.map((d, j) => <option key={d.id} value={j}>Day {j + 1} · {dayLabel(d.date)}</option>);
-  const label = (x, i) => {
-    const j = inTrip.get(x.id);
+  // the caption plaque (題箋) under a picture: the name large, a short Japanese name written down its right edge
+  // as on a museum caption (a longer one runs across under the English), the town, the photo's credit
+  const label = (x) => {
+    const j = inTrip.get(x.id), tall = x.ja && x.ja.length <= 6;
     return (
       <span className="glab">
-        <b>{x.name}</b>
-        {x.ja && <span lang="ja">{x.ja}</span>}
-        <small>{[x.cat, x.area].filter(Boolean).join(' · ')}</small>
-        <em>{badge[x.photo.match] ? `${badge[x.photo.match]} · ` : ''}Photo: {x.photo.artist || 'unknown'} · {x.photo.license}</em>
-        {j != null && <i className="tag" style={{ '--dc': dayHues[j % dayHues.length] }}>Day {j + 1}</i>}
-        {i != null && focus === i && <span className="open">Open the card</span>}
+        <span className="t">
+          <b>{x.name}</b>
+          {x.ja && !tall && <span className="ja" lang="ja">{x.ja}</span>}
+          <small>{x.area || x.cat}</small>
+          <em>{badge[x.photo.match] ? `${badge[x.photo.match]} · ` : ''}Photo: {x.photo.artist || 'unknown'} · {x.photo.license}</em>
+          {j != null && <i className="tag" style={{ '--dc': dayHues[j % dayHues.length] }}>Day {j + 1}</i>}
+        </span>
+        {tall && <span className="v" lang="ja">{x.ja}</span>}
       </span>
     );
   };
 
   return (
-    <section ref={root} tabIndex={-1} className={'tp-gal' + (phone ? ' phone' : '') + (focus >= 0 ? ' looking' : '') + (card ? ' carded' : '')} aria-label={`Gallery: ${room.en}`} style={{ '--rc': room.color }}>
+    <section ref={root} tabIndex={-1} className={'tp-gal' + (phone ? ' phone' : '') + (focus >= 0 ? ' looking' : '') + (card ? ' carded' : '')} data-fr={frameOf(room.id)} aria-label={`Gallery: ${room.en}`} style={{ '--rc': room.color }}>
       {!phone && (
-        <div className="gal-stage" ref={stage} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { drag.current = null; }}>
+        <div className="gal-stage" ref={stage} onPointerDown={down} onPointerMove={(e) => { move(e); hover(e); }} onPointerUp={up} onPointerLeave={() => { drag.current = null; tip.current?.classList.remove('on'); }}>
           <div className="gal-world" ref={world}>
             {/* the floor: the boards under each stretch of wall, then the runner over them (all the boards first: the
                 browser draws planes this close in page order, and a board overlaps the next stretch on a bend's inside) */}
-            {[0, 1].flatMap((q) => Array.from({ length: Math.max(0, range[3] - range[2] + 1) }, (_, j) => range[2] + j).map((k) => {
+            {Array.from({ length: Math.max(0, range[3] - range[2] + 1) }, (_, j) => range[2] + j).map((k) => {
+              const f = G.floor(k)[0];
+              return <i key={`f${k}.0`} className="gfl f0" aria-hidden="true" style={{ left: -f.w / 2, width: f.w, top: -f.h / 2, height: f.h, transform: f.tf }} />;
+            })}
+            {/* a pool of warm light on the floor under each picture */}
+            {frames.slice(range[0], range[1] + 1).map((x, k) => <i key={'p' + x.id} className="gpool" aria-hidden="true" style={{ transform: G.frame(range[0] + k).pool }} />)}
+            {[1, 2].flatMap((q) => Array.from({ length: Math.max(0, range[3] - range[2] + 1) }, (_, j) => range[2] + j).map((k) => {
               const f = G.floor(k)[q];
               return <i key={`f${k}.${q}`} className={'gfl f' + q} aria-hidden="true" style={{ left: -f.w / 2, width: f.w, top: -f.h / 2, height: f.h, transform: f.tf }} />;
             }))}
+            {/* the room's name board across the corridor near the entrance, and 順路 signs before the bends */}
+            {range[2] <= 5 && (
+              <div className="gplaque" aria-hidden="true" style={{ transform: G.plaque }}><b lang="ja">{room.ja.replace(/\s*·\s*/, '・')}</b><small>{room.en}</small></div>
+            )}
+            {G.signs.filter((g) => g.s >= bAt(range[2]) && g.s <= bAt(range[3] + 1)).map((g) => (
+              <div key={'s' + g.s} className="gsign" aria-hidden="true" style={{ transform: g.tf }}>
+                <span className="bd"><b lang="ja">順路</b><i>{g.dir > 0 ? '→' : '←'}</i><small>This way</small></span>
+              </div>
+            ))}
             {/* the walls: a flat panel per picture-spacing on each side, so the curve is drawn in short straight pieces */}
             {Array.from({ length: Math.max(0, range[3] - range[2] + 1) }, (_, j) => range[2] + j).flatMap((k) => [-1, 1].map((side) => {
               const w = G.panel(k, side);
@@ -286,12 +371,12 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
             {frames.slice(range[0], range[1] + 1).map((x, k) => {
               const i = range[0] + k, s = sideOf(i);
               return (
-                <button key={x.id} type="button" className={'gframe' + (focus === i ? ' on' : '') + (s < 0 ? ' l' : ' r')} data-id={x.id}
+                <button key={x.id} type="button" className={'gframe' + (focus === i ? ' on' : '') + (s < 0 ? ' l' : ' r')} data-id={x.id} data-i={i}
                   style={{ transform: G.frame(i).tf }}
-                  onClick={() => clickFrame(i)} onFocus={(e) => { if (e.target.matches(':focus-visible') && focus !== i) go({ s: stopOf(i), b: 0 }); }}
-                  aria-label={`${x.name}${x.ja ? ` (${x.ja})` : ''}, ${[x.cat, x.area].filter(Boolean).join(', ')}. ${focus === i ? 'Open its card' : 'Look closer'}`}>
-                  <span className="mat"><img src={`${BASE}${x.photo.src}`} alt="" decoding="async" draggable={false} /></span>
-                  {label(x, i)}
+                  onClick={(e) => clickFrame(e, i)} onFocus={(e) => { if (e.target.matches(':focus-visible') && focus !== i) go({ s: stopOf(i), b: 0 }); }}
+                  aria-label={`${x.name}${x.ja ? ` (${x.ja})` : ''}, ${[x.cat, x.area].filter(Boolean).join(', ')}. ${focus === i ? (card ? 'Hide its card' : 'Show its card') : 'See it and its card'}`}>
+                  <span className="mat"><img src={`${BASE}${x.photo.src}`} alt="" decoding="async" draggable={false} /><i className="seal" lang="ja">{room.kana}</i></span>
+                  {label(x)}
                 </button>
               );
             })}
@@ -309,8 +394,8 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
         <div className="gal-strip" ref={strip}>
           {frames.map((x, i) => (
             <button key={x.id} type="button" className="gcard" onClick={() => setCard(x.id)} aria-label={`${x.name}. Open its card`}>
-              <span className="mat"><img src={`${BASE}${x.photo.src}`} alt="" loading="lazy" decoding="async" /></span>
-              {label(x, null)}
+              <span className="mat"><img src={`${BASE}${x.photo.src}`} alt="" loading="lazy" decoding="async" /><i className="seal" lang="ja">{room.kana}</i></span>
+              {label(x)}
             </button>
           ))}
           <button type="button" className="gcard next" onClick={() => enter(next.id)}><small>Next room</small><b>{next.en}</b><span lang="ja">{next.ja}</span></button>
@@ -318,7 +403,7 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
       )}
 
       {/* the room's title, at the entrance */}
-      <div className="gal-title" ref={title} aria-hidden={phone ? undefined : 'true'}>
+      <div className="gal-title" ref={title}>
         <p lang="ja">{room.ja}</p>
         <h3>{room.en.replace(' · ', `${NBSP}· `)}</h3>
         <p className="sub">{n} pictures{room.without ? <> · <button type="button" className="lnk" onClick={() => onList(room.id)}>{room.without} more without a photo, in the list</button></> : null}</p>
@@ -341,6 +426,18 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
           )}
         </div>
         <label className="gal-pill day">Add to <select value={day} onChange={(e) => setDay(+e.target.value)} aria-label="Day to add to">{dayOpts}</select></label>
+        {!phone && route && (
+          <div className="gal-ui route" role="group" aria-label="Route through this room: click to walk to a picture">
+            <small lang="ja">順路</small>
+            <span className="rw">
+              <svg ref={routeSvg} width={route.w} height={route.h} viewBox={`0 0 ${route.w} ${route.h}`} onClick={routeClick} aria-hidden="true">
+                <path className="rl" d={route.d} />
+                {route.dots.map(([x, y], i) => <circle key={i} className="rd" cx={x.toFixed(1)} cy={y.toFixed(1)} r="2.3" />)}
+              </svg>
+              <i ref={marker} className="rm" aria-hidden="true" />
+            </span>
+          </div>
+        )}
         <div className="gal-seg" role="group" aria-label="View">
           <button type="button" className="on" aria-pressed="true"><Gi d={ICON.gal} s={15} />Gallery</button>
           <button type="button" aria-pressed="false" onClick={() => onList(room.id)}><Gi d={ICON.list} s={15} />List</button>
@@ -353,7 +450,8 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
             <button type="button" onClick={() => stepBy(1)} aria-label="Next picture"><Gi d={ICON.r} /></button>
           </div>
           <p className="gal-ui past"><small>You are walking past</small><b ref={past} aria-live="polite" /><span ref={count} className="cnt" /></p>
-          <p className="gal-ui hint">{focus >= 0 ? <>Click the picture to open its card · Esc or click the wall to step back</> : <>Scroll or drag to walk · click a picture to look closer · ← → step</>}</p>
+          <p className="gal-ui hint">{focus >= 0 ? <>← → the next on this wall · Esc or click the wall to step back</> : <>Scroll or drag to walk · click a picture to see it · ← → step</>}</p>
+          <p className="gal-tip" ref={tip} aria-hidden="true"><b /><small /></p>
         </>
       )}
 

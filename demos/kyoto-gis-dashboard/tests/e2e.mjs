@@ -1485,7 +1485,14 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
     const g3 = await gst();
     check('gallery: scrolling walks along the corridor (the picture being walked past and its number change); → steps on to a later picture, ← back',
       idx(g1.cnt) > 1 && g1.past !== g0.past && idx(g2.cnt) > idx(g1.cnt) && idx(g3.cnt) === idx(g2.cnt) - 1 && g2.tf !== g0.tf, JSON.stringify({ g1: [g1.cnt, g1.past], g2: [g2.cnt, g2.past], g3: [g3.cnt, g3.past] }));
-    // look closer at a picture in view, then open its card
+    // the dressing: frames by room (temples: black lacquer, gold fillet), the room's seal, cords, caption plaques,
+    // the name board at the entrance, the route along the top with a dot per picture
+    const dz = await tp.evaluate(() => { const g = document.querySelector('.tp-gal'), f = document.querySelector('.gframe'), m = f.querySelector('.mat'), cs = getComputedStyle(m);
+      return { fr: g.dataset.fr, border: cs.borderTopColor, seal: f.querySelector('.seal')?.textContent, cords: getComputedStyle(f, '::after').borderLeftWidth, plaque: !!f.querySelector('.glab b'),
+        board: document.querySelector('.gplaque b')?.textContent || '', dots: document.querySelectorAll('.gal-ui.route .rd').length, chip: !!document.querySelector('.glab .open') }; });
+    check('gallery: dressed as a Japanese museum: the temples\' frames are black lacquer with the room\'s seal (寺) in the mat, hung on cords; a caption plaque under each; the room\'s name board at the entrance; the route along the top has a dot per picture; no "Open the card" chip',
+      dz.fr === 'lacquer' && dz.border === 'rgb(28, 23, 20)' && dz.seal === '寺' && parseFloat(dz.cords) >= 1 && dz.plaque && /京都市/.test(dz.board) && dz.dots === 78 && !dz.chip, JSON.stringify(dz));
+    // one click on a picture in view: the camera turns to it and its card opens beside it
     const pick = await tp.evaluate(() => {
       const st = document.querySelector('.gal-stage').getBoundingClientRect();
       for (const el of document.querySelectorAll('.gframe')) {
@@ -1494,31 +1501,41 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
       }
       return null;
     });
-    await tp.mouse.click(pick.x, pick.y); await tp.waitForTimeout(1500);
+    await tp.mouse.move(pick.x, pick.y); await tp.waitForTimeout(250);
+    const tipT = await tp.evaluate(() => { const t = document.querySelector('.gal-tip'); return { on: t.classList.contains('on'), text: t.textContent }; });
+    await tp.mouse.click(pick.x, pick.y); await tp.waitForTimeout(1600);
     const g4 = await gst();
-    const fit = await tp.evaluate(() => { const st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect(), l = document.querySelector('.gframe.on .glab').getBoundingClientRect(); return { w: Math.round(m.width), top: m.top >= st.top + 50, bottom: l.bottom <= st.bottom - 30, mid: Math.abs((m.left + m.right) / 2 - (st.left + st.right) / 2) < 40, open: !!document.querySelector('.gframe.on .glab .open') }; });
-    await tp.screenshot({ path: `${out}/20h-gallery-look.png` });
-    check('gallery: a click on a picture turns to face it ("look closer"): bigger, in the middle, with its label and an "Open the card" hint, between the controls and the bottom line',
-      !!pick && g4.looking && g4.on === pick.id && fit.w > 300 && fit.top && fit.bottom && fit.mid && fit.open && g4.past === pick.name, JSON.stringify({ pick, g4: [g4.on, g4.tf, g4.past], fit }));
-    const on = await tp.locator('.gframe.on .mat').boundingBox();
-    await tp.mouse.click(on.x + on.width / 2, on.y + on.height / 2); await tp.waitForTimeout(1200);
-    const cd = await tp.evaluate(() => { const c = document.querySelector('.gal-card'), st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect();
+    const cd = await tp.evaluate(() => { const c = document.querySelector('.gal-card'), st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect(), l = document.querySelector('.gframe.on .glab').getBoundingClientRect();
       return c && { name: c.querySelector('h4').textContent, ja: c.querySelector('.ja')?.textContent || '', meta: c.querySelector('.meta').textContent, cr: c.querySelector('.cr').textContent, commons: c.querySelector('.cr a')?.href || '', facts: [...c.querySelectorAll('dt')].map((d) => d.textContent), add: c.querySelector('.tp-btn')?.textContent || c.querySelector('.added')?.textContent, map: !!c.querySelector(':scope > .lnk'), photo: /url\(/.test(c.querySelector('.ph').style.backgroundImage),
-        beside: m.right <= c.getBoundingClientRect().left + 8 && m.left >= st.left }; });
+        w: Math.round(m.width), beside: m.right <= c.getBoundingClientRect().left + 8 && m.left >= st.left, fits: m.top >= st.top + 50 && l.bottom <= st.bottom - 30, ring: document.activeElement?.classList.contains('gframe') }; });
+    await tp.screenshot({ path: `${out}/20h-gallery-look.png` });
+    check('gallery: hovering a picture shows a sharp tip with its name; one click turns to it and opens its card beside it (photo with its credit, licence and Commons page, name, kind and area, nearest stop or station, "Add to Day 1"; no trip-map link while it is not in the trip); the picture and its plaque fit between the controls and the bottom line; the click leaves no focus ring on the picture',
+      tipT.on && tipT.text.includes(pick.name) && g4.looking && g4.on === pick.id && g4.past === pick.name && cd && cd.name === pick.name && cd.photo && /Photo: .+ · /.test(cd.cr) && /commons\.wikimedia\.org/.test(cd.commons) && /·/.test(cd.meta) && /^Add to Day \d/.test(cd.add) && !cd.map && cd.beside && cd.fits && cd.w > 250 && !cd.ring,
+      JSON.stringify({ pick, tipT, g4: [g4.on, g4.past], cd }));
+    // a click on the picture hides the card (the picture moves to the middle), another brings it back
+    const on0 = await tp.locator('.gframe.on .mat').boundingBox();
+    await tp.mouse.click(on0.x + on0.width / 2, on0.y + on0.height / 2); await tp.waitForTimeout(1300);
+    const hid = await tp.evaluate(() => { const st = document.querySelector('.gal-stage').getBoundingClientRect(), m = document.querySelector('.gframe.on .mat').getBoundingClientRect(); return { card: !!document.querySelector('.gal-card'), mid: Math.abs((m.left + m.right) / 2 - (st.left + st.right) / 2) < 40 }; });
+    const on1 = await tp.locator('.gframe.on .mat').boundingBox();
+    await tp.mouse.click(on1.x + on1.width / 2, on1.y + on1.height / 2); await tp.waitForTimeout(1300);
+    const back1 = await tp.evaluate(() => !!document.querySelector('.gal-card'));
     await tp.screenshot({ path: `${out}/20i-gallery-card.png` });
-    check('gallery: a second click opens the place card beside the picture: photo with its credit, licence and Commons page, name, kind and area, the nearest bus stop or station, "Add to Day 1" (no trip-map link while the place is not in the trip)',
-      cd && cd.name === pick.name && cd.photo && /Photo: .+ · CC|Photo: .+ · Public|Photo: .+ · /.test(cd.cr) && /commons\.wikimedia\.org/.test(cd.commons) && /·/.test(cd.meta) && /^Add to Day \d/.test(cd.add) && !cd.map && cd.beside, JSON.stringify(cd));
+    check('gallery: a click on the picture hides its card (the picture moves to the middle); another brings the card back', !hid.card && hid.mid && back1, JSON.stringify({ hid, back1 }));
     const dayN = idx((cd?.add || '').replace(/\D+/g, ' ').trim());
     await tp.locator('.gal-card .tp-btn').click(); await tp.waitForTimeout(800);
     const tr = await tp.evaluate(() => ({ tray: document.querySelector('.gal-tray header b')?.textContent, items: [...document.querySelectorAll('.gal-tray li span')].map((x) => x.textContent), added: document.querySelector('.gal-card .added')?.textContent, tag: document.querySelector('.gframe.on .tag')?.textContent, link: document.querySelector('.gal-tray .lnk')?.textContent, map: document.querySelector('.gal-card > .lnk')?.textContent || '' }));
     const stG = await store();
     check('gallery: Add to Day puts the place in that day (saved), the card says it is in the day, a tray shows the day\'s places, the picture gets a Day sticker, and the card can now show it on the trip map',
       stG.days[dayN - 1]?.stops.some((x) => x.id === pick.id) && tr.tray === `Day ${dayN}` && tr.items.includes(pick.name) && tr.added === `In Day ${dayN}` && tr.tag === `Day ${dayN}` && /Open Day \d in the planner/.test(tr.link) && /Show on the trip map/.test(tr.map), JSON.stringify({ tr, dayN }));
-    await tp.keyboard.press('Escape'); await tp.waitForTimeout(500);
-    const e1 = await gst();
     await tp.keyboard.press('Escape'); await tp.waitForTimeout(1300);
     const e2 = await gst();
-    check('gallery: Esc closes the card, a second Esc steps back from the wall into the corridor (the planner stays on the gallery)', !e1.card && e1.looking && !e2.looking && !e2.on && e2.gal, JSON.stringify({ e1: [e1.card, e1.looking], e2: [e2.looking, e2.tf] }));
+    check('gallery: Esc steps back from the picture into the corridor and closes its card, in one step (the planner stays on the gallery)', !e2.card && !e2.looking && !e2.on && e2.gal, JSON.stringify({ e2: [e2.card, e2.looking, e2.tf] }));
+    // the route: a click on its last dot walks there
+    const rb = await tp.locator('.gal-ui.route svg').boundingBox(), c0 = (await gst()).cnt;
+    const lastDot = await tp.evaluate(() => { const d = [...document.querySelectorAll('.gal-ui.route .rd')].pop().getBoundingClientRect(); return { x: d.left + d.width / 2, y: d.top + d.height / 2 }; });
+    await tp.mouse.click(lastDot.x, lastDot.y); await tp.waitForTimeout(2600);
+    const c1 = (await gst()).cnt, seen = await tp.evaluate(() => document.querySelectorAll('.gal-ui.route .rd.seen').length);
+    check('gallery: a click on the route walks to that picture (the last one), and the dots walked past are filled', c1 === '78 / 78' && c0 !== c1 && seen === 78 && rb.width > 100, JSON.stringify({ c0, c1, seen }));
     // the rooms: a list of all eleven; choosing one closes a curtain in its colour, and it opens on the new room
     await tp.locator('.gal-rooms .gal-pill').click(); await tp.waitForTimeout(300);
     const menu = await tp.evaluate(() => [...document.querySelectorAll('.gal-menu li')].map((l) => [l.querySelector('b').textContent, +l.querySelector('em').textContent]));
@@ -1535,12 +1552,13 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
     const yawNow = () => tp.evaluate(() => parseFloat(document.querySelector('.gal-world').style.transform.match(/rotateY\(([-\d.]+)deg\)/)[1]));
     const d0 = await doorSeen(), yaws = [await yawNow()];
     await tp.mouse.move(sb.x + sb.width / 2, sb.y + sb.height * 0.3);
-    for (let i = 0; i < 30; i++) { await tp.mouse.wheel(0, 300); await tp.waitForTimeout(60); if (i % 3 === 2) yaws.push(await yawNow()); }
+    let signs = 0;
+    for (let i = 0; i < 30; i++) { await tp.mouse.wheel(0, 300); await tp.waitForTimeout(60); if (i % 3 === 2) { yaws.push(await yawNow()); signs = Math.max(signs, await tp.evaluate(() => document.querySelectorAll('.gsign').length)); } }
     await tp.waitForTimeout(1800);
-    const d1 = await doorSeen(), w8 = await tp.evaluate(() => ({ walls: document.querySelectorAll('.gw').length, floor: document.querySelectorAll('.gfl').length }));
+    const d1 = await doorSeen(), w8 = await tp.evaluate(() => ({ walls: document.querySelectorAll('.gw').length, floor: document.querySelectorAll('.gfl').length, fr: document.querySelector('.tp-gal').dataset.fr }));
     await tp.screenshot({ path: `${out}/20j-gallery-door.png` });
-    check('gallery: the corridor winds (the view turns as you walk, walls and floor drawn in short pieces), and the door to the next room is out of sight from the entrance, round the last corner, coming into view at the end',
-      !d0 && d1 && Math.max(...yaws) - Math.min(...yaws) > 30 && w8.walls > 10 && w8.floor > 10, JSON.stringify({ d0, d1, yaws: yaws.map((y) => Math.round(y)), w8 }));
+    check('gallery: the corridor winds (the view turns as you walk, walls and floor drawn in short pieces, 順路 signs before the bends; frames in Uji are plain hinoki), and the door to the next room is out of sight from the entrance, round the last corner, coming into view at the end',
+      !d0 && d1 && Math.max(...yaws) - Math.min(...yaws) > 30 && w8.walls > 10 && w8.floor > 10 && signs >= 1 && w8.fr === 'hinoki', JSON.stringify({ d0, d1, yaws: yaws.map((y) => Math.round(y)), signs, w8 }));
     // List: the Add a place sheet showing the same room, with the places that have no photo
     await tp.locator('.gal-seg button', { hasText: 'List' }).click(); await tp.waitForTimeout(600);
     const li = await tp.evaluate(() => ({ sheet: !!document.querySelector('.tp-modal[aria-label="Add a place"]'), chip: document.querySelector('.tp-roomchip')?.textContent || '', n: document.querySelectorAll('.tp-modal .res li').length, seg: [...document.querySelectorAll('.tp-viewseg button')].map((b) => b.textContent.trim() + (b.classList.contains('on') ? '*' : '')) }));

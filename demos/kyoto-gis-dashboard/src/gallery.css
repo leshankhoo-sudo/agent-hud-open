@@ -1,13 +1,24 @@
-/* The planner's gallery (TripGallery.jsx). A corridor like a temple gallery: washi walls with a wooden rail and
-   skirting, a wooden floor with a runner in the room's colour (--rc), framed photos with a mat, each lit from
-   above, a museum label under each. The corridor winds (lib/corridor.js): its walls are short flat panels, its
-   floor and ceiling SVG plans; only the camera's transform moves. */
+/* The planner's gallery (TripGallery.jsx), dressed as a Japanese museum gallery: washi walls with a picture rail
+   (長押) near the top and wooden wainscot (腰板) below, a floor with a runner in the room's colour (--rc) edged
+   like a tatami, each picture framed by its room (temples black lacquer with a gold fillet, shrines vermilion,
+   the rest plain hinoki) on a washi mat with the room's seal, hung on two cords from the rail and lit from above,
+   with a caption plaque (題箋) under it; the room's name on a board (扁額) at the entrance and 順路 signs before
+   the bends. The corridor winds (lib/corridor.js); only the camera's transform moves. The floor is plain colours
+   only: a gradient or texture on it costs a lot of drawing as the camera moves (README 7v). */
 .tp-gal { --g-wall: #eee6d8; --g-wall-2: #e2d7c4; --g-rail: #9b7d5b; --g-floor: #b8976c; --g-floor-2: #d6bf9b; --g-ceil: #f5f0e7;
   --g-frame: #3a2c22; --g-mat: #fbf8f1; --g-ink: #2f2924; --g-ink2: #6f6358; --g-fog: rgba(238, 230, 216, .96); --g-spot: rgba(255, 238, 205, .7);
   grid-column: 2 / 4; grid-row: 2 / 4; position: relative; margin: 6px 0 10px; min-height: 0; border-radius: 26px; overflow: hidden; isolation: isolate;
   background: var(--g-wall-2); box-shadow: var(--tp-shadow); color: var(--g-ink); outline: none; }
 :root:not([data-theme='light']) .tp-gal { --g-wall: #222025; --g-wall-2: #18171a; --g-rail: #5d4a37; --g-floor: #2c231d; --g-floor-2: #3b2f26; --g-ceil: #131215;
-  --g-frame: #b9a27c; --g-mat: #efe8dc; --g-ink: #efe8dc; --g-ink2: #aba196; --g-fog: rgba(24, 23, 26, .97); --g-spot: rgba(255, 214, 150, .42); }
+  --g-frame: #b9a27c; --g-mat: #efe8dc; --g-ink: #efe8dc; --g-ink2: #b3a99d; --g-fog: rgba(24, 23, 26, .97); --g-spot: rgba(255, 214, 150, .42);
+  --g-washi: url('./assets/washi-dark.png'); --g-plaque: #2b2723; --g-line: rgba(255, 255, 255, .16); --g-cord: #8c7862; --g-pool: rgba(255, 205, 140, .15); --g-nageshi: #4a3a2c; }
+/* materials: the caption plaques, the cords, the light on the floor, the rail; and the frames, by room */
+.tp-gal { --g-washi: url('./assets/washi.png'); --g-plaque: #fbf7ef; --g-line: rgba(60, 40, 20, .18); --g-cord: #6d5a45; --g-pool: rgba(255, 232, 190, .55); --g-nageshi: #8d6e4d;
+  --g-wood: #3a2a1f; --g-gold: #d9b766;
+  --fr: #cfae7e; --fr-edge: #9c7b4c; --fillet: #b08b58; --mat: #f7f2e7; --seal: #b23a2e; }
+.tp-gal[data-fr='lacquer'] { --fr: #1c1714; --fr-edge: #050403; --fillet: #c9a24a; --mat: #f3ecdd; }
+.tp-gal[data-fr='vermilion'] { --fr: #b5402c; --fr-edge: #7a271a; --fillet: #1c1714; --mat: #f3ecdd; --seal: #1c1714; }
+:root:not([data-theme='light']) .tp-gal[data-fr] { --mat: #e8dfcf; }
 .trip.v-gallery .tp-side { display: none; }
 
 /* ---------- the corridor ---------- */
@@ -16,11 +27,19 @@
 .gal-stage:active { cursor: grabbing; }
 .gal-world { position: absolute; left: 50%; top: 47%; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
 .gw, .gfl { position: absolute; display: block; pointer-events: none; }
+/* a wall, top to bottom: the ceiling's edge, the picture rail (長押, where the cords hang), washi, a cap rail, the
+   wainscot's boards (腰板), the skirting; washi fibres over it all */
 .gw { top: -360px; height: 720px;
-  background: linear-gradient(180deg, var(--g-ceil) 0%, var(--g-wall) 14%, var(--g-wall) 66%, var(--g-rail) 66.4%, var(--g-rail) 67.4%, var(--g-wall-2) 67.8%, var(--g-wall-2) 92%, var(--g-rail) 92.3%, color-mix(in srgb, var(--g-rail) 70%, #000) 100%); }
+  background:
+    var(--g-washi) 0 0 / 128px 128px repeat,
+    repeating-linear-gradient(90deg, transparent 0 56px, rgba(50, 32, 16, .14) 56px 58px) 0 471px / 100% 191px no-repeat,
+    linear-gradient(180deg, var(--g-ceil) 0%, var(--g-wall) 11%, var(--g-wall) 14.2%, color-mix(in srgb, var(--g-nageshi) 60%, #000) 14.2%, var(--g-nageshi) 14.7%, var(--g-nageshi) 17.2%, color-mix(in srgb, var(--g-nageshi) 55%, #000) 17.2%, color-mix(in srgb, var(--g-wall) 85%, #000) 17.7%, var(--g-wall) 19%, var(--g-wall) 63.8%,
+      var(--g-rail) 63.8%, var(--g-rail) 65.4%, var(--g-wall-2) 65.4%, var(--g-wall-2) 92%, var(--g-rail) 92.3%, color-mix(in srgb, var(--g-rail) 70%, #000) 100%); }
 .gw.end { left: -520px; width: 1040px; }
 .gfl.f0 { background: color-mix(in srgb, var(--g-floor) 55%, var(--g-floor-2)); }
-.gfl.f1 { background: color-mix(in srgb, var(--rc) 66%, var(--g-floor)); }
+.gfl.f1 { background: color-mix(in srgb, var(--rc) 30%, #1d1813); }      /* the runner's edge, as on a tatami */
+.gfl.f2 { background: color-mix(in srgb, var(--rc) 66%, var(--g-floor)); }
+.gpool { position: absolute; left: -200px; top: -120px; width: 400px; height: 240px; display: block; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, var(--g-pool), transparent); }
 /* far down the corridor everything fades into the wall colour, as in soft light; it follows the bend (moved
    sideways by TripGallery.jsx to where the corridor goes) */
 .gal-fog { position: absolute; inset: 0 -50%; pointer-events: none; will-change: transform; background: radial-gradient(ellipse 10% 26% at 50% 47%, var(--g-fog) 0%, color-mix(in srgb, var(--g-fog) 55%, transparent) 50%, transparent 100%); transition: opacity .45s cubic-bezier(.23, 1, .32, 1); }
@@ -29,20 +48,41 @@
 /* ---------- a picture ---------- */
 .gframe, .gframe.l, .gframe.r { text-align: left; }
 .gframe { position: absolute; left: -140px; top: -175px; width: 280px; height: 350px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.gframe::before { content: ''; position: absolute; left: -90px; right: -90px; top: -150px; height: 330px; pointer-events: none; background: radial-gradient(closest-side, var(--g-spot), transparent); }
-.gframe .mat { position: absolute; inset: 0; padding: 18px; background: var(--g-mat); border: 9px solid var(--g-frame); border-radius: 2px;
-  box-shadow: 0 22px 34px -10px rgba(30, 20, 10, .38), inset 0 0 0 1px rgba(0, 0, 0, .06); transition: transform .35s cubic-bezier(.23, 1, .32, 1); }
+.gframe::before { content: ''; position: absolute; left: -90px; right: -90px; top: -150px; height: 330px; pointer-events: none; background: radial-gradient(closest-side, var(--g-spot), transparent); opacity: .78; transition: opacity .3s; }
+.gframe:hover::before, .gframe.on::before { opacity: 1; }
+/* the cords, from the frame up to the picture rail */
+.gframe::after { content: ''; position: absolute; left: 46px; right: 46px; top: -102px; height: 102px; pointer-events: none; border-left: 1.5px solid var(--g-cord); border-right: 1.5px solid var(--g-cord); }
+.gframe .mat { position: absolute; inset: 0; padding: 18px 18px 30px; background: var(--mat); border: 11px solid var(--fr); border-radius: 1px; outline: 1px solid var(--fr-edge);
+  box-shadow: inset 0 0 0 2px var(--fillet), inset 0 0 0 3px rgba(0, 0, 0, .1), 0 24px 34px -12px rgba(20, 12, 6, .45); transition: transform .35s cubic-bezier(.23, 1, .32, 1); }
 .gframe img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* the room's seal (落款) in the mat's corner */
+.gframe .seal, .gcard .seal { position: absolute; right: 9px; bottom: 7px; width: 16px; height: 16px; display: grid; place-items: center; background: var(--seal); color: #fff; font: 600 10.5px/1 var(--tp-serif); font-style: normal; border-radius: 1.5px; opacity: .92; }
 @media (hover: hover) and (pointer: fine) { .gframe:not(.on):hover .mat { transform: translateZ(14px); } }
 .gframe:focus-visible { outline: none; }
-.gframe:focus-visible .mat { box-shadow: 0 0 0 4px var(--tp-teal), 0 22px 34px -10px rgba(30, 20, 10, .38); }
-.glab { position: absolute; left: 4px; right: -40px; top: calc(100% + 20px); display: grid; gap: 2px; line-height: 1.25; color: var(--g-ink); }
-.glab b { font: 600 14px var(--tp-serif); }
-.glab span[lang='ja'] { font-size: 11.5px; color: var(--g-ink2); }
-.glab small { font-size: 10.5px; color: var(--g-ink2); }
-.glab em { font-style: normal; font-size: 9px; letter-spacing: .02em; color: var(--g-ink2); opacity: .85; }
-.glab .tag { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--dc); color: #fff; font: 600 10px var(--sans); font-style: normal; }
-.glab .open { justify-self: start; margin-top: 6px; padding: 4px 10px; border-radius: 999px; background: var(--g-ink); color: var(--g-wall-2); font: 600 10.5px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+.gframe:focus-visible .mat { outline: 2px solid var(--g-gold); outline-offset: 5px; }   /* the keyboard's ring: a thin gold line */
+/* the caption plaque: the name large; a short Japanese name down its right edge, as on a museum caption */
+.glab { position: absolute; left: 6px; right: 6px; top: calc(100% + 16px); display: flex; gap: 10px; align-items: stretch; padding: 9px 10px 9px 12px; line-height: 1.25; color: var(--g-ink);
+  background: var(--g-plaque); box-shadow: 0 1px 0 rgba(0, 0, 0, .05), 0 8px 16px -10px rgba(20, 12, 6, .45); }
+.glab .t { flex: 1; min-width: 0; display: grid; align-content: start; gap: 3px; }
+.glab b { font: 600 16px/1.2 var(--tp-serif); }
+.glab .ja { font: 500 12.5px var(--tp-serif); color: var(--g-ink2); }
+.glab small { font-size: 12px; color: var(--g-ink2); }
+.glab em { font-style: normal; font-size: 10.5px; color: var(--g-ink2); }
+.glab .v { flex: none; writing-mode: vertical-rl; font: 600 17px/1 var(--tp-serif); letter-spacing: .12em; padding-left: 10px; border-left: 1px solid var(--g-line); color: var(--g-ink); }
+.glab .tag { justify-self: start; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: var(--dc); color: #fff; font: 600 10.5px var(--sans); font-style: normal; }
+
+/* ---------- the room's name board (扁額) and the 順路 signs ---------- */
+.gplaque { position: absolute; left: -230px; top: -62px; width: 460px; height: 124px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none;
+  background: var(--g-wood); color: var(--g-gold); border: 8px solid color-mix(in srgb, var(--g-wood) 70%, #6b4a2f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-gold) 40%, transparent), 0 18px 30px -14px rgba(0, 0, 0, .55); }
+.gplaque::before { content: ''; position: absolute; left: 60px; right: 60px; top: -64px; height: 56px; border-left: 2px solid var(--g-cord); border-right: 2px solid var(--g-cord); }
+.gplaque b { font: 600 46px/1 var(--tp-serif); letter-spacing: .28em; padding-left: .28em; white-space: nowrap; }
+.gplaque small { font: 600 11px var(--sans); letter-spacing: .24em; text-transform: uppercase; color: color-mix(in srgb, var(--g-gold) 80%, transparent); }
+.gsign { position: absolute; left: -62px; top: -100px; width: 124px; height: 200px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.gsign .bd { box-sizing: border-box; width: 124px; padding: 8px 0 7px; display: grid; justify-items: center; gap: 2px; background: var(--g-plaque); color: var(--g-ink); border: 5px solid var(--g-wood); }
+.gsign b { font: 600 22px/1.1 var(--tp-serif); letter-spacing: .16em; padding-left: .16em; }
+.gsign i { font: 400 26px/1 var(--sans); font-style: normal; color: var(--seal); }
+.gsign small { font: 600 9.5px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--g-ink2); }
+.gsign::after { content: ''; flex: 1; width: 7px; background: var(--g-wood); }
 
 /* ---------- the door to the next room: a noren curtain in that room's colour ---------- */
 .gdoor { position: absolute; left: -260px; top: -320px; width: 520px; height: 600px; padding: 0; border: 0; cursor: pointer; color: var(--g-ink); font: inherit;
@@ -64,6 +104,9 @@
 .gal-title h3 { margin: 0; font: 600 clamp(32px, 4.4vw, 60px)/.98 var(--tp-serif); letter-spacing: -.01em; color: var(--g-ink); text-transform: uppercase; }
 .gal-title .sub { margin: 10px 0 0; font-size: 12.5px; color: var(--g-ink2); pointer-events: auto; }
 .gal-title .lnk { font-size: 12.5px; }
+.tp-gal:not(.phone) .gal-title { bottom: 46px; }
+.tp-gal:not(.phone) .gal-title p[lang='ja'], .tp-gal:not(.phone) .gal-title h3 { display: none; }
+.tp-gal:not(.phone) .gal-title .sub { margin: 0; }
 
 /* ---------- controls over the corridor ---------- */
 .gal-ui { z-index: 5; }
@@ -95,6 +138,26 @@
 .gal-ui.past b { font: 600 13.5px var(--tp-serif); }
 .gal-ui.past .cnt { font: 500 11px var(--mono); color: var(--g-ink2); }
 .gal-ui.hint { position: absolute; right: 22px; bottom: 18px; margin: 0; max-width: 44%; text-align: right; font: 600 10px/1.5 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--g-ink2); pointer-events: none; }
+@media (max-width: 1100px) { .gal-ui.hint { display: none; } }
+/* the hover tip: flat over the scene, so always sharp */
+.gal-tip { position: absolute; left: 0; top: 0; z-index: 7; margin: 0; display: grid; gap: 1px; max-width: 260px; padding: 7px 11px; border-radius: 10px; pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: color-mix(in srgb, var(--tp-solid) 94%, transparent); color: var(--tp-ink); box-shadow: 0 10px 24px rgba(20, 30, 28, .2), inset 0 0 0 1px var(--tp-line); }
+.gal-tip.on { opacity: 1; }
+.gal-tip b { font: 600 13.5px/1.25 var(--tp-serif); }
+.gal-tip small { font-size: 11.5px; color: var(--tp-ink2); }
+.tp-gal.carded .gal-tip, .tp-gal.phone .gal-tip { display: none; }
+/* the route (順路): the room's plan, a dot per picture, filled once walked past; you are the larger dot */
+.gal-ui.route { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 1px 12px 1px 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--tp-solid) 80%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .1), inset 0 0 0 1px var(--tp-line); }
+.gal-ui.route + .gal-seg { margin-left: 0; }
+.gal-ui.route small { font: 600 12px var(--tp-serif); letter-spacing: .18em; color: var(--tp-ink2); }
+.gal-ui.route svg { display: block; cursor: pointer; overflow: visible; }
+.gal-ui.route .rl { fill: none; stroke: color-mix(in srgb, var(--tp-ink2) 40%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.gal-ui.route .rd { fill: var(--tp-solid); stroke: color-mix(in srgb, var(--tp-ink2) 70%, transparent); stroke-width: 1; }
+.gal-ui.route .rd.seen { fill: var(--rc); stroke: var(--rc); }
+.gal-ui.route .rw { position: relative; display: block; }
+/* you: an HTML dot moved by transform (moving an SVG shape would lay the route out again every frame) */
+.gal-ui.route .rm { position: absolute; left: -4.5px; top: -4.5px; width: 9px; height: 9px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 0 2px var(--tp-solid); pointer-events: none; will-change: transform; }
 
 /* ---------- the place card and the day tray ---------- */
 .gal-card { position: absolute; right: 16px; top: 64px; bottom: 16px; width: min(380px, 42%); display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; overflow: auto; border-radius: 20px;
@@ -158,9 +221,11 @@
 .gal-strip { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 10px 18px 16px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 .gal-strip::-webkit-scrollbar { display: none; }
 .gcard { position: relative; flex: 0 0 76%; display: flex; flex-direction: column; gap: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; scroll-snap-align: center; cursor: pointer; }
-.gcard .mat { display: block; flex: 1; min-height: 0; padding: 10px; background: var(--g-mat); border: 7px solid var(--g-frame); box-shadow: 0 14px 26px -10px rgba(30, 20, 10, .38); }
+.gcard .mat { position: relative; display: block; flex: 1; min-height: 0; padding: 10px 10px 24px; background: var(--mat); border: 8px solid var(--fr); outline: 1px solid var(--fr-edge);
+  box-shadow: inset 0 0 0 2px var(--fillet), 0 14px 26px -10px rgba(30, 20, 10, .38); }
 .gcard img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .gcard .glab { position: static; flex: none; margin-top: 10px; }
+.gcard .gal-tip { display: none; }
 .gcard.next { flex-basis: 60%; justify-content: center; align-items: center; gap: 6px; border-radius: 18px; background: var(--rc); color: #fff; }
 .gcard.next small { font: 600 11px var(--sans); letter-spacing: .2em; text-transform: uppercase; }
 .gcard.next b { font: 600 22px var(--tp-serif); }

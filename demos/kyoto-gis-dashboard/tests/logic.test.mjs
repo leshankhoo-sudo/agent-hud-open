@@ -915,8 +915,8 @@ test('gallery: 11 rooms hold all 626 places once; 330 hang a real photo, the res
 });
 
 // ---- the gallery's winding corridor (lib/corridor.js) ----
-import { buildCorridor, uAt as corridorU } from '../src/lib/corridor.js';
-test('gallery corridor: every room winds without folding or crossing itself, keeps its pictures apart, and hides its door round the last corner', () => {
+import { buildCorridor, uAt as corridorU, bAt as corridorB, sideOf as corridorSide } from '../src/lib/corridor.js';
+test('gallery corridor: every room winds without folding or crossing itself, keeps its pictures apart, hides its door round the last corner, and has a 順路 sign before it', () => {
   const places = filterAttractions(A, ['attraction', 'viewpoint', 'museum', 'castle', 'temple', 'shrine', 'garden']);
   const { rooms } = galleryRooms({ attractions: places, pointMuni: J('point_municipality.json'), photos: J('photos.json').photos });
   const cross = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x)); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
@@ -935,6 +935,9 @@ test('gallery corridor: every room winds without folding or crossing itself, kee
     assert.equal(seen(0), 0, `${r.id}: the door is out of sight from the entrance`);
     assert.equal(seen(Math.max(0, corridorU(n - 1) - 660)), 0, `${r.id}: and from the last picture`);
     assert.equal(seen(G.end - 540), 3, `${r.id}: and in full view once the corner is turned`);
+    // 順路 signs: one before the last corner, pointing the way it turns; none stands in front of a picture
+    assert.ok(G.signs.some((g) => Math.abs(g.s - G.corner[0]) < 400 && g.dir === G.turnSign), `${r.id}: a sign before the last corner`);
+    for (const g of G.signs) { const k = Math.round((g.s - corridorB(0)) / 230 - 0.5); assert.ok(k >= n || corridorSide(k) !== -g.dir, `${r.id}: the sign at ${g.s} stands by a bare stretch of wall`); }
   }
   // the same room always winds the same way
   assert.deepEqual(buildCorridor(24, 'kc-shrines').at(5000), buildCorridor(24, 'kc-shrines').at(5000));
