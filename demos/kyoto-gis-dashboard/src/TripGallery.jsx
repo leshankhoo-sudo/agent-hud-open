@@ -38,6 +38,11 @@ const ICON = {
   rail: <><rect x="6" y="3" width="12" height="14" rx="3" /><path d="M6 11h12M9 21l1.5-4M15 21l-1.5-4" /></>,
   map: <><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></>,
 };
+// the arrow keys in the hints, as key caps (the arrow characters fall back to a Japanese font and read as dashes)
+const KEY = {
+  l: <kbd aria-label="Left arrow key"><Gi d={<path d="M19 12H5m6-6-6 6 6 6" />} s={12} /></kbd>,
+  r: <kbd aria-label="Right arrow key"><Gi d={<path d="M5 12h14m-6-6 6 6-6 6" />} s={12} /></kbd>,
+};
 
 export default function TripGallery({ model, info, trip, di, roomId, onRoom, onAdd, onList, onOpenDay, onShowMap, walkFacts, badge, dayLabel, dayHues }) {
   const room = useMemo(() => model.rooms.find((r) => r.id === roomId) || model.rooms[0], [model, roomId]);
@@ -88,11 +93,13 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
   const dim = useRef({ w: 1200, h: 700 });
 
   // looking closer: the camera turns to the wall and stands back far enough for the picture and its label to fit
-  // between the controls at the top and the line at the bottom; with the card open, it moves along the wall so the
-  // picture stands in the space left of the card
+  // between the controls at the top and the captions at the bottom (the label's own height, read once here, as a
+  // long name takes more lines); with the card open, it moves along the wall so the picture stands in the space
+  // left of the card
   const lookAt = (i, carded = false) => {
     const { w, h } = dim.current;
-    const scale = Math.min((0.47 * h - 66) / 215, (0.53 * h - 50) / 268);
+    const lab = world.current?.querySelector(`.gframe[data-i="${i}"] .glab`)?.offsetHeight || 90;
+    const scale = Math.min((0.47 * h - 66) / 215, (0.53 * h - 64) / (175 + 16 + lab));
     const L = clamp(P / Math.max(0.5, scale), 380, 1000);
     const p = G.look(i, L, carded ? ((Math.min(380, w * 0.42) + 16) / 2 + 14) * (L / P) : 0);
     return { lx: p.x, lz: p.z, lyaw: p.yaw };
@@ -353,9 +360,10 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
               const f = G.floor(k)[q];
               return <i key={`f${k}.${q}`} className={'gfl f' + q} aria-hidden="true" style={{ left: -f.w / 2, width: f.w, top: -f.h / 2, height: f.h, transform: f.tf }} />;
             }))}
-            {/* the room's name board across the corridor near the entrance, and 順路 signs before the bends */}
+            {/* the room's name board across the corridor near the entrance, in Japanese and, large enough to read from
+                the door, in English; and 順路 ("this way") signs before the bends */}
             {range[2] <= 5 && (
-              <div className="gplaque" aria-hidden="true" style={{ transform: G.plaque }}><b lang="ja">{room.ja.replace(/\s*·\s*/, '・')}</b><small>{room.en}</small></div>
+              <div className="gplaque" aria-hidden="true" style={{ transform: G.plaque }}><span className="bd"><b lang="ja">{room.ja.replace(/\s*·\s*/, '・')}</b><strong>{room.en}</strong></span></div>
             )}
             {G.signs.filter((g) => g.s >= bAt(range[2]) && g.s <= bAt(range[3] + 1)).map((g) => (
               <div key={'s' + g.s} className="gsign" aria-hidden="true" style={{ transform: g.tf }}>
@@ -428,7 +436,7 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
         <label className="gal-pill day">Add to <select value={day} onChange={(e) => setDay(+e.target.value)} aria-label="Day to add to">{dayOpts}</select></label>
         {!phone && route && (
           <div className="gal-ui route" role="group" aria-label="Route through this room: click to walk to a picture">
-            <small lang="ja">順路</small>
+            <small><span lang="ja">順路</span>Route</small>
             <span className="rw">
               <svg ref={routeSvg} width={route.w} height={route.h} viewBox={`0 0 ${route.w} ${route.h}`} onClick={routeClick} aria-hidden="true">
                 <path className="rl" d={route.d} />
@@ -449,8 +457,12 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
             <button type="button" onClick={() => stepBy(-1)} aria-label="Previous picture"><Gi d={ICON.l} /></button>
             <button type="button" onClick={() => stepBy(1)} aria-label="Next picture"><Gi d={ICON.r} /></button>
           </div>
-          <p className="gal-ui past"><small>You are walking past</small><b ref={past} aria-live="polite" /><span ref={count} className="cnt" /></p>
-          <p className="gal-ui hint">{focus >= 0 ? <>← → the next on this wall · Esc or click the wall to step back</> : <>Scroll or drag to walk · click a picture to see it · ← → step</>}</p>
+          {/* the captions along the bottom, on pills so they read over any picture or floor (left of the card when
+              it is open) */}
+          <div className="gal-foot">
+            <p className="gal-ui past"><small>You are walking past</small><b ref={past} aria-live="polite" /><span ref={count} className="cnt" /></p>
+            <p className="gal-ui hint">{focus >= 0 ? <>{KEY.l}{KEY.r} the next on this wall · <kbd>Esc</kbd> or click the wall to step back</> : <>Scroll or drag to walk · click a picture to see it · {KEY.l}{KEY.r} step</>}</p>
+          </div>
           <p className="gal-tip" ref={tip} aria-hidden="true"><b /><small /></p>
         </>
       )}
@@ -465,7 +477,7 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
           {c.ja && <p className="ja" lang="ja">{c.ja}</p>}
           <p className="meta">{[c.cat, c.area].filter(Boolean).join(' · ')}</p>
           {facts?.length > 0 && (
-            <dl>{facts.map((w) => <div key={w.k}><dt><Gi d={w.k === 'bus' ? ICON.bus : ICON.rail} s={16} />{w.k === 'bus' ? 'Nearest bus stop' : 'Nearest station'}</dt><dd lang="ja">{w.text}</dd></div>)}</dl>
+            <dl>{facts.map((w) => <div key={w.k}><dt><Gi d={w.k === 'bus' ? ICON.bus : ICON.rail} s={16} />{w.k === 'bus' ? 'Nearest bus stop' : 'Nearest station'}</dt><dd>{w.text}</dd></div>)}</dl>
           )}
           <div className="acts">
             {inTrip.has(c.id) && inTrip.get(c.id) === day
@@ -490,7 +502,7 @@ export default function TripGallery({ model, info, trip, di, roomId, onRoom, onA
 
       {/* the curtain at the door */}
       <div className={'gal-noren ' + noren} aria-hidden="true" style={{ '--rc': nr.color }}>
-        <i><b lang="ja">{nr.kana}</b></i><i><span lang="ja">{nr.ja}</span><span>{nr.en}</span></i>
+        <i><b lang="ja">{nr.kana}</b></i><i><small>Now entering</small><span className="en">{nr.en}</span><span lang="ja">{nr.ja}</span></i>
       </div>
     </section>
   );

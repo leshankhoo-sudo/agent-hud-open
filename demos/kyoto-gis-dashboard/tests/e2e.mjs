@@ -1492,6 +1492,19 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
         board: document.querySelector('.gplaque b')?.textContent || '', dots: document.querySelectorAll('.gal-ui.route .rd').length, chip: !!document.querySelector('.glab .open') }; });
     check('gallery: dressed as a Japanese museum: the temples\' frames are black lacquer with the room\'s seal (寺) in the mat, hung on cords; a caption plaque under each; the room\'s name board at the entrance; the route along the top has a dot per picture; no "Open the card" chip',
       dz.fr === 'lacquer' && dz.border === 'rgb(28, 23, 20)' && dz.seal === '寺' && parseFloat(dz.cords) >= 1 && dz.plaque && /京都市/.test(dz.board) && dz.dots === 78 && !dz.chip, JSON.stringify(dz));
+    // English for visitors who do not read Japanese: wherever Japanese leads, the English is there and large
+    const en = await tp.evaluate(() => {
+      const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+      const rgb = (s) => { const m = s.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); if (m) return [+m[1] * 255, +m[2] * 255, +m[3] * 255]; return s.match(/[\d.]+/g).slice(0, 3).map(Number); };
+      const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const con = (el) => { const a = lum(rgb(getComputedStyle(el).color)), b = lum(rgb(getComputedStyle(el.closest('.gal-ui')).backgroundColor)); return +((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2); };
+      const sign = document.querySelector('.gsign small'), hint = document.querySelector('.gal-ui.hint'), past = document.querySelector('.gal-ui.past');
+      return { board: document.querySelector('.gplaque strong')?.textContent, boardPx: px(document.querySelector('.gplaque strong')), sign: sign?.textContent, signPx: px(sign),
+        route: document.querySelector('.gal-ui.route small')?.textContent, keys: hint.querySelectorAll('kbd').length, hintPx: px(hint), pastPx: px(past.querySelector('b')),
+        con: [con(past.querySelector('small')), con(past.querySelector('b')), con(hint)] };
+    });
+    check('gallery: English is clear for visitors who do not read Japanese: the name board gives the room in English, large; the 順路 signs say "This way"; the route is labelled Route; the captions along the bottom are on pills (contrast 4.5:1 or more) with the arrow keys drawn as key caps',
+      en.board === 'Kyoto City · Temples' && en.boardPx >= 24 && en.sign === 'This way' && en.signPx >= 14 && /Route/.test(en.route) && en.keys === 2 && en.hintPx >= 12 && en.pastPx >= 14 && en.con.every((c) => c >= 4.5), JSON.stringify(en));
     // one click on a picture in view: the camera turns to it and its card opens beside it
     const pick = await tp.evaluate(() => {
       const st = document.querySelector('.gal-stage').getBoundingClientRect();
@@ -1541,11 +1554,11 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
     const menu = await tp.evaluate(() => [...document.querySelectorAll('.gal-menu li')].map((l) => [l.querySelector('b').textContent, +l.querySelector('em').textContent]));
     const ub = await tp.locator('.gal-menu button', { hasText: 'Uji' }).boundingBox();
     await tp.mouse.click(ub.x + ub.width / 2, ub.y + ub.height / 2); await tp.waitForTimeout(200);
-    const nr = await tp.evaluate(() => ({ cls: document.querySelector('.gal-noren').className, text: document.querySelector('.gal-noren').textContent }));
+    const nr = await tp.evaluate(() => ({ cls: document.querySelector('.gal-noren').className, text: document.querySelector('.gal-noren').textContent, en: document.querySelector('.gal-noren .en')?.textContent, enPx: parseFloat(getComputedStyle(document.querySelector('.gal-noren .en')).fontSize) }));
     await tp.waitForTimeout(1600);
     const g5 = await gst();
-    check('gallery: the room list has the eleven rooms with their picture counts (330 in all); choosing Uji closes a curtain showing Uji, which parts on the Uji room, at its entrance',
-      menu.length === 11 && menu.reduce((t, m) => t + m[1], 0) === 330 && menu[0][0] === 'Kyoto City · Temples' && /closing/.test(nr.cls) && /宇治市/.test(nr.text) && g5.room === 'Uji' && g5.cnt === '1 / 12' && /open/.test(g5.noren), JSON.stringify({ menu, nr, g5: [g5.room, g5.cnt, g5.noren] }));
+    check('gallery: the room list has the eleven rooms with their picture counts (330 in all); choosing Uji closes a curtain showing Uji (its name in English, large, over the Japanese), which parts on the Uji room, at its entrance',
+      menu.length === 11 && menu.reduce((t, m) => t + m[1], 0) === 330 && menu[0][0] === 'Kyoto City · Temples' && /closing/.test(nr.cls) && /宇治市/.test(nr.text) && nr.en === 'Uji' && nr.enPx >= 26 && g5.room === 'Uji' && g5.cnt === '1 / 12' && /open/.test(g5.noren), JSON.stringify({ menu, nr, g5: [g5.room, g5.cnt, g5.noren] }));
     // the corridor winds: from the entrance the door to the next room is out of sight round the last corner;
     // walking to the end brings it into view
     const doorSeen = () => tp.evaluate(() => { const d = document.querySelector('.gdoor'); if (!d) return false; const r = d.getBoundingClientRect(), st = document.querySelector('.gal-stage').getBoundingClientRect(); const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; return x > st.left && x < st.right && y > st.top && y < st.bottom && d.contains(document.elementFromPoint(x, y)); });

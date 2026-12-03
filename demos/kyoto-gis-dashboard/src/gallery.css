@@ -6,7 +6,7 @@
    the bends. The corridor winds (lib/corridor.js); only the camera's transform moves. The floor is plain colours
    only: a gradient or texture on it costs a lot of drawing as the camera moves (README 7v). */
 .tp-gal { --g-wall: #eee6d8; --g-wall-2: #e2d7c4; --g-rail: #9b7d5b; --g-floor: #b8976c; --g-floor-2: #d6bf9b; --g-ceil: #f5f0e7;
-  --g-frame: #3a2c22; --g-mat: #fbf8f1; --g-ink: #2f2924; --g-ink2: #6f6358; --g-fog: rgba(238, 230, 216, .96); --g-spot: rgba(255, 238, 205, .7);
+  --g-frame: #3a2c22; --g-mat: #fbf8f1; --g-ink: #2f2924; --g-ink2: #5f5348; --g-fog: rgba(238, 230, 216, .96); --g-spot: rgba(255, 238, 205, .7);
   grid-column: 2 / 4; grid-row: 2 / 4; position: relative; margin: 6px 0 10px; min-height: 0; border-radius: 26px; overflow: hidden; isolation: isolate;
   background: var(--g-wall-2); box-shadow: var(--tp-shadow); color: var(--g-ink); outline: none; }
 :root:not([data-theme='light']) .tp-gal { --g-wall: #222025; --g-wall-2: #18171a; --g-rail: #5d4a37; --g-floor: #2c231d; --g-floor-2: #3b2f26; --g-ceil: #131215;
@@ -66,22 +66,23 @@
 .glab .t { flex: 1; min-width: 0; display: grid; align-content: start; gap: 3px; }
 .glab b { font: 600 16px/1.2 var(--tp-serif); }
 .glab .ja { font: 500 12.5px var(--tp-serif); color: var(--g-ink2); }
-.glab small { font-size: 12px; color: var(--g-ink2); }
-.glab em { font-style: normal; font-size: 10.5px; color: var(--g-ink2); }
+.glab small { font-size: 12.5px; color: var(--g-ink2); }
+.glab em { font-style: normal; font-size: 11px; color: var(--g-ink2); }
 .glab .v { flex: none; writing-mode: vertical-rl; font: 600 17px/1 var(--tp-serif); letter-spacing: .12em; padding-left: 10px; border-left: 1px solid var(--g-line); color: var(--g-ink); }
 .glab .tag { justify-self: start; margin-top: 3px; padding: 1px 8px; border-radius: 999px; background: var(--dc); color: #fff; font: 600 10.5px var(--sans); font-style: normal; }
 
 /* ---------- the room's name board (扁額) and the 順路 signs ---------- */
-.gplaque { position: absolute; left: -230px; top: -62px; width: 460px; height: 124px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none;
+.gplaque { position: absolute; left: -400px; top: -90px; width: 800px; height: 180px; display: flex; align-items: center; justify-content: center; pointer-events: none; }   /* the board, as wide as its name */
+.gplaque .bd { position: relative; box-sizing: border-box; min-width: 470px; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 17px 44px 19px;
   background: var(--g-wood); color: var(--g-gold); border: 8px solid color-mix(in srgb, var(--g-wood) 70%, #6b4a2f); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g-gold) 40%, transparent), 0 18px 30px -14px rgba(0, 0, 0, .55); }
-.gplaque::before { content: ''; position: absolute; left: 60px; right: 60px; top: -64px; height: 56px; border-left: 2px solid var(--g-cord); border-right: 2px solid var(--g-cord); }
-.gplaque b { font: 600 46px/1 var(--tp-serif); letter-spacing: .28em; padding-left: .28em; white-space: nowrap; }
-.gplaque small { font: 600 11px var(--sans); letter-spacing: .24em; text-transform: uppercase; color: color-mix(in srgb, var(--g-gold) 80%, transparent); }
-.gsign { position: absolute; left: -62px; top: -100px; width: 124px; height: 200px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.gsign .bd { box-sizing: border-box; width: 124px; padding: 8px 0 7px; display: grid; justify-items: center; gap: 2px; background: var(--g-plaque); color: var(--g-ink); border: 5px solid var(--g-wood); }
+.gplaque .bd::before { content: ''; position: absolute; left: 60px; right: 60px; top: -64px; height: 56px; border-left: 2px solid var(--g-cord); border-right: 2px solid var(--g-cord); }
+.gplaque b { font: 600 40px/1 var(--tp-serif); letter-spacing: .28em; padding-left: .28em; white-space: nowrap; }
+.gplaque strong { padding-top: 9px; border-top: 1px solid color-mix(in srgb, var(--g-gold) 35%, transparent); font: 600 27px/1.1 var(--tp-serif); letter-spacing: .01em; white-space: nowrap; color: #f1dc9e; }
+.gsign { position: absolute; left: -75px; top: -110px; width: 150px; height: 220px; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.gsign .bd { box-sizing: border-box; width: 150px; padding: 9px 0 10px; display: grid; justify-items: center; gap: 3px; background: var(--g-plaque); color: var(--g-ink); border: 5px solid var(--g-wood); }
 .gsign b { font: 600 22px/1.1 var(--tp-serif); letter-spacing: .16em; padding-left: .16em; }
-.gsign i { font: 400 26px/1 var(--sans); font-style: normal; color: var(--seal); }
-.gsign small { font: 600 9.5px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--g-ink2); }
+.gsign i { font: 400 28px/1 var(--sans); font-style: normal; color: var(--seal); }
+.gsign small { font: 600 16px/1.1 var(--sans); letter-spacing: .06em; color: var(--g-ink); }
 .gsign::after { content: ''; flex: 1; width: 7px; background: var(--g-wood); }
 
 /* ---------- the door to the next room: a noren curtain in that room's colour ---------- */
@@ -94,8 +95,8 @@
 .gdoor .nr b { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: 600 110px/1 var(--tp-serif); color: rgba(255, 255, 255, .92); pointer-events: none; }
 @media (hover: hover) and (pointer: fine) { .gdoor:hover .nr i:first-child { transform: rotate(4deg); } .gdoor:hover .nr i:last-of-type { transform: rotate(-4deg); } }
 .gdoor .dl { position: absolute; left: 0; right: 0; bottom: 70px; display: grid; justify-items: center; gap: 4px; }
-.gdoor .dl small { font: 600 11px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--g-ink2); }
-.gdoor .dl b { font: 600 26px var(--tp-serif); }
+.gdoor .dl small { font: 600 14px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--g-ink2); }
+.gdoor .dl b { font: 600 30px var(--tp-serif); }
 .gdoor .dl span { font-size: 15px; color: var(--g-ink2); }
 
 /* ---------- the room's title, at the entrance ---------- */
@@ -104,9 +105,11 @@
 .gal-title h3 { margin: 0; font: 600 clamp(32px, 4.4vw, 60px)/.98 var(--tp-serif); letter-spacing: -.01em; color: var(--g-ink); text-transform: uppercase; }
 .gal-title .sub { margin: 10px 0 0; font-size: 12.5px; color: var(--g-ink2); pointer-events: auto; }
 .gal-title .lnk { font-size: 12.5px; }
-.tp-gal:not(.phone) .gal-title { bottom: 46px; }
+.tp-gal:not(.phone) .gal-title { left: 16px; bottom: 62px; }
 .tp-gal:not(.phone) .gal-title p[lang='ja'], .tp-gal:not(.phone) .gal-title h3 { display: none; }
-.tp-gal:not(.phone) .gal-title .sub { margin: 0; }
+.tp-gal:not(.phone) .gal-title .sub { margin: 0; display: inline-block; padding: 7px 14px; border-radius: 999px; font-size: 13px; color: var(--tp-ink2);
+  background: color-mix(in srgb, var(--tp-solid) 90%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .12), inset 0 0 0 1px var(--tp-line); }
+.tp-gal:not(.phone) .gal-title .lnk { font-size: 13px; }
 
 /* ---------- controls over the corridor ---------- */
 .gal-ui { z-index: 5; }
@@ -133,24 +136,33 @@
 .gal-ui.steps button { width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--tp-ink);
   background: color-mix(in srgb, var(--tp-solid) 86%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .16), inset 0 0 0 1px var(--tp-line); transition: scale .18s cubic-bezier(.23, 1, .32, 1); }
 .gal-ui.steps button:active { scale: .92; }
-.gal-ui.past { position: absolute; left: 34px; bottom: 18px; margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; color: var(--g-ink); pointer-events: none; }
-.gal-ui.past small { font: 600 10px var(--sans); letter-spacing: .18em; text-transform: uppercase; color: var(--g-ink2); }
-.gal-ui.past b { font: 600 13.5px var(--tp-serif); }
-.gal-ui.past .cnt { font: 500 11px var(--mono); color: var(--g-ink2); }
-.gal-ui.hint { position: absolute; right: 22px; bottom: 18px; margin: 0; max-width: 44%; text-align: right; font: 600 10px/1.5 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--g-ink2); pointer-events: none; }
+.gal-foot { position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 5; display: flex; align-items: flex-end; gap: 12px; pointer-events: none; }
+.tp-gal.carded .gal-foot { right: calc(min(380px, 42%) + 28px); }
+.gal-ui.past, .gal-ui.hint { margin: 0; min-width: 0; border-radius: 999px; color: var(--tp-ink);
+  background: color-mix(in srgb, var(--tp-solid) 90%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .12), inset 0 0 0 1px var(--tp-line); }
+.gal-ui.past { flex: 0 1 auto; display: flex; align-items: baseline; gap: 10px; padding: 8px 16px; white-space: nowrap; }
+.gal-ui.past small { flex: none; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--tp-ink2); }
+.gal-ui.past b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 600 15px var(--tp-serif); }
+.gal-ui.past .cnt { flex: none; font: 500 12px var(--mono); color: var(--tp-ink2); }
+.gal-ui.past:has(b:empty) { display: none; }
+.gal-ui.hint { flex: 0 1 auto; margin-left: auto; padding: 8px 15px; text-align: right; font: 500 12.5px/1.35 var(--sans); color: var(--tp-ink2); }
+.gal-ui.hint kbd { display: inline-grid; place-items: center; min-width: 21px; height: 19px; box-sizing: border-box; padding: 0 5px; margin: 0 1px; border-radius: 5px; vertical-align: -3px;
+  font: 600 10.5px/1 var(--sans); color: var(--tp-ink); background: color-mix(in srgb, var(--tp-ink) 6%, var(--tp-solid));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tp-ink) 18%, transparent), inset 0 -1.5px 0 color-mix(in srgb, var(--tp-ink) 16%, transparent); }
 @media (max-width: 1100px) { .gal-ui.hint { display: none; } }
 /* the hover tip: flat over the scene, so always sharp */
 .gal-tip { position: absolute; left: 0; top: 0; z-index: 7; margin: 0; display: grid; gap: 1px; max-width: 260px; padding: 7px 11px; border-radius: 10px; pointer-events: none; opacity: 0; transition: opacity .15s;
   background: color-mix(in srgb, var(--tp-solid) 94%, transparent); color: var(--tp-ink); box-shadow: 0 10px 24px rgba(20, 30, 28, .2), inset 0 0 0 1px var(--tp-line); }
 .gal-tip.on { opacity: 1; }
-.gal-tip b { font: 600 13.5px/1.25 var(--tp-serif); }
-.gal-tip small { font-size: 11.5px; color: var(--tp-ink2); }
+.gal-tip b { font: 600 14.5px/1.25 var(--tp-serif); }
+.gal-tip small { font-size: 12px; color: var(--tp-ink2); }
 .tp-gal.carded .gal-tip, .tp-gal.phone .gal-tip { display: none; }
 /* the route (順路): the room's plan, a dot per picture, filled once walked past; you are the larger dot */
 .gal-ui.route { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 1px 12px 1px 14px; border-radius: 999px;
   background: color-mix(in srgb, var(--tp-solid) 80%, transparent); box-shadow: 0 6px 16px rgba(30, 45, 40, .1), inset 0 0 0 1px var(--tp-line); }
 .gal-ui.route + .gal-seg { margin-left: 0; }
-.gal-ui.route small { font: 600 12px var(--tp-serif); letter-spacing: .18em; color: var(--tp-ink2); }
+.gal-ui.route small { display: flex; align-items: baseline; gap: 6px; font: 600 12px var(--sans); color: var(--tp-ink2); }
+.gal-ui.route small span { font: 600 12px var(--tp-serif); letter-spacing: .12em; }
 .gal-ui.route svg { display: block; cursor: pointer; overflow: visible; }
 .gal-ui.route .rl { fill: none; stroke: color-mix(in srgb, var(--tp-ink2) 40%, transparent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .gal-ui.route .rd { fill: var(--tp-solid); stroke: color-mix(in srgb, var(--tp-ink2) 70%, transparent); stroke-width: 1; }
@@ -166,14 +178,14 @@
 @keyframes galIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .gal-card .x, .gal-tray .x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--tp-ink2); background: color-mix(in srgb, var(--tp-solid) 80%, transparent); z-index: 1; }
 .gal-card .ph { flex: none; aspect-ratio: 4 / 3; border-radius: 14px; background-size: cover; background-position: center; background-color: var(--tp-tint); }
-.gal-card .cr { margin: 0; font-size: 10.5px; color: var(--tp-mute); }
+.gal-card .cr { margin: 0; font-size: 11px; color: var(--tp-mute); }
 .gal-card h4 { margin: 6px 0 0; font: 600 23px/1.15 var(--tp-serif); }
 .gal-card .ja { margin: 0; font-size: 14px; color: var(--tp-ink2); }
 .gal-card .meta { margin: 0; font-size: 12.5px; color: var(--tp-ink2); }
 .gal-card dl { margin: 6px 0 0; display: grid; gap: 8px; }
 .gal-card dl div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: color-mix(in srgb, var(--tp-ink) 5%, transparent); }
-.gal-card dt { display: flex; align-items: center; gap: 6px; font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--tp-mute); }
-.gal-card dd { margin: 0; font-size: 12.5px; }
+.gal-card dt { display: flex; align-items: center; gap: 6px; font: 600 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tp-mute); }
+.gal-card dd { margin: 0; font-size: 13px; }
 .gal-card .acts { display: flex; gap: 8px; align-items: center; margin-top: auto; padding-top: 10px; }
 .gal-card .acts .tp-btn { flex: 1; justify-content: center; gap: 6px; }
 .gal-card .acts select { height: 38px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--tp-line); background: var(--tp-solid); color: var(--tp-ink); font: inherit; font-size: 12px; max-width: 46%; }
@@ -196,8 +208,9 @@
 .gal-noren i:first-child { justify-content: flex-end; padding-right: 28px; box-shadow: inset -10px 0 18px rgba(0, 0, 0, .18); }
 .gal-noren i:last-child { flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; padding-left: 28px; box-shadow: inset 10px 0 18px rgba(0, 0, 0, .18); }
 .gal-noren b { font: 600 clamp(90px, 14vw, 180px)/1 var(--tp-serif); opacity: .95; }
-.gal-noren span[lang='ja'] { font: 600 24px var(--tp-serif); letter-spacing: .12em; }
-.gal-noren span:not([lang]) { font: 600 12px var(--sans); letter-spacing: .2em; text-transform: uppercase; opacity: .9; }
+.gal-noren small { font: 600 12px var(--sans); letter-spacing: .18em; text-transform: uppercase; opacity: .9; }
+.gal-noren .en { max-width: 34vw; font: 600 clamp(26px, 2.8vw, 38px)/1.1 var(--tp-serif); text-wrap: balance; }
+.gal-noren span[lang='ja'] { font: 600 20px var(--tp-serif); letter-spacing: .12em; opacity: .92; }
 .gal-noren.shut i { transform: none; transition: none; }
 .gal-noren.closing i { transform: none; transition: transform .38s cubic-bezier(.55, 0, .75, .2); }
 .gal-noren.open i { transition: transform .78s cubic-bezier(.65, 0, .35, 1) .12s; }
