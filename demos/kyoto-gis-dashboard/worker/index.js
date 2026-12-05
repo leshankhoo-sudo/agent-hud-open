@@ -3,6 +3,9 @@
 //   - Every request comes here first. Without a good Cloudflare Access token (worker/access.js) nothing is
 //     served: the site, its data and the assistant stay shut, also before Access is set up (TEAM_DOMAIN and
 //     POLICY_AUD empty) or if it is ever switched off.
+//   - And only the emails on the owner's list (ALLOWED_EMAILS, a variable set in the Cloudflare dashboard, not in
+//     the repository) get in: Access proves who someone is (a one-time code sent to their email), this list
+//     says who may come in. With the list empty, nobody does.
 //   - /api/assistant is the same relay as on this computer (server/relayCore.js), with the online settings in
 //     server/assistant-config.json ("online": Standard only, the day in Malaysia time, each person's own daily
 //     limits besides the group's). It runs in one Durable Object (AssistantRelay) for the whole group, which
@@ -23,25 +26,38 @@ const KEEP_DAYS = 120;
 const json = (code, obj) => new Response(typeof obj === 'string' ? obj : JSON.stringify(obj), { status: code, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const local = (env, url) => env.LOCAL_DEV === 'yes' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
 
-// who is asking: { email }, or { error } (setup: Access is not set up here yet; signin: no good token)
+// the owner's list: emails separated by commas, spaces or new lines, any case
+export const allowedEmails = (env) => new Set(String(env.ALLOWED_EMAILS || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter((x) => x.includes('@')));
+
+// who is asking: { email }, or { error } (setup: Access is not set up here yet; signin: no good token; nolist:
+// the owner's list is empty; notlisted: signed in, but not on the list)
 export async function whoIs(request, env, opts = {}) {
   const url = new URL(request.url);
   if (local(env, url)) return { email: 'local-dev' };
   if (!env.TEAM_DOMAIN || !env.POLICY_AUD) return { error: 'setup' };
   const token = tokenOf(request);
   if (!token) return { error: 'signin' };
-  return verifyAccess(token, { team: env.TEAM_DOMAIN, aud: env.POLICY_AUD, ...opts });
+  const who = await verifyAccess(token, { team: env.TEAM_DOMAIN, aud: env.POLICY_AUD, ...opts });
+  if (!who.email) return who;
+  const list = allowedEmails(env);
+  if (!list.size) return { error: 'nolist' };
+  return list.has(who.email) ? { email: who.email } : { error: 'notlisted', signedAs: who.email };
 }
 
 const PAGE = (title, text) => `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kyoto Prefecture Travel Atlas</title>
 <style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.55 system-ui,sans-serif;background:#f4efe6;color:#2f2924}main{max-width:30rem;padding:2rem}h1{font:600 1.5rem/1.2 Georgia,serif;margin:0 0 .6rem}p{margin:.4rem 0;color:#5f5348}b{color:#b23a2e}@media (prefers-color-scheme:dark){body{background:#18171a;color:#efe8dc}p{color:#b3a99d}}</style>
 <main><p><b>京都府</b> · Kyoto Prefecture Travel Atlas</p><h1>${title}</h1><p>${text}</p></main></html>`;
-export function closedPage(why) {
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export function closedPage(why, email = '') {
   const [t, x] = why === 'setup'
     ? ['This site is private', 'Its sign-in is not set up yet, so nothing is shown.']
     : why === 'certs'
       ? ['Sign-in could not be checked', 'The sign-in service did not answer. Try again in a minute.']
-      : ['This site is private', 'It is open only to the people on its list. Open the site’s address again and sign in with the email the owner added; a one-time code is sent there.'];
+      : why === 'nolist'
+        ? ['This site is private', 'Nobody is on its list yet, so nothing is shown.']
+        : why === 'notlisted'
+          ? ['Not on the list', `You signed in as <b>${esc(email)}</b>, which is not on this site’s list. Ask the owner to add it, or <a href="/cdn-cgi/access/logout">sign out</a> and use another email.`]
+          : ['This site is private', 'It is open only to the people on its list. Open the site’s address again and sign in with the email the owner added; a one-time code is sent there.'];
   return new Response(PAGE(t, x), { status: 403, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
@@ -50,7 +66,7 @@ export default {
     const url = new URL(request.url);
     const isApi = url.pathname.startsWith('/api/');
     const who = await whoIs(request, env);
-    if (!who.email) return isApi ? json(401, { error: { message: 'This site is private: sign in first.', kind: 'signin' } }) : closedPage(who.error);
+    if (who.error || !who.email) return isApi ? json(who.error === 'notlisted' ? 403 : 401, { error: { message: 'This site is private: sign in first with an email on its list.', kind: 'signin' } }) : closedPage(who.error, who.signedAs);
     if (url.pathname === API || url.pathname === `${API}/status`) {
       if (Number(request.headers.get('content-length')) > MAX_BODY) return json(413, { error: { message: 'The conversation is too long.' } });
       const stub = env.RELAY.get(env.RELAY.idFromName('group'), { locationHint: 'wnam' });

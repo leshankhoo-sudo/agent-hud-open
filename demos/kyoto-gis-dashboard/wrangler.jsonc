@@ -17,5 +17,8 @@
   // Cloudflare Access for this site: the team's domain (<team>.cloudflareaccess.com) and the Access
   // application's audience tag (AUD). Both are public identifiers, not secrets. While they are empty the site
   // stays shut.
-  "vars": { "TEAM_DOMAIN": "leshankhoo.cloudflareaccess.com", "POLICY_AUD": "4893fede5bf6cde94bad2995857902565ca47cdf1ab2eae926d50754d7413e7b" }
+  "vars": { "TEAM_DOMAIN": "leshankhoo.cloudflareaccess.com", "POLICY_AUD": "4893fede5bf6cde94bad2995857902565ca47cdf1ab2eae926d50754d7413e7b" },
+  // ALLOWED_EMAILS, the people who may come in, is set in the dashboard (Settings > Variables and secrets), not
+  // here, so the emails are not in the public repository; keep_vars keeps it when a push deploys again
+  "keep_vars": true
 }

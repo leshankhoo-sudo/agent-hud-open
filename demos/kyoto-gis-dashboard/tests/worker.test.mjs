@@ -31,7 +31,7 @@ function world(certs) {
     throw new Error(`unexpected fetch ${u}`);
   };
   const env = {
-    TEAM_DOMAIN: TEAM, POLICY_AUD: AUD,
+    TEAM_DOMAIN: TEAM, POLICY_AUD: AUD, ALLOWED_EMAILS: 'friend@uni.edu, teacher@uni.edu',
     ASSETS: { fetch: async (r) => { seen.assets.push(new URL(r.url).pathname); return new Response('the site'); } },
     RELAY: {
       idFromName: (n) => n,
@@ -208,4 +208,30 @@ test('online relay: no key set yet: the page is told, and nothing is sent', asyn
   assert.equal(res.status, 503);
   assert.match((await res.json()).error.message, /no Gemini API key yet/);
   assert.equal(sent.length, 0);
+});
+
+test('online: signed in is not enough: only emails on the owner\'s list get in (any case, commas or new lines); an empty list lets nobody in', async () => {
+  const T = await team(), { env, seen, restore } = world(T.certs);
+  try {
+    const other = await T.sign({ email: 'stranger@gmail.com' });
+    const page = await worker.fetch(new Request(`${SITE}/`, { headers: { 'cf-access-jwt-assertion': other } }), env);
+    assert.equal(page.status, 403);
+    const html = await page.text();
+    assert.match(html, /Not on the list/);
+    assert.match(html, /stranger@gmail\.com/);
+    assert.match(html, /cdn-cgi\/access\/logout/);
+    const api = await worker.fetch(new Request(`${SITE}/api/assistant/status`, { headers: { 'cf-access-jwt-assertion': other } }), env);
+    assert.equal(api.status, 403);
+    // an email that would break the page is shown as text
+    const odd = await T.sign({ email: '<script>x</script>@gmail.com' });
+    assert.ok(!(await (await worker.fetch(new Request(`${SITE}/`, { headers: { 'cf-access-jwt-assertion': odd } }), env)).text()).includes('<script>x'));
+    const friend = await T.sign({ email: 'Teacher@Uni.edu' });
+    const listed = { ...env, ALLOWED_EMAILS: 'friend@uni.edu\n  TEACHER@uni.edu ;' };
+    assert.equal((await worker.fetch(new Request(`${SITE}/`, { headers: { 'cf-access-jwt-assertion': friend } }), listed)).status, 200);
+    const empty = await worker.fetch(new Request(`${SITE}/`, { headers: { 'cf-access-jwt-assertion': friend } }), { ...env, ALLOWED_EMAILS: '' });
+    assert.equal(empty.status, 403);
+    assert.match(await empty.text(), /Nobody is on its list yet/);
+    assert.deepEqual(seen.assets, ['/']);
+    assert.deepEqual(seen.relay, []);
+  } finally { restore(); }
 });
