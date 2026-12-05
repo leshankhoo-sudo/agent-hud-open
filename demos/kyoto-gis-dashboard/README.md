@@ -1064,3 +1064,4 @@ kyoto-gis-dashboard/
   - 换成非本机的地址时，网站和数据返回 403，助手返回 401。
   - 在浏览器里问了一个问题，回答正常显示，底部是 “You ≈ RM0.056/RM1 · group ≈ RM0.056/RM3”，Priority 按钮是灰的，页面没有报错。
 - 还没在真正的 Cloudflare 账号上部署过（要网站主人先注册）。
+- **Windows ZIP 和在线预览**：`Kyoto-Prefecture-Travel-Atlas-Windows-2026-12-05.zip`（900 个文件，95.8 MB），用它自带的启动服务器（8766 端口）跑完整浏览器测试，268/268 全部通过。ZIP 里的本机助手不受网上版设置影响，仍可选 Standard 和 Priority。在线预览第 60 版。
