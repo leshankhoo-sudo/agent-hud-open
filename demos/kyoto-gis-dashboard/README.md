@@ -1009,3 +1009,58 @@ kyoto-gis-dashboard/
 - 网站其他地方本来就是英文界面；日文地名都配英文名或读音，数据里没有英文名的不自己编。
 - **测试**：浏览器测试的规划部分 39/39，新增一项：扁额上有英文展厅名且不小于 24px，立牌写 “This way” 不小于 14px，路线标签有 Route，底部胶囊字的对比度都在 4.5:1 以上，提示里有两个方向键。换展厅的检查也加了暖帘上的英文名（不小于 26px）。第一次跑时“点路线走到最后一幅”没过一次（停在原处），手动重现和重跑都通过，是计时问题。逻辑测试 79/79。
 - **Windows ZIP 和在线预览**：`Kyoto-Prefecture-Travel-Atlas-Windows-2026-12-03b.zip`（900 个文件，95.8 MB），用它自带的启动服务器（从 8766 端口起，不占 8765）跑完整浏览器测试，268/268 全部通过，其中画廊 17 项。逻辑测试 79/79。在线预览第 59 版。
+
+## 7y. 2026-12-05：网上版（Cloudflare），只给名单上的人
+
+网站可以放到网上给组员和老师用，助手也能用，不再只能在这台电脑上跑。整个网站不公开：只有登录名单上的邮箱能进，进不去的人连地图都看不到。
+
+**怎么做的**
+- **托管**：Cloudflare Workers 免费版。`dist`（网站文件）作为静态文件，`worker/index.js` 是一个小的服务端程序，配置在 `wrangler.jsonc`。
+- **登录**：Cloudflare Access 的邮箱名单。打开网址先输入邮箱，收到 6 位验证码，填了才能进。名单在 Cloudflare 里随时可以加人、删人。
+- **双重把关**：每个请求都先经过 Worker，由它自己再检查 Access 的登录凭证（`worker/access.js`）：要由团队的密钥签名、属于这个网站、没过期、签发方对。凭证不对，网站、数据和助手一律不给。还没设好 Access 时（`TEAM_DOMAIN`、`POLICY_AUD` 为空）网站也是关着的，所以网站从来不会公开，哪怕几分钟。
+- **助手**：用的就是本机版的同一套规则。规则从 `server/assistantRelay.js` 抽到了 `server/relayCore.js`，本机版和网上版共用，Windows ZIP 的 `serve.ps1` 不变。网上版另外：
+  - 只用 Standard，不能选 Priority。
+  - 按马来西亚时间算一天。
+  - 全组每天最多 RM3、200 次请求；每人每天最多 RM1、60 次请求，一个人用多了不会把全组的额度用光。这些数在 `server/assistant-config.json` 的 `online` 里，改了 push 就生效。
+  - 每天的用量记在一个 Durable Object（Cloudflare 的小型存储）里，全组共用一个准确的计数。记的是每次调用的 token 数、费用和是谁问的，不记问题、回答和密钥，保留 120 天。
+  - 调用 Gemini 也从这个 Durable Object 发出，并指定在北美西部运行。Cloudflare 在香港等地运行时，Gemini 会拒绝请求（“User location is not supported”）。
+- **密钥**：`GEMINI_API_KEY` 是 Cloudflare 里的加密 Secret，由网站主人自己在面板里粘贴。仓库、页面、日志里都没有，设置后面板里也看不到原文。
+- **页面**：助手认出网上版时，用网上版的说法（没有密钥时写 “The assistant is not connected yet”，不教人用 setx）；底部显示 “You ≈ RM0.05/RM1 · group ≈ RM0.05/RM3”。
+- **同步**：Cloudflare 连着 GitHub 仓库，每次 push 到正式分支都会自动构建上线。
+
+**网站主人要做的（一次）**
+1. **注册 Cloudflare**：在 https://dash.cloudflare.com/sign-up 注册，验证邮箱。注册时取的子域名会出现在网址里（`kyoto-atlas.<子域名>.workers.dev`）。
+2. **从 GitHub 建 Worker**：Workers & Pages → Create application → Import a repository（GitHub）→ 授权 Cloudflare 的 GitHub App（可以只选 `agent-hud-open` 这个仓库）→ 选这个仓库，然后填：
+   - 名称：`kyoto-atlas`
+   - 正式分支（production branch）：现在工作的分支
+   - 根目录（root directory / path）：`demos/kyoto-gis-dashboard`
+   - Build command：`npm ci && npm run build`
+   - Deploy command：`npx wrangler deploy`
+   第一次构建大约几分钟。完成后打开网址，只会看到 “This site is private · Its sign-in is not set up yet”，这是对的。
+3. **开登录名单**：Worker → Settings → Domains & Routes → workers.dev 那一行 → Enable Cloudflare Access。第一次会让你给 Zero Trust 团队取名并选 Free 方案。然后：
+   - 在 Manage Cloudflare Access 里加入允许的邮箱（你、组员、老师）。
+   - 把窗口里显示的 `TEAM_DOMAIN` 和 `POLICY_AUD` 两个值写进 `wrangler.jsonc` 的 `vars`。这两个值不是秘密。
+   - push 以后网站重新部署，名单上的人就能登录进去。
+4. **放密钥**：在 Google AI Studio 新建一把网站专用的 API key，然后 Worker → Settings → Variables and Secrets → Add → 类型选 Secret，名字填 `GEMINI_API_KEY`，值粘贴密钥 → 保存。不要把密钥发给任何人，也不要放进 GitHub。
+
+**以后**
+- 加人、删人：Cloudflare 面板 → Zero Trust → Access → Policies → `kyoto-atlas - Production`。
+- 每次 push 自动上线，Worker → Deployments 能看到每一次部署。
+- 最后一道保险仍是 Google 的预付额度：自动充值保持关闭，额度用完 Google 就停，不会多扣钱。
+
+**测试**
+- 逻辑测试 88/88，新增 9 项（`tests/worker.test.mjs`）：
+  - 没设好 Access 时网站、数据、助手都关着。
+  - 好的凭证（Access 头或 cookie）能进，助手拿到的是凭证里的邮箱，不是页面自称的。
+  - 别的网站的、过期的、别的签发方的、别的密钥签的、没签名的、坏的凭证都被拒绝。
+  - 本地测试开关只对 localhost 有效。
+  - 网上版只有 Standard，带确认头的 Priority 也被拒绝。
+  - 每人和全组的每日上限有效。
+  - 密钥只放在发给 Google 的请求头里，记录里没有问题、回答和密钥。
+  - 没设密钥时页面会被告知。
+- 用 Cloudflare 自己的运行环境在本机跑了一遍（`npx wrangler dev`，假 Gemini、假密钥，不花钱）：
+  - 网站和数据正常打开；助手回答后用量记进 Durable Object，状态里有 “you”。
+  - 请求里自称的 `x-atlas-person` 被换成登录的人；Priority 被拒绝；假 Gemini 只在请求头里收到密钥。
+  - 换成非本机的地址时，网站和数据返回 403，助手返回 401。
+  - 在浏览器里问了一个问题，回答正常显示，底部是 “You ≈ RM0.056/RM1 · group ≈ RM0.056/RM3”，Priority 按钮是灰的，页面没有报错。
+- 还没在真正的 Cloudflare 账号上部署过（要网站主人先注册）。

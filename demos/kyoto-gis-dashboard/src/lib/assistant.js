@@ -1,5 +1,6 @@
 // The atlas assistant: a conversation with Google's Gemini (gemini-4-hydrogen by default) through the
-// relay on this computer (/api/assistant: server/assistantRelay.js, windows/serve.ps1), which holds the
+// relay on this computer (/api/assistant: server/assistantRelay.js, windows/serve.ps1), or on the online copy's
+// server (worker/index.js), which holds the
 // API key and enforces the limits in assistant-config.json. Gemini answers in text or asks for one of the
 // tools in assistantTools.js; the tool runs here, in the page, on the project's own data or by operating the
 // dashboard, and its result goes back to Gemini.
@@ -17,6 +18,8 @@ export const MAX_STEPS = 6;
 export const TOOL_TIMEOUT_MS = 20000;
 export const DEFAULT_LIMITS = { max_tool_rounds_per_question: MAX_STEPS, max_tool_calls_per_question: 12, max_history_turns: 6, max_output_tokens: 8192 };
 const url = (p) => `${import.meta.env?.BASE_URL ?? './'}api/assistant${p}`;
+// the online copy (worker/index.js): any address but this computer's own
+export const ONLINE = typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 
 export const SYSTEM = `You are the assistant inside "Kyoto Prefecture Travel Atlas", a university GIS dashboard of Kyoto Prefecture (26 municipalities, 626 attraction records, 5,479 transit stops, Kyoto City bus routes, walking routes, weather, and a trip planner).
 Rules:
@@ -56,7 +59,7 @@ export function trimHistory(contents, turns) {
 const errText = (j, status) => j?.error?.message || `The assistant relay answered HTTP ${status}.`;
 // a short name for what went wrong, shown above the message
 export const ERROR_TITLE = { billing: 'Billing (402)', rate_limit: 'Rate limit (429)', overloaded: 'Gemini overloaded (503)', server: 'Gemini service error', timeout: 'No answer in time',
-  network: 'No connection', auth: 'API key refused', not_found: 'Model not found', bad_request: 'Request not accepted', daily_limit: 'Daily limit reached', duplicate: 'Sent twice', no_key: 'No API key', relay: 'Relay not reachable',
+  network: 'No connection', auth: 'API key refused', not_found: 'Model not found', bad_request: 'Request not accepted', daily_limit: 'Daily limit reached', person_limit: 'Your daily limit reached', signin: 'Signed out', duplicate: 'Sent twice', no_key: 'No API key', relay: 'Relay not reachable',
   priority_unconfirmed: 'Priority not confirmed' };
 const addUsage = (u, a) => {
   if (!a) return u;
@@ -97,7 +100,7 @@ export async function askAssistant({ history = [], text, note, thinking = 'mediu
       r = await fetchImpl(url(''), { method: 'POST', headers: heads(), body: JSON.stringify(body), signal });
     } catch (e) {
       if (e?.name === 'AbortError') throw e;
-      throw Object.assign(new Error('The assistant relay on this computer could not be reached.'), { usage, kind: 'relay' });
+      throw Object.assign(new Error(ONLINE ? 'The assistant’s server could not be reached. Reload the page (you may need to sign in again).' : 'The assistant relay on this computer could not be reached.'), { usage, kind: 'relay' });
     }
     let j = null;
     try { j = await r.json(); } catch { /* handled below */ }

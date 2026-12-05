@@ -279,12 +279,13 @@ test('no API key is written in the code or the data', async () => {
     for (const n of await readdir(dir)) {
       const p = `${dir}/${n}`;
       if ((await stat(p)).isDirectory()) { await walk(p); continue; }
-      if (!/\.(js|jsx|mjs|json|ps1|bat|txt|html|css|md)$/.test(n)) continue;
+      if (!/\.(js|jsx|mjs|json|jsonc|ps1|bat|txt|html|css|md)$/.test(n)) continue;
       const t = await readFile(p, 'utf8');
       if (/AIza[0-9A-Za-z_-]{30,}/.test(t)) hits.push(p);
     }
   };
-  for (const d of ['src', 'server', 'windows', 'public/data', 'tests']) await walk(`${root}${d}`);
+  for (const d of ['src', 'server', 'windows', 'worker', 'public/data', 'tests']) await walk(`${root}${d}`);
+  if (/AIza[0-9A-Za-z_-]{30,}/.test(await readFile(`${root}wrangler.jsonc`, 'utf8'))) hits.push('wrangler.jsonc');
   assert.deepEqual(hits, []);
 });
 

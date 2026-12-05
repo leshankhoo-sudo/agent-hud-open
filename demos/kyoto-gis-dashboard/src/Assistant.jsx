@@ -3,7 +3,7 @@
 // assistantTools.js, some of which operate the dashboard. Every answer carries a small "AI" tag and lists
 // what the assistant did (searched, opened a place, changed the trip), so nothing happens unseen.
 import { useEffect, useRef, useState } from 'react';
-import { askAssistant, assistantStatus, thinkingFor, ERROR_TITLE } from './lib/assistant.js';
+import { askAssistant, assistantStatus, thinkingFor, ERROR_TITLE, ONLINE } from './lib/assistant.js';
 import { DECLARATIONS, makeHandlers, actionLabel } from './assistantTools.js';
 import { tokyoDate } from './lib/trip.js';
 import { GREET } from './AtlasHouse.jsx';
@@ -151,7 +151,7 @@ export default function Assistant({ open, onClose, getCtx, side = 'right', onHel
     const ctx = getCtx();
     const acts = [];
     const thinking = thinkingFor(q, mode, status?.thinking);
-    const today = (u) => { if (u?.today) setStatus((s) => (s ? { ...s, today: u.today } : s)); };
+    const today = (u) => { if (u?.today) setStatus((s) => (s ? { ...s, today: u.today, ...(u.you ? { you: u.you } : {}) } : s)); };
     try {
       const r = await askAssistant({
         history: contents.current, text: q, note: `Today in Kyoto: ${tokyoDate()}. ${ctx.note()}`, thinking, limits: status?.limits, model: convModel.current,
@@ -211,7 +211,7 @@ export default function Assistant({ open, onClose, getCtx, side = 'right', onHel
         const conn = PREVIEW || status?.preview ? ['off', 'Not available in the online preview']
           : status == null ? ['wait', 'Checking the connection…']
           : !status.reachable ? ['err', 'Relay not reachable']
-          : !status.configured ? ['err', 'No API key on this computer']
+          : !status.configured ? ['err', status.where === 'online' ? 'No API key on the site yet' : 'No API key on this computer']
           : !last ? ['ready', 'Ready (API key found)']
           : last.ok ? ['ok', 'Connected']
           : ['err', `Error${last.status ? ` ${last.status}` : ''} · ${(ERROR_TITLE[last.kind] || 'Request failed').replace(/\s*\(\d+\)$/, '')}`];
@@ -269,14 +269,28 @@ export default function Assistant({ open, onClose, getCtx, side = 'right', onHel
             <p>Open the Windows ZIP with <b>Start-Dashboard.bat</b> (or run the dev server) to use it.</p>
           </div>
         )}
-        {status && !status.preview && !status.reachable && (
+        {status && !status.preview && !status.reachable && ONLINE && (
+          <div className="as-setup">
+            <h5>The assistant’s server did not answer</h5>
+            <p>Reload the page. If you have been away for a while, you may be asked to sign in again with your email.</p>
+            <button type="button" className="as-btn" onClick={check}>Check again</button>
+          </div>
+        )}
+        {status && !status.preview && !status.reachable && !ONLINE && (
           <div className="as-setup">
             <h5>The assistant’s server did not answer</h5>
             <p>Start the atlas with <b>Start-Dashboard.bat</b> from the Windows ZIP, or with <code>npm run dev</code>. A page opened straight from a file, or from another web server, cannot reach Gemini.</p>
             <button type="button" className="as-btn" onClick={check}>Check again</button>
           </div>
         )}
-        {status?.reachable && !status.configured && (
+        {status?.reachable && !status.configured && status.where === 'online' && (
+          <div className="as-setup">
+            <h5>The assistant is not connected yet</h5>
+            <p>The person who runs this site has not added the Gemini API key yet (a secret on the site’s server, never in the page). The map and the trip planner work without it.</p>
+            <button type="button" className="as-btn" onClick={check}>Check again</button>
+          </div>
+        )}
+        {status?.reachable && !status.configured && status.where !== 'online' && (
           <div className="as-setup">
             <h5>Connect Gemini</h5>
             <ol>
@@ -336,7 +350,11 @@ export default function Assistant({ open, onClose, getCtx, side = 'right', onHel
           <div className="as-think" role="radiogroup" aria-label="Thinking level">
             {THINK_MODES.map(([k, l, t]) => <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? 'on' : ''} title={t} onClick={() => setMode(k)}>{l}</button>)}
           </div>
-          {status?.today && (() => { const cur = status.billing_currency || { code: 'USD', symbol: '$', per_usd: 1 }; return <span className="as-today" title={`Daily limits: ${status.limits?.max_requests_per_day} requests, ${cur.symbol}${status.limits?.max_cost_per_day} (assistant-config.json)`}>Today {status.today.requests} call{status.today.requests === 1 ? '' : 's'} · ≈ {cur.symbol}{amt(status.today.usd * cur.per_usd)} of {cur.symbol}{status.limits?.max_cost_per_day}</span>; })()}
+          {status?.today && (() => {
+            const cur = status.billing_currency || { code: 'USD', symbol: '$', per_usd: 1 }, L = status.limits || {}, calls = (n) => `${n} call${n === 1 ? '' : 's'}`;
+            if (status.you) return <span className="as-today" title={`Today: you ${calls(status.you.requests)}, the group ${calls(status.today.requests)}. Daily limits: yours ${L.max_requests_per_person_per_day} requests and ${cur.symbol}${L.max_cost_per_person_per_day}; the group's ${L.max_requests_per_day} requests and ${cur.symbol}${L.max_cost_per_day}`}>You ≈ {cur.symbol}{amt(status.you.usd * cur.per_usd)}/{cur.symbol}{L.max_cost_per_person_per_day} · group ≈ {cur.symbol}{amt(status.today.usd * cur.per_usd)}/{cur.symbol}{L.max_cost_per_day}</span>;
+            return <span className="as-today" title={`Daily limits: ${L.max_requests_per_day} requests, ${cur.symbol}${L.max_cost_per_day} (assistant-config.json)`}>Today {calls(status.today.requests)} · ≈ {cur.symbol}{amt(status.today.usd * cur.per_usd)} of {cur.symbol}{L.max_cost_per_day}</span>;
+          })()}
         </div>
       )}
       <p className="as-foot">Answers are AI-generated from this atlas’s data and can be wrong. Check what matters.</p>

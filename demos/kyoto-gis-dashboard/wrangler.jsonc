@@ -1,0 +1,21 @@
+// The online copy on Cloudflare Workers (worker/index.js; README "Online copy").
+// Cloudflare builds it from GitHub on every push to the production branch (root directory
+// demos/kyoto-gis-dashboard, build command `npm run build`, deploy command `npx wrangler deploy`).
+// Not here, on purpose: GEMINI_API_KEY is a secret the owner sets in the Cloudflare dashboard.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kyoto-atlas",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-15",
+  // one address only (name.<account>.workers.dev), no extra preview addresses for other branches
+  "workers_dev": true,
+  "preview_urls": false,
+  // the built site; every request goes through the Worker first, which serves nothing without a good sign-in
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [{ "name": "RELAY", "class_name": "AssistantRelay" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AssistantRelay"] }],
+  // Cloudflare Access for this site: the team's domain (<team>.cloudflareaccess.com) and the Access
+  // application's audience tag (AUD). Both are public identifiers, not secrets. While they are empty the site
+  // stays shut.
+  "vars": { "TEAM_DOMAIN": "", "POLICY_AUD": "" }
+}

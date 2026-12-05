@@ -81,5 +81,14 @@
     "max_total_seconds": 100,
     "cooldown_seconds": 180,
     "duplicate_window_seconds": 5
+  },
+  "online": {
+    "note": "The online copy (worker/index.js on Cloudflare), open only to the people on the sign-in list: Standard tier only (no Priority), the day counted in Malaysia time, the group's daily limits as above and each person's own.",
+    "service_tiers": ["standard"],
+    "day_time_zone": "Asia/Kuala_Lumpur",
+    "limits": {
+      "max_requests_per_person_per_day": 60,
+      "max_cost_per_person_per_day": 1
+    }
   }
 }

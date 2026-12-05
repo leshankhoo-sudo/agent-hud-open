@@ -15,3 +15,7 @@ data/cache/nearby_photo_review/
 # the assistant relay's usage log (token counts and estimated cost per Gemini call; no questions, answers or keys)
 logs/
 dist-wip
+
+# wrangler: local test settings (may hold a test key) and its working folder
+.dev.vars*
+.wrangler/
