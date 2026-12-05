@@ -1065,3 +1065,21 @@ kyoto-gis-dashboard/
   - 在浏览器里问了一个问题，回答正常显示，底部是 “You ≈ RM0.056/RM1 · group ≈ RM0.056/RM3”，Priority 按钮是灰的，页面没有报错。
 - 还没在真正的 Cloudflare 账号上部署过（要网站主人先注册）。
 - **Windows ZIP 和在线预览**：`Kyoto-Prefecture-Travel-Atlas-Windows-2026-12-05.zip`（900 个文件，95.8 MB），用它自带的启动服务器（8766 端口）跑完整浏览器测试，268/268 全部通过。ZIP 里的本机助手不受网上版设置影响，仍可选 Standard 和 Priority。在线预览第 60 版。
+
+**实际部署（2026-12-05）**
+- **网址**：https://kyoto-atlas.leshankhoo.workers.dev（只有名单上的人能进）。正式分支 `ccr-bd068911-ydjxlc`，每次 push 自动构建上线，大约 40 秒到 1 分钟。
+- **Cloudflare 上和计划不同的三处**：
+  - 仓库根目录是另一个 pnpm 项目，Cloudflare 会自动用 pnpm 装依赖并失败。加了构建变量 `SKIP_DEPENDENCY_INSTALL=1`，由构建命令里的 `npm ci` 来装。
+  - 第一次构建默认用 `main` 分支，那个分支里没有这个项目，构建失败。正式分支改成了工作分支。
+  - “邮箱名单”需要开通 Zero Trust 套餐，开通时要登记付款卡。没登记卡，改成两层：
+    - Cloudflare Access 用免费的 “Email domain” 规则（`graduate.utm.my`、`gmail.com`）加邮箱验证码登录（One-time PIN）。
+    - 网站自己再核对 `ALLOWED_EMAILS` 名单。这是 Worker 的一个设置，在 Cloudflare 面板里，不在仓库里；`keep_vars` 让它在每次 push 后保留。
+  - “Cloudflare account” 登录方式会报 “invalid state”，不用它。
+- **加人或删人**：
+  - Cloudflare 面板 → Workers & Pages → kyoto-atlas → Settings → Variables and secrets → `ALLOWED_EMAILS`，编辑后保存并部署。
+  - 新的人如果邮箱后缀不是上面两个（比如老师用 `@utm.my`），还要在 kyoto-atlas → Access → Manage access 里加一条 Email domain 规则。
+- **密钥**：`GEMINI_API_KEY` 是 Worker 的 Secret（面板显示 “Value encrypted”），网站主人自己粘贴的。
+- **实测**：
+  - 没登录：首页、数据和助手接口都跳到 Cloudflare 的登录页。
+  - 用验证码登录后能看到地图；状态是网上版、只有 Standard、个人每天 RM1。
+  - 放好密钥后问了一个短问题：gemini-4-hydrogen 3.2 秒回答（HTTP 200），Standard，约 RM0.012。没有出现 “User location is not supported”。
