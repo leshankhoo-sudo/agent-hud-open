@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LocalBuses, LocalBusesHint, LocalBusesSheet } from './LocalBuses.jsx';
+import { BusRoutePicker, BusesNear, StopName, RouteVia, useBusTexts, wherePlaces } from './BusRoutes.jsx';
 import { iconURL } from './lib/icons.js';
 import { landmarkURL, ICONIC } from './lib/landmarks.js';
 import { MODES, TRANSIT_NOTE, ROUTE_SERVICE, modeOf, fetchRoute, fmtDuration, fmtDistance, initialMode, rememberMode } from './lib/route.js';
@@ -258,6 +259,8 @@ export default function App() {
   const subCount = useMemo(() => countBy(Tr, 'category'), [Tr]);
   const walk = useMemo(() => walkingAvailability(d?.walking), [d]);
   const walkIndex = useMemo(() => (walk.available ? indexWalking(d.walking) : null), [walk, d]);
+  const busTexts = useBusTexts(d?.bus);   // English route descriptions and route search (README 7za)
+  const placesWhere = useMemo(() => wherePlaces(A, Tr), [A, Tr]);
   // Records without an identity level (pilot file) always count.
   const identOk = (id) => { const v = walkIndex?.identity.get(id); return !v || walkIdent.includes(v); };
   const coverage = useMemo(() => {
@@ -990,11 +993,7 @@ export default function App() {
                 {panel === 'bus' && (
                   <div className="entry-body" id="an-bus">
                     <p className="xs limit">Kyoto City Bus only (one operator), not every bus route in the prefecture. Line and stop order from OpenStreetMap; not live positions.</p>
-                    <label className="xs" htmlFor="bus-route">Route</label>
-                    <select id="bus-route" className="sel" value={busRoute} onChange={(e) => pickBusRoute(e.target.value)}>
-                      <option value="">Choose a route…</option>
-                      {d.bus.routes.map((r) => <option key={r.key} value={r.key}>{r.number}{r.variants.length ? '' : ' (stops only)'} · {r.via_ja}</option>)}
-                    </select>
+                    <BusRoutePicker bus={d.bus} texts={busTexts} value={busRoute} onPick={pickBusRoute} />
                     {busRouteObj && <BusVariants route={busRouteObj} active={busRun?.variant.id} onPick={(v) => startBus(busRouteObj, v.id)} />}
                     {busRouteObj && <BusFare route={busRouteObj} />}
                     {busErr && <p className="xs warnline" role="alert">{busErr}</p>}
@@ -1026,6 +1025,11 @@ export default function App() {
             <RouteCard sel={sel} origin={origin} res={routeRes} mode={routeMode} picking={picking} locErr={locErr} rb={d.regionalBus} muni={d.pointMuni?.points?.[sel.id]}
               onMode={setRouteMode} onPick={() => setPicking(!picking)} onHere={() => setOrigin({ key: sel.id, id: sel.id, coords: sel.coords, label: sel.label, kind: sel.layer })}
               onLocate={useMyLocation} onClear={() => { setOrigin(null); setPicking(false); }} onRetry={() => setRouteTry((n) => n + 1)} />
+            {selHit.layer === 'attraction' && d.bus && (
+              <BusesNear key={sel.id} bus={d.bus} place={sel} byId={byId} places={placesWhere} walkRow={walkIndex?.byAttraction.get(sel.id)?.bus}
+                active={busRun?.variant.id} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus}
+                inKyotoCity={String(d.pointMuni?.points?.[sel.id] || '').startsWith('261')} />
+            )}
             <section className={'card fold pmore' + (moreOpen ? ' open' : '')}>
               <button type="button" className="fold-h" aria-expanded={moreOpen} aria-controls="pmore-body" onClick={() => setMoreOpen(!moreOpen)}>
                 <h3>More about this place</h3>
@@ -1042,7 +1046,7 @@ export default function App() {
               </div>
               {selStopKeys && (
                 <div className="pane" role="tabpanel" id="pane-bus" aria-labelledby="tab-bus" hidden={curTab !== 'bus'}>
-                  <BusAtStop bus={d.bus} stopKeys={selStopKeys} active={busRun?.variant.id} hlKey={busHl?.route.key} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus} err={busErr} />
+                  <BusAtStop bus={d.bus} texts={busTexts} stopKeys={selStopKeys} active={busRun?.variant.id} hlKey={busHl?.route.key} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus} err={busErr} />
                 </div>
               )}
               {isAttr && (
@@ -1120,8 +1124,8 @@ export default function App() {
             <span className="bus-no">{(busRun || busHl).route.number}</span>
             {busRun ? (
               <div className="bus-info">
-                <b lang="ja">{busRun.stops[busRun.startIdx].ja} → {busRun.variant.terminal_ja}</b>
-                <span aria-live="polite">{busProg.idx >= busRun.startIdx ? <>Stop {busRun.stops[busProg.idx].seq} of {busRun.stops.length} · <span lang="ja">{busRun.stops[busProg.idx].ja}</span>{busProg.done ? ' · end of route' : ''}</> : 'Whole line shown; starting…'}</span>
+                <b>{busRun.stops[busRun.startIdx].en || busRun.stops[busRun.startIdx].ja} → {busRun.stops[busRun.stops.length - 1].en || busRun.variant.terminal_ja}{busRun.route.variants.find((x) => x.id === busRun.variant.id)?.loop ? ' (loop)' : ''}</b>
+                <span aria-live="polite">{busProg.idx >= busRun.startIdx ? <>Stop {busRun.stops[busProg.idx].seq} of {busRun.stops.length} · <StopName st={busRun.stops[busProg.idx]} small={false} />{busProg.done ? ' · end of route' : ''}</> : 'Whole line shown; starting…'}</span>
               </div>
             ) : (
               <div className="bus-info">
@@ -1145,7 +1149,7 @@ export default function App() {
         {failed.length > 0 && core && <div className="toast" role="alert">Some files failed to load: {failed.map(([, v]) => v.file).join(', ')}</div>}
 
         {sheet === 'journeys' && <Journeys journeys={d.journeys} rb={d.regionalBus} onClose={() => setSheet(null)} />}
-        {sheet === 'sources' && <Sources d={d} status={loaded.status} walk={walk} failed={failed} onClose={() => setSheet(null)} onRecords={() => { setRecFocus(null); setSheet('records'); }} />}
+        {sheet === 'sources' && <Sources d={d} busTexts={busTexts} status={loaded.status} walk={walk} failed={failed} onClose={() => setSheet(null)} onRecords={() => { setRecFocus(null); setSheet('records'); }} />}
         {sheet === 'records' && d.records && <Records data={d.records} geo={d.geography} byId={byId} focus={recFocus}
           onOpen={(id) => { setSheet(null); select({ id }); }}
           onShow={(f) => { setSheet(null); setGeoOn(true); mapRef.current?.flyTo({ center: f.geometry.coordinates, zoom: 14, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200, essential: true }); }}
@@ -1181,7 +1185,8 @@ function BusFare({ route }) {
   if (f.adult != null) return <p className="xs bus-fare">Fare: <b className="mono">¥{f.adult}</b> adult · <b className="mono">¥{f.child}</b> child <span className="muted">({f.type === 'sightseeing_express_flat' ? 'sightseeing express, flat' : 'flat'}; checked {f.checked_on})</span></p>;
   return <p className="xs bus-fare">Fare depends on the boarding and alighting stops. {f.chart_url && <a href={f.chart_url} target="_blank" rel="noreferrer">Official fare chart{f.chart_page ? `, p.${f.chart_page}` : ''}</a>}{f.planner_url && <> · <a href={f.planner_url} target="_blank" rel="noreferrer">trip fare lookup</a></>}</p>;
 }
-const dirLabel = (v) => <><span lang="ja">{v.origin_ja} → {v.terminal_ja}</span>{v.loop ? <small> via <span lang="ja">{v.via_ja}</span></small> : null}</>;
+// a direction: the operator's English names, its Japanese names on a line below
+const dirLabel = (v) => <>{v.origin_en || v.terminal_en ? <>{v.origin_en || v.origin_ja} → {v.terminal_en || v.terminal_ja}</> : null}{v.loop ? <small> via {v.via_en || <span lang="ja">{v.via_ja}</span>}</small> : null}<small className="bus-ja dir-ja" lang="ja">{v.origin_ja} → {v.terminal_ja}{v.loop ? `（${v.via_ja}経由）` : ''}</small></>;
 function BusVariants({ route, active, onPick }) {
   if (!route.variants.length) return <p className="xs limit">{BUS_NA}. Only the stop points linked to this route are highlighted; no line is drawn.</p>;
   return (
@@ -1195,14 +1200,14 @@ function BusVariants({ route, active, onPick }) {
   );
 }
 // Details tab for a bus stop point: which Kyoto City Bus routes list this stop, and which way they go from here.
-function BusAtStop({ bus, stopKeys, active, hlKey, onStart, onHighlight, err }) {
+function BusAtStop({ bus, texts, stopKeys, active, hlKey, onStart, onHighlight, err }) {
   const rows = [];
   for (const key of stopKeys) for (const rk of bus.stops[key].routes) if (!rows.some((r) => r.route.key === rk)) rows.push({ route: bus.routes.find((r) => r.key === rk), key });
   rows.sort((a, b) => bus.routes.indexOf(a.route) - bus.routes.indexOf(b.route));
   const st = bus.stops[stopKeys[0]];
   return (
     <section className="bus-at">
-      <h4>Kyoto City Bus at <span lang="ja">{st.ja}</span>{st.en ? ` (${st.en})` : ''}</h4>
+      <h4>Kyoto City Bus at <StopName st={st} small={false} /></h4>
       <p className="xs limit">Matched to the operator's stop list by stop name. Stops with the same name can be separate platforms, so check the direction before boarding. One operator only.</p>
       {err && <p className="xs warnline" role="alert">{err}</p>}
       <ul className="bus-list">
@@ -1210,12 +1215,12 @@ function BusAtStop({ bus, stopKeys, active, hlKey, onStart, onHighlight, err }) 
           const here = route.variants.filter((v) => v.order.slice(0, -1).includes(key)); // the stop must have somewhere left to go
           return (
             <li key={route.key}>
-              <div className="bus-row-h"><span className="bus-no">{route.number}</span><span className="xs muted" lang="ja">{route.via_ja}</span></div>
+              <div className="bus-row-h"><span className="bus-no">{route.number}</span><span className="xs"><RouteVia route={route} text={texts?.get(route.key)} /></span></div>
               {here.length ? (
                 <div className="bus-dirs">
                   {here.map((v) => (
                     <button key={v.id} type="button" className={'bus-dir' + (active === v.id ? ' on' : '')} aria-pressed={active === v.id} onClick={() => onStart(route, v, key)}>
-                      <span><span lang="ja">→ {v.terminal_ja}</span></span><small>next stop <span lang="ja">{bus.stops[v.order[v.order.indexOf(key) + 1]]?.ja || '—'}</span> · play from here</small>
+                      <span>→ <StopName st={{ en: v.terminal_en, ja: v.terminal_ja }} /></span><small>next stop <StopName st={bus.stops[v.order[v.order.indexOf(key) + 1]]} small={false} /> · play from here</small>
                     </button>
                   ))}
                 </div>
@@ -1726,7 +1731,7 @@ function Records({ data, geo, byId, focus, onOpen, onShow, onClose }) {
   );
 }
 
-function Sources({ d, status, walk, failed, onClose, onRecords }) {
+function Sources({ d, busTexts, status, walk, failed, onClose, onRecords }) {
   const m = d.manifest;
   const k = d.kdeMeta;
   return (
@@ -1818,6 +1823,7 @@ function Sources({ d, status, walk, failed, onClose, onRecords }) {
             <h3>Bus routes (Kyoto City Bus)</h3>
             <p className="xs">Operator: {d.bus.operator}. {d.bus.coverage.routes} route entries in the catalogue; {d.bus.coverage.routes_with_animation} have at least one mapped direction ({d.bus.coverage.variants} directions or service patterns, {d.bus.coverage.stop_occurrences.toLocaleString('en-US')} stop calls).</p>
             <p className="xs">{d.bus.sources.animation} Stop order cross-checked with the operator only for {d.bus.coverage.official_order_checked.join(', ')}. {d.bus.sources.catalogue}. {d.bus.sources.fares}.</p>
+            <p className="xs">English route descriptions: each part of the operator's Japanese description is given the operator's English name of the stop with that name; {busTexts ? [...busTexts.values()].filter((t) => t.parts.length && !t.complete).length : 0} routes keep an area name that is not a stop in Japanese. Buses near here and Where to? use stops within 500 m (then 800 m) of a place as a search area, not a walk, and look for one bus with no change. No timetable is used, so no ride or departure times.</p>
             <p className="xs limit">Without a usable line ({d.bus.coverage.route_numbers_without_animation.length}): {d.bus.coverage.route_numbers_without_animation.join(', ')}. Records flagged for review: {d.bus.review.length}. The moving line is a presentation, not a live bus position or travel speed. Dashboard stop points are linked to operator stops by name and are not verified as the same platform.</p>
           </section>
         )}
