@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { LocalBuses, LocalBusesHint, LocalBusesSheet } from './LocalBuses.jsx';
 import { iconURL } from './lib/icons.js';
 import { landmarkURL, ICONIC } from './lib/landmarks.js';
 import { MODES, TRANSIT_NOTE, ROUTE_SERVICE, modeOf, fetchRoute, fmtDuration, fmtDistance, initialMode, rememberMode } from './lib/route.js';
@@ -1022,7 +1023,7 @@ export default function App() {
           <div className="pstack" key={sel.id}>
             <Summary hit={selHit} pm={d.pointMuni} photos={d.photos} color={dotColor(selHit.f)} onClose={() => setSel(null)} onBack={() => switchTab('explore')} />
             <button type="button" className="btn add-trip" onClick={() => openTrip(sel.id)}><span aria-hidden="true">＋</span> Add to trip</button>
-            <RouteCard sel={sel} origin={origin} res={routeRes} mode={routeMode} picking={picking} locErr={locErr}
+            <RouteCard sel={sel} origin={origin} res={routeRes} mode={routeMode} picking={picking} locErr={locErr} rb={d.regionalBus} muni={d.pointMuni?.points?.[sel.id]}
               onMode={setRouteMode} onPick={() => setPicking(!picking)} onHere={() => setOrigin({ key: sel.id, id: sel.id, coords: sel.coords, label: sel.label, kind: sel.layer })}
               onLocate={useMyLocation} onClear={() => { setOrigin(null); setPicking(false); }} onRetry={() => setRouteTry((n) => n + 1)} />
             <section className={'card fold pmore' + (moreOpen ? ' open' : '')}>
@@ -1037,7 +1038,7 @@ export default function App() {
                 {tabs.map(([k, l]) => <button key={k} type="button" role="tab" id={`tab-${k}`} aria-selected={curTab === k} aria-controls={`pane-${k}`} className={curTab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
               </div>
               <div className="pane" role="tabpanel" id="pane-overview" aria-labelledby="tab-overview" hidden={curTab !== 'overview'}>
-                <Overview hit={selHit} pm={d.pointMuni} photos={d.photos} tourism={d.tourism} dup={dupOsm[sel.id]} walk={walk} ctx={d.context?.records?.[sel.id]} check={d.checks?.records?.[sel.id]} onWalk={() => setTab('walk')} rel={d.relations} byId={byId} onOpen={(id) => select({ id })} recs={recById} onRecord={(id) => { setRecFocus(id); setSheet('records'); }} />
+                <Overview hit={selHit} pm={d.pointMuni} rb={d.regionalBus} photos={d.photos} tourism={d.tourism} dup={dupOsm[sel.id]} walk={walk} ctx={d.context?.records?.[sel.id]} check={d.checks?.records?.[sel.id]} onWalk={() => setTab('walk')} rel={d.relations} byId={byId} onOpen={(id) => select({ id })} recs={recById} onRecord={(id) => { setRecFocus(id); setSheet('records'); }} />
               </div>
               {selStopKeys && (
                 <div className="pane" role="tabpanel" id="pane-bus" aria-labelledby="tab-bus" hidden={curTab !== 'bus'}>
@@ -1143,7 +1144,7 @@ export default function App() {
         )}
         {failed.length > 0 && core && <div className="toast" role="alert">Some files failed to load: {failed.map(([, v]) => v.file).join(', ')}</div>}
 
-        {sheet === 'journeys' && <Journeys journeys={d.journeys} onClose={() => setSheet(null)} />}
+        {sheet === 'journeys' && <Journeys journeys={d.journeys} rb={d.regionalBus} onClose={() => setSheet(null)} />}
         {sheet === 'sources' && <Sources d={d} status={loaded.status} walk={walk} failed={failed} onClose={() => setSheet(null)} onRecords={() => { setRecFocus(null); setSheet('records'); }} />}
         {sheet === 'records' && d.records && <Records data={d.records} geo={d.geography} byId={byId} focus={recFocus}
           onOpen={(id) => { setSheet(null); select({ id }); }}
@@ -1331,7 +1332,7 @@ function StudyArea({ cov, on, onToggle, onReplay, records = {} }) {
 
 // Route from an explicit start to the selected place. Times and distances come only from the routing
 // service's result; without a start nothing is requested or drawn.
-function RouteCard({ sel, origin, res, mode, picking, locErr, onMode, onPick, onHere, onLocate, onClear, onRetry }) {
+function RouteCard({ sel, origin, res, mode, picking, locErr, rb, muni, onMode, onPick, onHere, onLocate, onClear, onRetry }) {
   const isStart = origin && origin.id === sel.id;
   const m = modeOf(mode);
   return (
@@ -1348,6 +1349,7 @@ function RouteCard({ sel, origin, res, mode, picking, locErr, onMode, onPick, on
       </ol>
       {!origin && <p className="xs">Choose a start to draw the route.</p>}
       <p className="xs muted rt-transit">{TRANSIT_NOTE}</p>
+      <LocalBusesHint rb={rb} code={muni} />
       {isStart && <p className="xs">This place is the start. Select a destination on the map or in Explore.</p>}
       {res?.status === 'loading' && <p className="xs rt-load"><span className="spin" aria-hidden="true" />Getting the route from {ROUTE_SERVICE.host}…</p>}
       {res?.status === 'error' && (
@@ -1418,7 +1420,7 @@ function Summary({ hit, pm, photos, color, onClose, onBack }) {
 // How a containing OSM area is described: a location, never an identification of the point.
 const insidePhrase = (k) => (/temple|shrine|place of worship|church/.test(k) ? 'Inside the grounds of' : k === 'building' ? 'At' : 'Inside');
 
-function Overview({ hit, pm, photos, tourism, dup, walk, ctx, check, onWalk, rel, byId, onOpen, recs, onRecord }) {
+function Overview({ hit, pm, rb, photos, tourism, dup, walk, ctx, check, onWalk, rel, byId, onOpen, recs, onRecord }) {
   const p = hit.f.properties;
   const [lon, lat] = hit.f.geometry.coordinates;
   const muniCode = pm?.points?.[p.id];
@@ -1449,6 +1451,7 @@ function Overview({ hit, pm, photos, tourism, dup, walk, ctx, check, onWalk, rel
           <div><dt>In the name</dt><dd className="terms">{terms.map((x) => <span key={x.t}><b lang="ja">{x.t}</b> {x.m}</span>)}<small className="muted">Meaning of common words in the name, not a translation.</small></dd></div>
         ); })()}
         <div><dt>Area</dt><dd lang="ja">{muniCode ? muniLabel(pm, muniCode) : 'outside all boundary polygons'}</dd></div>
+        <LocalBuses rb={rb} code={muniCode} />
         {hit.layer === 'attraction' && <SiteLinks p={p} rel={rel} byId={byId} onOpen={onOpen} recs={recs} onRecord={onRecord} />}
         {hit.layer === 'attraction' && (
           <div><dt>Walking access</dt><dd>{inPilot ? <button className="link" type="button" onClick={onWalk}>Network routes available · open Walking Routes</button> : walk.available ? `Not calculated yet (pilot covers ${walk.scopeIds.size} records in ${walk.pilotInfo?.name})` : 'Not calculated yet'}</dd></div>
@@ -1615,7 +1618,7 @@ function PlaceJourneys({ journeys, id, onOpen }) {
   );
 }
 
-function Journeys({ journeys, onClose }) {
+function Journeys({ journeys, rb, onClose }) {
   const list = journeys || [];
   const linked = list.filter((j) => j.attraction_id && j.stop_id);
   const unlinked = list.filter((j) => !(j.attraction_id && j.stop_id));
@@ -1658,6 +1661,7 @@ function Journeys({ journeys, onClose }) {
         ))}
       </div>
       {list[0]?.workbook && <p className="xs muted">Fare basis: {list[0].workbook.fare_basis}. {list[0].workbook.conditions} Weekend and holiday express services must be checked for the travel date. The accessed date is when the source was read, not when a fare took effect.</p>}
+      <LocalBusesSheet rb={rb} />
     </div>
   );
 }
@@ -1817,6 +1821,17 @@ function Sources({ d, status, walk, failed, onClose, onRecords }) {
             <p className="xs limit">Without a usable line ({d.bus.coverage.route_numbers_without_animation.length}): {d.bus.coverage.route_numbers_without_animation.join(', ')}. Records flagged for review: {d.bus.review.length}. The moving line is a presentation, not a live bus position or travel speed. Dashboard stop points are linked to operator stops by name and are not verified as the same platform.</p>
           </section>
         )}
+        {d.regionalBus && (() => {
+          const rb = d.regionalBus, areas = Object.values(rb.areas), src = Object.values(rb.sources);
+          return (
+            <section>
+              <h3>Local buses outside Kyoto City</h3>
+              <p className="xs">Who runs the buses in {areas.length} cities and towns ({areas.reduce((n, a) => n + a.groups.length, 0)} services), with {areas.reduce((n, a) => n + a.groups.reduce((m, g) => m + g.lines.length, 0), 0)} routes where the official map or list shows them. Read from the operators' and cities' own pages and route maps ({src.length} sources), checked {new Date(`${rb.checked_on}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}.</p>
+              <details className="xs lb-srcs"><summary>The {src.length} sources</summary><ul>{src.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer">{x.title}</a></li>)}</ul></details>
+              <p className="xs limit">Not complete lists and not drawn on the map; no stop is said to be served by a particular route. Two route workbooks were checked against the same sources and not used: many of their route numbers, names and ends did not match.</p>
+            </section>
+          );
+        })()}
         <section>
           <h3>Voice, fonts and sounds</h3>
           <p className="xs">The guide's spoken いらっしゃいませ: <b>VOICEVOX:春日部つむぎ</b> (made once with VOICEVOX, voicevox_core 0.17.1; used under the VOICEVOX voice model terms and 春日部つむぎ's terms, see licenses/VOICEVOX-model-TERMS.txt). The handwritten "Group 4" on the closing card is drawn from Great Vibes (SIL Open Font License 1.1, licenses/GreatVibes-OFL.txt).</p>

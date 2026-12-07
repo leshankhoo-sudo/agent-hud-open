@@ -567,12 +567,15 @@ await page.locator('.status').getByRole('button', { name: 'Journeys & Fares' }).
 await page.waitForTimeout(900);
 const jt = await page.locator('.sheet').innerText();
 check('journeys panel: 9 journeys, 0 linked, fares and sources visible', jt.includes('9 journeys') && jt.includes('Linked to map: 0') && jt.includes('¥230') && jt.includes('¥500') && jt.includes('Weekends / holidays') && jt.includes('Fare source'));
+const jlb = await page.evaluate(() => { const s = document.querySelector('.sheet .lb-sheet'); if (!s) return null; const a = [...s.querySelectorAll('a')].map((x) => x.href); return { h: s.querySelector('h3').textContent, areas: s.querySelectorAll('.lb-area').length, groups: s.querySelectorAll('.lb-g').length, lines: s.querySelectorAll('.lb-lines li').length, links: a.length, notHttps: a.filter((u) => !u.startsWith('https://')).length, kyotoCity: [...s.querySelectorAll('.lb-area summary b')].some((b) => b.textContent === 'Kyoto' || b.textContent === 'Kyoto City') }; });
+check('journeys panel: local buses in the 16 cities and towns outside Kyoto City, from official pages (33 services, 68 routes, every link https), none for Kyoto City', jlb && jlb.areas === 16 && jlb.groups === 33 && jlb.lines === 68 && jlb.links > 30 && jlb.notHttps === 0 && !jlb.kyotoCity && jlb.h.includes('16 cities and towns'), JSON.stringify(jlb));
 await page.screenshot({ path: `${out}/06-journeys.png` });
 await page.keyboard.press('Escape');
 await page.locator('.status').getByRole('button', { name: 'Data & Sources' }).click();
 await page.waitForTimeout(900);
 const st = await page.locator('.sheet').innerText();
 check('sources panel holds the status chips and visitor statistics', st.includes('Map data loaded') && st.includes('Walking: prefecture (626 records)') && st.includes('Visitor statistics'));
+check('sources panel: local buses outside Kyoto City, from 21 official sources, with what was not used', st.includes('Local buses outside Kyoto City') && st.includes('(21 sources)') && st.includes('16 cities and towns (33 services)') && st.includes('68 routes') && st.includes('not used'));
 check('sources panel: OSM, N03, Open-Meteo, hash check, quality notes, the 13 records left out of the map', st.includes('ODbL') && st.includes('N03') && st.includes('Open-Meteo') && st.includes('all match') && st.includes('2771085349') && st.includes('Left out of the map: 13 records'));
 await page.screenshot({ path: `${out}/07-sources.png` });
 await page.keyboard.press('Escape');
@@ -854,6 +857,7 @@ await exploreTab(rp); await rp.locator('#q').fill('A00540'); await rp.locator('.
 await rp.waitForTimeout(4200);
 const y_rc3 = await rp.locator('.route-card').innerText();
 check('rapid clicks: the older, slower request is dropped; the card and the map show the latest place', y_rc3.includes('銀閣寺') && y_rc3.includes('2.22 km') && !y_rc3.includes('1.11 km'), y_rc3.replace(/\n/g, ' / ').slice(0, 160));
+check('route card: a place in Kyoto City (Ginkaku-ji) has no local-bus line (the city bus has its own Bus Routes tab)', (await rp.locator('.route-card .lb-hint').count()) === 0);
 // cinematic: real tilt (MapLibre pitch), remembered; Top-down returns to 2D
 await rp.locator('.map-tools .cine:not(.d3t)').click();
 await exploreTab(rp); await rp.locator('#q').fill('A00182'); await rp.locator('.results button').first().click();
@@ -861,6 +865,11 @@ await rp.waitForTimeout(7000);
 const y_cine = await rp.evaluate(() => ({ pitch: window.__kyotoMap.getPitch(), bearing: window.__kyotoMap.getBearing(), saved: localStorage.getItem('kyoto-gis-cinematic') }));
 check('Cinematic view: the camera tilts after framing the route (real pitch, no CSS transform); the choice is remembered', y_cine.pitch > 30 && y_cine.saved === '1', JSON.stringify(y_cine));
 await rp.screenshot({ path: `${out}/29-cinematic.png` });
+const y_lb = await rp.evaluate(() => { const h = document.querySelector('.route-card .lb-hint'); return h && { text: h.textContent, links: [...h.querySelectorAll('a')].map((x) => x.href) }; });
+check('route card: a place in Uji (Byodo-in) names who runs the local buses there, linked to the official route map', !!y_lb && y_lb.text.startsWith('Local buses in Uji: Kyoto Keihan Bus') && y_lb.links.length === 1 && y_lb.links[0].startsWith('https://www.kyotokeihanbus.jp/'), JSON.stringify(y_lb));
+await placeTab(rp);
+const y_lbo = await rp.locator('.lb-row').innerText().catch(() => '');
+check('place overview: Local buses lists the Uji routes from the operator (103・109, 21・21A・21B, 44・45) with the date checked', y_lbo.includes('Kyoto Keihan Bus') && y_lbo.includes('3 routes') && y_lbo.includes('Timetables') && y_lbo.includes('checked 7 Dec 2026') && (await rp.locator('.lb-row .lb-no').allTextContents()).join('|').includes('103・109'), y_lbo.replace(/\n/g, ' / ').slice(0, 200));
 await rp.getByRole('button', { name: 'Top-down' }).click();
 await rp.waitForTimeout(900);
 check('Top-down returns to a flat view', (await rp.evaluate(() => window.__kyotoMap.getPitch())) === 0);

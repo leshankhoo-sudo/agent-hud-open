@@ -1,0 +1,948 @@
+{
+  "checked_on": "2026-12-07",
+  "about": "Local buses outside Kyoto City: who runs them in each city or town, their official route maps and timetables, and routes confirmed in those official sources. Written from the operators' and cities' own pages and route maps, read on the date above; route numbers are given only where the official map or list shows them next to the line. Not complete lists, and no stops or lines are drawn on the map. English names are transliterations of the official Japanese names. Two workbooks of bus routes were checked against the same sources and not used (README 7z).",
+  "sources": {
+    "kkb_map": {
+      "title": "Kyoto Keihan Bus route map, November 2026 edition",
+      "url": "https://www.kyotokeihanbus.jp/assets/files/local/bus_route/2026-1031rosenzu.pdf"
+    },
+    "kb_map": {
+      "title": "Keihan Bus Otokoyama and Kyotanabe route map, 1 August 2025",
+      "url": "https://www.keihanbus.jp/assets/pdf/local/bus_route_kuzuha20250801.pdf"
+    },
+    "kyotanabe": {
+      "title": "Kyotanabe City: bus timetables from the main stations (14 March 2026) and its Keihan Bus route figure",
+      "url": "https://www.city.kyotanabe.lg.jp/0000020914.html"
+    },
+    "kkk_map": {
+      "title": "Keihan Kyoto Kotsu route maps, 14 March 2026",
+      "url": "https://www.keihankyotokotsu.jp/map/"
+    },
+    "kameoka": {
+      "title": "Kameoka City: Furusato Bus and community bus",
+      "url": "https://www.city.kameoka.kyoto.jp/soshiki/34/3862.html"
+    },
+    "nantan": {
+      "title": "Nantan City: bus route map and city bus pages",
+      "url": "https://www.city.nantan.kyoto.jp/www/life/116/001/000/index_70654.html"
+    },
+    "nantan_gururin": {
+      "title": "Nantan City: Gururin Bus route map",
+      "url": "https://www.city.nantan.kyoto.jp/www/resource/gururin/pdf/rosenzu.pdf"
+    },
+    "ayabe": {
+      "title": "Ayabe City: Aya Bus routes and fares",
+      "url": "https://www.city.ayabe.lg.jp/0000001327.html"
+    },
+    "kk_fukuchiyama": {
+      "title": "Kyoto Kotsu: Fukuchiyama area routes and timetables",
+      "url": "https://www.kyotokotsu.jp/route/fukuchiyama.html"
+    },
+    "fukuchiyama": {
+      "title": "Fukuchiyama City: city buses and private buses",
+      "url": "https://www.city.fukuchiyama.lg.jp/soshiki/30/2060.html"
+    },
+    "fukuchiyama_private": {
+      "title": "Fukuchiyama City: private bus routes (page updated 16 March 2022)",
+      "url": "https://www.city.fukuchiyama.lg.jp/soshiki/30/1520.html"
+    },
+    "kk_maizuru": {
+      "title": "Kyoto Kotsu: Maizuru area routes (timetable change 4 April 2026)",
+      "url": "https://www.kyotokotsu.jp/route/"
+    },
+    "maizuru": {
+      "title": "Maizuru City: autonomous buses",
+      "url": "https://www.city.maizuru.kyoto.jp/kurashi/0000000127.html"
+    },
+    "tankai": {
+      "title": "Tango Kairiku Kotsu (Tankai Bus): route bus list, fares and payment",
+      "url": "https://www.tankai.jp/routebus/"
+    },
+    "kyotango": {
+      "title": "Kyotango City: train and bus timetables; city transport plan (revised February 2025)",
+      "url": "https://www.city.kyotango.lg.jp/top/soshiki/mayoroffice/seisakukikaku/7/3626.html"
+    },
+    "kizugawa": {
+      "title": "Kizugawa City: Kinotsu Bus guide (timetable change 14 March 2026)",
+      "url": "https://www.city.kizugawa.lg.jp/0000002898.html"
+    },
+    "yawata": {
+      "title": "Yawata City: community bus guide",
+      "url": "https://www.city.yawata.kyoto.jp/0000000082.html"
+    },
+    "muko": {
+      "title": "Muko City: Gurutto Muko Bus routes and timetables",
+      "url": "https://www.city.muko.kyoto.jp/soshiki/28/2634.html"
+    },
+    "nagaokakyo": {
+      "title": "Nagaokakyo City: Nagaokakyo Happy Bus",
+      "url": "https://www.city.nagaokakyo.lg.jp/0000002512.html"
+    },
+    "joyo": {
+      "title": "Joyo City: Joyo Sun-Sun Bus guide",
+      "url": "https://www.city.joyo.kyoto.jp/category/6-5-5-0-0-0-0-0-0-0.html"
+    },
+    "hankyu_map": {
+      "title": "Hankyu Bus: route map of the Oyamazaki office (Nagaokakyo, Muko, Kyoto, Oyamazaki, Shimamoto)",
+      "url": "https://www.hankyubus.co.jp/rosen/route_search/2135_ooyama.html"
+    }
+  },
+  "operators": {
+    "kkb": {
+      "ja": "京都京阪バス",
+      "en": "Kyoto Keihan Bus",
+      "url": "https://www.kyotokeihanbus.jp/local/bus_route/",
+      "search": "https://busnavi.keihanbus.jp/pc/"
+    },
+    "kb": {
+      "ja": "京阪バス",
+      "en": "Keihan Bus",
+      "url": "https://www.keihanbus.jp/local/bus_route.html",
+      "search": "https://busnavi.keihanbus.jp/pc/"
+    },
+    "kkk": {
+      "ja": "京阪京都交通",
+      "en": "Keihan Kyoto Kotsu",
+      "url": "https://www.keihankyotokotsu.jp/map/",
+      "search": "https://busnavi.keihanbus.jp/pc/diagram"
+    },
+    "hankyu": {
+      "ja": "阪急バス",
+      "en": "Hankyu Bus",
+      "url": "https://www.hankyubus.co.jp/rosen/",
+      "search": "https://transfer-cloud.navitime.biz/hankyubus"
+    },
+    "nara": {
+      "ja": "奈良交通",
+      "en": "Nara Kotsu",
+      "url": "https://www.narakotsu.co.jp/",
+      "search": "https://navi.narakotsu.co.jp/"
+    },
+    "kk": {
+      "ja": "京都交通",
+      "en": "Kyoto Kotsu",
+      "url": "https://www.kyotokotsu.jp/route/"
+    },
+    "tankai": {
+      "ja": "丹後海陸交通（丹海バス）",
+      "en": "Tango Kairiku Kotsu (Tankai Bus)",
+      "url": "https://www.tankai.jp/routebus/"
+    }
+  },
+  "areas": {
+    "26204": {
+      "en": "Uji",
+      "ja": "宇治市",
+      "groups": [
+        {
+          "op": "kkb",
+          "src": [
+            "kkb_map"
+          ],
+          "lines": [
+            {
+              "no": "103・109",
+              "ja": "黄檗宇治大久保線",
+              "en": "Obaku – Uji – Okubo"
+            },
+            {
+              "no": "21・21A・21B",
+              "ja": "宇治大久保淀線",
+              "en": "Uji – Okubo – Yodo"
+            },
+            {
+              "no": "44・45",
+              "ja": "宇治太陽が丘線",
+              "en": "Uji – Taiyogaoka"
+            }
+          ]
+        }
+      ]
+    },
+    "26207": {
+      "en": "Joyo",
+      "ja": "城陽市",
+      "groups": [
+        {
+          "op": "kkb",
+          "src": [
+            "kkb_map"
+          ],
+          "lines": []
+        },
+        {
+          "city": {
+            "ja": "城陽さんさんバス",
+            "en": "Joyo Sun-Sun Bus (city bus)"
+          },
+          "url": "https://www.city.joyo.kyoto.jp/category/6-5-5-0-0-0-0-0-0-0.html",
+          "src": [
+            "joyo",
+            "kkb_map"
+          ],
+          "lines": [
+            {
+              "no": "520・521",
+              "ja": "鴻巣山運動公園近鉄寺田線",
+              "en": "Konosuyama Sports Park – Kintetsu Terada"
+            },
+            {
+              "no": "580・582・583",
+              "ja": "プラムイン城陽長池線",
+              "en": "Plum Inn Joyo – Nagaike"
+            }
+          ],
+          "notes": [
+            "Timetables revised 1 April 2026."
+          ]
+        }
+      ]
+    },
+    "26210": {
+      "en": "Yawata",
+      "ja": "八幡市",
+      "groups": [
+        {
+          "op": "kb",
+          "src": [
+            "kb_map"
+          ],
+          "lines": []
+        },
+        {
+          "op": "kkb",
+          "src": [
+            "kkb_map"
+          ],
+          "lines": []
+        },
+        {
+          "city": {
+            "ja": "コミュニティバスやわた",
+            "en": "Community Bus Yawata (city bus)"
+          },
+          "url": "https://www.city.yawata.kyoto.jp/0000000082.html",
+          "src": [
+            "yawata"
+          ],
+          "lines": [],
+          "notes": [
+            "Links Hashimoto-Higashiyamamoto and the city gymnasium via the lifelong learning centre, the city hall and hospitals; about one bus an hour, 7:00–17:00.",
+            "It does not stop at Iwashimizu-hachimangu or Hashimoto stations.",
+            "Fare ¥200, child ¥100."
+          ]
+        }
+      ]
+    },
+    "26211": {
+      "en": "Kyotanabe",
+      "ja": "京田辺市",
+      "groups": [
+        {
+          "op": "kb",
+          "src": [
+            "kyotanabe",
+            "kb_map"
+          ],
+          "lines": [
+            {
+              "no": "66A・66B",
+              "ja": "京田辺市内線",
+              "en": "Serves Kintetsu Shin-Tanabe, JR Kyotanabe, the city hall and Matsuiyamate (via Hojoen)"
+            },
+            {
+              "no": "74A・74B",
+              "ja": "田辺八幡線",
+              "en": "Kintetsu Shin-Tanabe – Matsui – Keihan Yawata"
+            }
+          ],
+          "notes": [
+            "Shin-Tanabe or JR Kyotanabe to the city hall: ¥250."
+          ]
+        },
+        {
+          "op": "nara",
+          "src": [
+            "kyotanabe"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "東部循環",
+              "en": "Eastern Loop"
+            },
+            {
+              "no": "102",
+              "ja": "同志社大学行",
+              "en": "To Doshisha University (no service on days without classes)"
+            }
+          ]
+        },
+        {
+          "op": "kkb",
+          "src": [
+            "kkb_map"
+          ],
+          "lines": [
+            {
+              "no": "60・60B, 62・62B・62C",
+              "ja": "新田辺宇治田原線",
+              "en": "Kintetsu Shin-Tanabe – Kusauchi – Ujitawara"
+            }
+          ]
+        }
+      ]
+    },
+    "26214": {
+      "en": "Kizugawa",
+      "ja": "木津川市",
+      "groups": [
+        {
+          "city": {
+            "ja": "きのつバス",
+            "en": "Kinotsu Bus (city community bus)"
+          },
+          "url": "https://www.city.kizugawa.lg.jp/0000002898.html",
+          "src": [
+            "kizugawa"
+          ],
+          "lines": [
+            {
+              "no": "木-1",
+              "ja": "梅谷から高の原駅コース",
+              "en": "Umedani – Kizu Sta. – Yamadagawa Sta. – Takanohara Sta."
+            },
+            {
+              "no": "木-2",
+              "ja": "鹿背山から高の原駅コース",
+              "en": "Kaseyama – Kizu Sta. – Yamadagawa Sta. – Takanohara Sta."
+            },
+            {
+              "no": "木-3",
+              "ja": "木津川台住宅から高の原駅コース",
+              "en": "Kizugawadai – Yamadagawa Sta. – Kizu Sta. – Takanohara Sta."
+            }
+          ],
+          "notes": [
+            "Fare ¥200, child ¥100. CICA, PiTaPa and ICOCA accepted.",
+            "Timetables changed 14 March 2026."
+          ]
+        },
+        {
+          "op": "nara",
+          "src": [
+            "kyotanabe"
+          ],
+          "lines": []
+        }
+      ]
+    },
+    "26208": {
+      "en": "Muko",
+      "ja": "向日市",
+      "groups": [
+        {
+          "city": {
+            "ja": "ぐるっとむこうバス",
+            "en": "Gurutto Muko Bus (city bus)"
+          },
+          "url": "https://www.city.muko.kyoto.jp/soshiki/28/2634.html",
+          "src": [
+            "muko"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "北ルート",
+              "en": "North Route (9-seat bus run by Miyako Taxi; cash or tickets only)"
+            },
+            {
+              "no": "",
+              "ja": "南ルート",
+              "en": "South Route (run by Hankyu Bus; IC cards accepted)"
+            }
+          ],
+          "notes": [
+            "Weekdays only (no service on holidays or 29 December – 3 January).",
+            "Fare ¥200, child ¥100."
+          ]
+        },
+        {
+          "op": "hankyu",
+          "url": "https://www.hankyubus.co.jp/rosen/route_search/2135_ooyama.html",
+          "src": [
+            "hankyu_map"
+          ],
+          "lines": [],
+          "notes": [
+            "Routes of the Oyamazaki office, which serves Nagaokakyo, Muko, Kyoto City, Oyamazaki and Shimamoto."
+          ]
+        }
+      ]
+    },
+    "26209": {
+      "en": "Nagaokakyo",
+      "ja": "長岡京市",
+      "groups": [
+        {
+          "op": "hankyu",
+          "url": "https://www.hankyubus.co.jp/rosen/route_search/2135_ooyama.html",
+          "src": [
+            "hankyu_map"
+          ],
+          "lines": [],
+          "notes": [
+            "Routes of the Oyamazaki office, which serves Nagaokakyo, Muko, Kyoto City, Oyamazaki and Shimamoto."
+          ]
+        },
+        {
+          "op": "kkb",
+          "src": [
+            "kkb_map"
+          ],
+          "lines": [
+            {
+              "no": "90",
+              "ja": "淀長岡京線",
+              "en": "JR Nagaokakyo – Hankyu Nishiyama-Tennozan – Keihan Yodo"
+            }
+          ]
+        },
+        {
+          "city": {
+            "ja": "長岡京はっぴぃバス",
+            "en": "Nagaokakyo Happy Bus (city bus)"
+          },
+          "url": "https://www.city.nagaokakyo.lg.jp/0000002512.html",
+          "src": [
+            "nagaokakyo"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "北東コース・西コース・北西コース",
+              "en": "North-East, West and North-West courses from JR Nagaokakyo (west exit), via Kyoto Saiseikai Hospital and Hankyu Nagaoka-Tenjin"
+            }
+          ],
+          "notes": [
+            "Monday to Friday, holidays included; no service on Saturdays and Sundays, but daily from 29 December to 3 January.",
+            "Fare ¥170, child ¥90."
+          ]
+        }
+      ]
+    },
+    "26206": {
+      "en": "Kameoka",
+      "ja": "亀岡市",
+      "groups": [
+        {
+          "op": "kkk",
+          "src": [
+            "kkk_map",
+            "nantan_gururin"
+          ],
+          "lines": [
+            {
+              "no": "39",
+              "ja": "",
+              "en": "Torokko Kameoka Sta. – Hozugawa river boat landing"
+            },
+            {
+              "no": "40",
+              "ja": "八田線",
+              "en": "JR Kameoka – Yata – JR Sonobe"
+            },
+            {
+              "no": "60",
+              "ja": "",
+              "en": "JR Kameoka – Kyoto University of Advanced Science (Kameoka campus)"
+            }
+          ]
+        },
+        {
+          "city": {
+            "ja": "亀岡市ふるさとバス・コミュニティバス",
+            "en": "Kameoka City Furusato Bus and community bus"
+          },
+          "url": "https://www.city.kameoka.kyoto.jp/soshiki/34/3862.html",
+          "src": [
+            "kameoka",
+            "kkk_map"
+          ],
+          "lines": [
+            {
+              "no": "F11–F12, F21–F24, F31–F34, F41, F43, F51–F52",
+              "ja": "ふるさとバス（5コース14系統）",
+              "en": "Furusato Bus: Kawahigashi, Betsuin, Hatano, Hatano-Chiyokawa and Namikawa courses"
+            },
+            {
+              "no": "",
+              "ja": "コミュニティバス 東コース・西コース",
+              "en": "Community bus, East and West courses"
+            }
+          ],
+          "notes": [
+            "Run for the city by Keihan Kyoto Kotsu."
+          ]
+        }
+      ]
+    },
+    "26213": {
+      "en": "Nantan",
+      "ja": "南丹市",
+      "groups": [
+        {
+          "city": {
+            "ja": "南丹市営バス",
+            "en": "Nantan City Bus"
+          },
+          "url": "https://www.city.nantan.kyoto.jp/www/life/116/001/000/index_70654.html",
+          "src": [
+            "nantan"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "美山園部線",
+              "en": "JR Sonobe (west exit) – Hiyoshi Sta. – Miyama – former Chii Elementary School"
+            },
+            {
+              "no": "",
+              "ja": "京北線・五ヶ荘線・知井線・大野線 ほか",
+              "en": "Branch lines in Hiyoshi and Miyama"
+            }
+          ]
+        },
+        {
+          "city": {
+            "ja": "ぐるりんバス",
+            "en": "Gururin Bus (Sonobe)"
+          },
+          "url": "https://www.city.nantan.kyoto.jp/www/resource/gururin/pdf/rosenzu.pdf",
+          "src": [
+            "nantan_gururin"
+          ],
+          "lines": [
+            {
+              "no": "10",
+              "ja": "西本梅スクール・癒しの森線",
+              "en": "Nishihonme school – Iyashi-no-Mori"
+            },
+            {
+              "no": "20",
+              "ja": "市街地循環線",
+              "en": "Town centre loop"
+            },
+            {
+              "no": "30",
+              "ja": "摩気スクール・園部東部線",
+              "en": "Make school – east Sonobe"
+            }
+          ],
+          "notes": [
+            "Fare ¥150 anywhere."
+          ]
+        },
+        {
+          "op": "kkk",
+          "src": [
+            "nantan_gururin",
+            "kkk_map"
+          ],
+          "lines": [
+            {
+              "no": "40",
+              "ja": "八田線",
+              "en": "JR Sonobe – Yata – JR Kameoka"
+            },
+            {
+              "no": "44",
+              "ja": "園篠線",
+              "en": "JR Sonobe – Fukusumi (for Tamba-Sasayama)"
+            }
+          ]
+        }
+      ]
+    },
+    "26203": {
+      "en": "Ayabe",
+      "ja": "綾部市",
+      "groups": [
+        {
+          "city": {
+            "ja": "あやバス",
+            "en": "Aya Bus (city bus)"
+          },
+          "url": "https://www.city.ayabe.lg.jp/0000001327.html",
+          "src": [
+            "ayabe"
+          ],
+          "lines": [
+            {
+              "no": "1",
+              "ja": "上林線",
+              "en": "Kanbayashi Line"
+            },
+            {
+              "no": "2",
+              "ja": "於見市野瀬線",
+              "en": "Omi–Ichinose Line"
+            },
+            {
+              "no": "3",
+              "ja": "東西線",
+              "en": "East–West Line"
+            },
+            {
+              "no": "4",
+              "ja": "志賀南北線",
+              "en": "Shiga North–South Line"
+            },
+            {
+              "no": "5",
+              "ja": "西坂線",
+              "en": "Nishisaka Line"
+            },
+            {
+              "no": "6",
+              "ja": "篠田桜が丘線",
+              "en": "Shinoda–Sakuragaoka Line"
+            },
+            {
+              "no": "7",
+              "ja": "黒谷線",
+              "en": "Kurotani Line"
+            },
+            {
+              "no": "8",
+              "ja": "西八田線",
+              "en": "Nishiyata Line"
+            },
+            {
+              "no": "9",
+              "ja": "紫水ヶ丘公園線",
+              "en": "Shisuigaoka Park Line"
+            }
+          ]
+        },
+        {
+          "op": "kk",
+          "src": [
+            "fukuchiyama_private",
+            "kk_fukuchiyama"
+          ],
+          "lines": [
+            {
+              "no": "31・32",
+              "ja": "福知山線（福知山綾部線）",
+              "en": "Fukuchiyama Shimin Hospital – Fukuchiyama Sta. – Ishihara – Ayabe Sta."
+            }
+          ]
+        }
+      ]
+    },
+    "26201": {
+      "en": "Fukuchiyama",
+      "ja": "福知山市",
+      "groups": [
+        {
+          "op": "kk",
+          "url": "https://www.kyotokotsu.jp/route/fukuchiyama.html",
+          "src": [
+            "kk_fukuchiyama",
+            "fukuchiyama_private"
+          ],
+          "lines": [
+            {
+              "no": "10・11・13",
+              "ja": "まちなか循環（北ルート・ホリデールート・南ルート）",
+              "en": "Town loops (North, Holiday and South routes)"
+            },
+            {
+              "no": "17",
+              "ja": "堀循環線",
+              "en": "Hori loop"
+            },
+            {
+              "no": "31・32",
+              "ja": "福知山線（福知山綾部線）",
+              "en": "Fukuchiyama – Ishihara – Ayabe Sta."
+            },
+            {
+              "no": "33",
+              "ja": "長田野線",
+              "en": "Osadano Line"
+            },
+            {
+              "no": "41・42, 43",
+              "ja": "川北線（43は三段池公園）",
+              "en": "Kawakita Line (43 to Sandan-ike Park)"
+            },
+            {
+              "no": "51・52",
+              "ja": "夜久野線",
+              "en": "Fukuchiyama Sta. – Shimo-Yakuno Sta."
+            },
+            {
+              "no": "53・54",
+              "ja": "小牧線",
+              "en": "Komaki Line"
+            },
+            {
+              "no": "71・72",
+              "ja": "三和線",
+              "en": "Miwa Line"
+            }
+          ]
+        },
+        {
+          "company": {
+            "ja": "日本交通",
+            "en": "Nihon Kotsu"
+          },
+          "url": "https://www.city.fukuchiyama.lg.jp/soshiki/30/1520.html",
+          "src": [
+            "fukuchiyama_private"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "三段池公園線",
+              "en": "Fukuchiyama Sta. – Hirokoji – Sandan-ike Park"
+            }
+          ]
+        },
+        {
+          "city": {
+            "ja": "福知山市バス（三和・夜久野・大江）",
+            "en": "Fukuchiyama city buses (Miwa, Yakuno, Oe)"
+          },
+          "url": "https://www.city.fukuchiyama.lg.jp/soshiki/30/2060.html",
+          "src": [
+            "fukuchiyama"
+          ],
+          "lines": [],
+          "notes": [
+            "Also autonomous local buses (自主運行バス) in Mitake, Anga and Nakamutobe."
+          ]
+        }
+      ]
+    },
+    "26202": {
+      "en": "Maizuru",
+      "ja": "舞鶴市",
+      "groups": [
+        {
+          "op": "kk",
+          "src": [
+            "kk_maizuru"
+          ],
+          "lines": [
+            {
+              "no": "10・20",
+              "ja": "東西循環線",
+              "en": "East–West loop (10 anticlockwise, 20 clockwise)"
+            },
+            {
+              "no": "11・12・21・22",
+              "ja": "市内線（造船）",
+              "en": "City line (shipyard)"
+            },
+            {
+              "no": "31・32",
+              "ja": "高浜線",
+              "en": "Takahama Line"
+            },
+            {
+              "no": "51・52",
+              "ja": "和田線",
+              "en": "Wada Line"
+            },
+            {
+              "no": "61・62",
+              "ja": "大江線",
+              "en": "Nishi-Maizuru – Oe"
+            }
+          ],
+          "notes": [
+            "Timetables changed 4 April 2026. The operator lists further lines (13, 15, 33, 41–48, 53, 55–56, 63–66, 71–72)."
+          ]
+        },
+        {
+          "city": {
+            "ja": "舞鶴市自主運行バス",
+            "en": "Maizuru City autonomous buses"
+          },
+          "url": "https://www.city.maizuru.kyoto.jp/kurashi/0000000127.html",
+          "src": [
+            "maizuru"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "岡田中・杉山・登尾・池内・西大浦・多門院・青井校区",
+              "en": "Okadanaka, Sugiyama–Noborio, Ikeuchi, Nishi-Oura, Tamonin and Aoi district buses"
+            }
+          ],
+          "notes": [
+            "Some trips run only when booked the day before."
+          ]
+        }
+      ]
+    },
+    "26205": {
+      "en": "Miyazu",
+      "ja": "宮津市",
+      "groups": [
+        {
+          "op": "tankai",
+          "src": [
+            "tankai"
+          ],
+          "lines": [
+            {
+              "no": "5",
+              "ja": "伊根線",
+              "en": "Kami-Miyazu – Amanohashidate Sta. – Amanohashidate Cable – Ine"
+            },
+            {
+              "no": "7",
+              "ja": "蒲入線",
+              "en": "Kami-Miyazu – Amanohashidate Sta. – Ine – Kamanyu"
+            },
+            {
+              "no": "30",
+              "ja": "与謝線",
+              "en": "Amanohashidate Cable – Iwataki – Yosano Sta. – Yosa"
+            },
+            {
+              "no": "",
+              "ja": "上宮津線",
+              "en": "Michi-no-Eki Umi no Kyoto Miyazu – Miyazu Sta. – Kami-Miyazu"
+            }
+          ],
+          "notes": [
+            "Fare capped at ¥200 within one area and ¥400 across two (for example Amanohashidate Sta. to Ine).",
+            "ICOCA and other IC transit cards are not accepted; contactless credit cards and QR payment are."
+          ]
+        }
+      ]
+    },
+    "26463": {
+      "en": "Ine",
+      "ja": "伊根町",
+      "groups": [
+        {
+          "op": "tankai",
+          "src": [
+            "tankai"
+          ],
+          "lines": [
+            {
+              "no": "5",
+              "ja": "伊根線",
+              "en": "Amanohashidate Sta. – Ine (Funaya boat tour, Hide)"
+            },
+            {
+              "no": "7",
+              "ja": "蒲入線",
+              "en": "Amanohashidate Sta. – Ine – Kamanyu"
+            }
+          ],
+          "notes": [
+            "Fare capped at ¥200 within one area and ¥400 across two: Amanohashidate Sta. to Ine is ¥400.",
+            "ICOCA and other IC transit cards are not accepted; contactless credit cards and QR payment are."
+          ]
+        }
+      ]
+    },
+    "26465": {
+      "en": "Yosano",
+      "ja": "与謝野町",
+      "groups": [
+        {
+          "op": "tankai",
+          "src": [
+            "tankai"
+          ],
+          "lines": [
+            {
+              "no": "30",
+              "ja": "与謝線",
+              "en": "Amanohashidate Cable – Iwataki – Yosano Sta. – Yosa"
+            },
+            {
+              "no": "25",
+              "ja": "峰山線",
+              "en": "Kayadani – Nodagawa – Kyotango-Omiya Sta. – Mineyama Sta."
+            }
+          ],
+          "notes": [
+            "Fare capped at ¥200 within one area and ¥400 across two.",
+            "ICOCA and other IC transit cards are not accepted; contactless credit cards and QR payment are."
+          ]
+        }
+      ]
+    },
+    "26212": {
+      "en": "Kyotango",
+      "ja": "京丹後市",
+      "groups": [
+        {
+          "op": "tankai",
+          "src": [
+            "tankai"
+          ],
+          "lines": [
+            {
+              "no": "25",
+              "ja": "峰山線",
+              "en": "Kayadani – Nodagawa – Kyotango-Omiya Sta. – Mineyama Sta."
+            },
+            {
+              "no": "44・46",
+              "ja": "海岸線",
+              "en": "Mineyama Sta. – Amino Sta. – Taiza – Kyogamisaki"
+            },
+            {
+              "no": "47",
+              "ja": "丹後峰山線",
+              "en": "Mineyama – Yasaka Hospital – Taiza – Kyogamisaki"
+            },
+            {
+              "no": "51・52・55・56",
+              "ja": "間人循環線",
+              "en": "Loops: Mineyama – Amino – Taiza"
+            },
+            {
+              "no": "71",
+              "ja": "久美浜線",
+              "en": "Mineyama Sta. – Kumihama Hospital – Kumihama Sta."
+            }
+          ],
+          "notes": [
+            "Fare capped at ¥200 within one area and ¥400 across two.",
+            "ICOCA and other IC transit cards are not accepted; contactless credit cards and QR payment are."
+          ]
+        },
+        {
+          "city": {
+            "ja": "京丹後市営バス",
+            "en": "Kyotango City Bus"
+          },
+          "url": "https://www.city.kyotango.lg.jp/top/soshiki/mayoroffice/seisakukikaku/7/3626.html",
+          "src": [
+            "kyotango"
+          ],
+          "lines": [
+            {
+              "no": "",
+              "ja": "弥栄延利線・佐濃南線・二区環状線・豊栄竹野線・宇川線・湊線・田村線・川上線・佐濃北線",
+              "en": "Nine lines; Toyosaka–Takeno and Ukawa run on demand"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -41,6 +41,7 @@ const FILES = {
   tourism: 'tourism_stats.json',
   explore: 'explore_places.json',
   bus: 'bus/index.json',
+  regionalBus: 'bus/regional.json',   // local buses outside Kyoto City, from official sources (README 7z)
   context: 'attraction_context.json',
   labels: 'attraction_labels.json',      // labels for records with no OSM name (scripts/label_unnamed.py)
   checks: 'name_checks.json',            // each name checked against Wikidata and the Kyoto City list (scripts/crosscheck_names.py)
