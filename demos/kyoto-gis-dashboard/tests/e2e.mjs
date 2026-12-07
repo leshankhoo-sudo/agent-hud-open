@@ -635,7 +635,7 @@ await page.waitForTimeout(900);
 const st = await page.locator('.sheet').innerText();
 check('sources panel holds the status chips and visitor statistics', st.includes('Map data loaded') && st.includes('Walking: prefecture (626 records)') && st.includes('Visitor statistics'));
 check('sources panel: local buses outside Kyoto City, from 21 official sources, with what was not used', st.includes('Local buses outside Kyoto City') && st.includes('(21 sources)') && st.includes('16 cities and towns (33 services)') && st.includes('68 routes') && st.includes('not used'));
-check('sources panel: how the English route descriptions are made (operator's English stop names; 4 routes keep an area name in Japanese) and that no timetable is used', st.includes("the operator's English name of the stop with that name; 4 routes keep an area name") && st.includes('No timetable is used'));
+check('sources panel: how the English route descriptions are made (from the operator English stop names; 4 routes keep an area name in Japanese) and that no timetable is used', st.includes("the operator's English name of the stop with that name; 4 routes keep an area name") && st.includes('No timetable is used'));
 check('sources panel: OSM, N03, Open-Meteo, hash check, quality notes, the 13 records left out of the map', st.includes('ODbL') && st.includes('N03') && st.includes('Open-Meteo') && st.includes('all match') && st.includes('2771085349') && st.includes('Left out of the map: 13 records'));
 await page.screenshot({ path: `${out}/07-sources.png` });
 await page.keyboard.press('Escape');
