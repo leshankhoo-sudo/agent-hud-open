@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPixelTea, chapterOf, W as GW, H as GH } from './lib/pixelTea.js';
 import { createFoley } from './lib/foley.js';
 import { beatMap, beatAt } from './lib/beatClock.js';
+import { onCanvasRestored } from './lib/gpuReset.js';
 
 // Background music as a small glass window onto a tea room in pixel art: 紅葉の小さな奇跡, a little
 // story that the volume plays (lib/pixelTea.js). The glass lens is the volume; pressing it plays or
@@ -378,9 +379,12 @@ export default function MusicPlayer() {
     const onVis = () => kick.current();
     document.addEventListener('visibilitychange', onVis);
     const mq = matchMedia(`(resolution: ${devicePixelRatio || 1}dppx)`), mn = matchMedia(NARROW); const onDpr = () => { size(); kick.current(); };
+    // after a graphics reset each canvas here comes back blank with its settings reset (the room's sharp pixels
+    // too): size them again, which repaints the room, and paint the capsule and the lens shadow again (README 7zc)
+    const stopRestore = onCanvasRestored([c, sc, fc, ls, world.canvas], () => { size(); S.spriteKey = null; kick.current(); });
     mq.addEventListener?.('change', onDpr); mn.addEventListener?.('change', onDpr);
     return () => {
-      cancelAnimationFrame(S.raf); mo.disconnect(); document.removeEventListener('visibilitychange', onVis); mq.removeEventListener?.('change', onDpr); mn.removeEventListener?.('change', onDpr);
+      cancelAnimationFrame(S.raf); mo.disconnect(); stopRestore(); document.removeEventListener('visibilitychange', onVis); mq.removeEventListener?.('change', onDpr); mn.removeEventListener?.('change', onDpr);
       st.removeEventListener('pointerdown', down); st.removeEventListener('pointermove', move); st.removeEventListener('pointerup', up); st.removeEventListener('pointercancel', up);
       root.removeEventListener('pointerenter', enter); root.removeEventListener('pointerleave', leave);
       kick.current = () => {};

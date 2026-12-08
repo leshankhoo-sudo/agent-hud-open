@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import GROUP4 from './lib/group4.js';
+import { onCanvasRestored } from './lib/gpuReset.js';
 
 // The back of the closing card: a fogged mirror. The four closing panels behind the card are drawn sharp, then
 // covered with a white breath of fog (the same picture, blurred and washed out, with grain and fine beads of
@@ -47,7 +48,7 @@ export default function FogMirror({ active, panels, boxRef, reduce, poster }) {
     const canvas = cv.current, box = boxRef.current;
     if (!canvas || !box) return undefined;
     const ctx = canvas.getContext('2d');
-    const brush = sprite();
+    let brush = sprite();
     const img = new Image(); img.src = poster;
     const S = st.current = { W: 0, H: 0, raf: 0, seen: true, wipes: 0, lastWipe: 0, wipeDecayAt: 0, last: null, cycleAt: 0, dataAt: 0, dirty: true, drawnAt: 0 };
 
@@ -288,9 +289,15 @@ export default function FogMirror({ active, panels, boxRef, reduce, poster }) {
     const leave = () => { S.last = null; };
     canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerleave', leave);
     const ro = new ResizeObserver(() => layout()); ro.observe(canvas);
+    // after a graphics reset the glass and every sheet behind it come back blank: make them all again, and the
+    // writing starts over (README 7zc)
+    const stopRestore = onCanvasRestored([canvas], () => {
+      brush = sprite(); S.W = 0; S.H = 0; layout();
+      if (activeRef.current && S.seen && !S.raf) S.raf = requestAnimationFrame(frame);
+    });
     const io = new IntersectionObserver(([e]) => { S.seen = e.isIntersecting; if (S.seen && activeRef.current && !S.raf) S.raf = requestAnimationFrame(frame); });
     io.observe(canvas);
-    return () => { cancelAnimationFrame(S.raf); ro.disconnect(); io.disconnect(); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); };
+    return () => { cancelAnimationFrame(S.raf); ro.disconnect(); io.disconnect(); stopRestore(); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerleave', leave); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // turned to the back: fresh fog, written again; turned away: the drawing stops

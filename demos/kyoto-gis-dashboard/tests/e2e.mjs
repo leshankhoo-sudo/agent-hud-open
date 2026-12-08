@@ -1979,6 +1979,97 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
 
 check('no page errors', errors.length === 0, errors.join(' | '));
 await browser.close();
+
+// how varied a part of the screen is (a blank or half-drawn map has fewer colours)
+const lookAt = async (pg, sel) => {
+  const b64 = (await pg.locator(sel).first().screenshot()).toString('base64');
+  return pg.evaluate(async (b) => {
+    const u = Uint8Array.from(atob(b), (ch) => ch.charCodeAt(0)), bmp = await createImageBitmap(new Blob([u], { type: 'image/png' }));
+    const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data, cols = new Set(); let n = 0, s1 = 0, s2 = 0;
+    for (let i = 0; i < d.length; i += 4 * 7) { const v = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; s1 += v; s2 += v * v; n++; cols.add(((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3)); }
+    const m = s1 / n; return { sd: Math.round(Math.sqrt(Math.max(0, s2 / n - m * m)) * 10) / 10, cols: cols.size };
+  }, b64);
+};
+// ---------- a graphics reset (README 7zc), in a browser of its own: the GPU process is made to fail on purpose,
+// as Edge's did on an Intel laptop; then WebGL is taken away and not given back, as after several such failures ----------
+{
+  const gb = await chromium.launch({ proxy, channel: process.env.PW_CHANNEL || undefined, args: ['--use-gl=swiftshader', '--ignore-gpu-blocklist'] });
+  const gp = await gb.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  const gErr = [];
+  gp.on('pageerror', (e) => gErr.push(e.message));
+  await gp.goto(url, { waitUntil: 'load' });
+  await gp.waitForFunction(() => window.__kyotoMap && window.__kyotoMap.loaded(), null, { timeout: 90000 }).catch(() => {});
+  // how much of each 2D canvas is painted; how varied a part of the screen is (blank -> few colours)
+  const painted = () => gp.evaluate(() => Object.fromEntries(['.koto-cv', '.tt-canvas', '.sort-cv'].map((s) => {
+    const c = document.querySelector(s); if (!c || !c.width) return [s, -1];
+    const t = document.createElement('canvas'); t.width = Math.min(c.width, 300); t.height = Math.min(c.height, 300);
+    const g = t.getContext('2d'); g.drawImage(c, 0, 0, t.width, t.height);
+    const d = g.getImageData(0, 0, t.width, t.height).data; let a = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 10) a++;
+    return [s, a];
+  })));
+  const look = (sel) => lookAt(gp, sel);
+  const mapState = () => gp.evaluate(() => { const m = window.__kyotoMap, caches = Object.values(m.style.sourceCaches); return { lost: m.painter.context.gl.isContextLost(), loaded: caches.every((sc) => sc.loaded()), tiles: caches.reduce((a, sc) => a + Object.keys(sc._tiles).length, 0), note: !!document.querySelector('#dashboard .gl-lost') }; });
+  const toDash = async () => { await gp.evaluate(() => document.getElementById('dashboard').scrollIntoView()); await gp.mouse.move(5, 895); await gp.waitForTimeout(2500); };
+  const toSeasons = async () => { await gp.evaluate(() => document.getElementById('seasons').scrollIntoView()); await gp.waitForTimeout(2500); };
+  await toDash();
+  const map0 = await look('#dashboard .maplibregl-map');
+  await gp.locator('.sort-btn').click(); await gp.waitForTimeout(2000);   // the Sort canvas is on the back
+  await toSeasons();
+  const card0 = await look('.scard.on'), p0 = await painted(), th0 = await gp.evaluate(() => document.documentElement.dataset.theme);
+  const gcdp = await gb.newBrowserCDPSession();
+  let crashed = true; try { await gcdp.send('Browser.crashGpuProcess'); } catch (e) { crashed = String(e.message).split('\n')[0]; }
+  await gp.waitForTimeout(4500);
+  const p1 = await painted(), card1 = await look('.scard.on'), fb1 = await gp.evaluate(() => !!document.querySelector('.story.fallback'));
+  check('graphics reset: the music control, the theme switch and the Sort canvas are painted again (they are drawn only when something changes)',
+    crashed === true && Object.keys(p0).every((k) => p0[k] > 0 && p1[k] >= p0[k] * 0.5), JSON.stringify({ crashed, theme: th0, p0, p1 }));
+  check('graphics reset: the season cards get their WebGL back and are drawn again (not blank, not the photo fallback)', !fb1 && card1.sd >= card0.sd * 0.6 && card1.cols >= card0.cols * 0.5, JSON.stringify({ card0, card1, fallback: fb1 }));
+  await toDash(); await gp.locator('.sort-btn').click(); await gp.waitForTimeout(2000);
+  await gp.waitForFunction(() => window.__kyotoMap.loaded(), null, { timeout: 30000 }).catch(() => {});
+  await gp.waitForTimeout(1500);
+  const map1 = await look('#dashboard .maplibregl-map'), ms1 = await mapState();
+  check('graphics reset: the map comes back with its basemap, borders, labels and icons (dark theme; tiles made again, no stale sky mesh)',
+    !ms1.lost && ms1.loaded && ms1.tiles > 0 && !ms1.note && map1.cols >= map0.cols * 0.6 && map1.sd >= map0.sd * 0.6, JSON.stringify({ map0, map1, ms1 }));
+  // WebGL taken away and not given back: after a few seconds the cards show their photographs and the map says
+  // what happened; given back later, both are drawn again
+  // (a lost context gives no extensions, so the ones used to lose it are kept to give it back)
+  const lose = (how) => gp.evaluate((h) => {
+    if (h === 'lose') window.__loseGl = [window.__kyotoMap.painter.context.gl, ...[...document.querySelectorAll('.scard canvas')].map((c) => c.getContext('webgl2'))].map((gl) => gl?.getExtension('WEBGL_lose_context')).filter(Boolean);
+    for (const x of window.__loseGl) h === 'lose' ? x.loseContext() : x.restoreContext();
+    return window.__loseGl.length;
+  }, how);
+  await lose('lose'); await gp.waitForTimeout(5000);
+  const gone = await gp.evaluate(() => { const n = document.querySelector('#dashboard .gl-lost'); return { note: n?.innerText || '', reload: !!n?.querySelector('button'), fallback: !!document.querySelector('.story.fallback'), imgs: document.querySelectorAll('.story.fallback .scard img').length, canvasHidden: [...document.querySelectorAll('.scard canvas')].every((c) => getComputedStyle(c).display === 'none') }; });
+  await lose('restore'); await gp.waitForTimeout(3000);
+  await gp.waitForFunction(() => window.__kyotoMap.loaded(), null, { timeout: 30000 }).catch(() => {});
+  const map2 = await look('#dashboard .maplibregl-map'), ms2 = await mapState(), fb2 = await gp.evaluate(() => !!document.querySelector('.story.fallback'));
+  check('WebGL not given back: the map says so (reload, else restart the browser) and the season cards show their photographs; given back, the note goes and both are drawn again',
+    /can’t be drawn/.test(gone.note) && /close the browser completely/.test(gone.note) && gone.reload && gone.fallback && gone.imgs === 4 && gone.canvasHidden
+    && !ms2.lost && !ms2.note && !fb2 && map2.cols >= map0.cols * 0.6, JSON.stringify({ gone: { ...gone, note: gone.note.slice(0, 60) }, map2, ms2, fb2 }));
+  check('graphics reset: no page errors', gErr.length === 0, gErr.join(' | '));
+  await gb.close();
+}
+// The trip planner's small map through a failure, in another new browser (a second failure in the same one makes it
+// turn WebGL off): its roads, water and background come back too, not only its points (the tiles' old buffers,
+// drawn for a frame or two while new ones were made, once left it without them for good). This browser uses the
+// machine's own graphics card where there is one: with the software renderer the old fault did not show.
+{
+  const tb = await chromium.launch({ proxy, channel: process.env.PW_CHANNEL || undefined });
+  const tpg = await tb.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  const tErr = [];
+  tpg.on('pageerror', (e) => tErr.push(e.message));
+  await tpg.goto(url, { waitUntil: 'load' });
+  await tpg.waitForSelector('.plan-entry', { timeout: 90000 });
+  await tpg.evaluate(() => document.getElementById('dashboard').scrollIntoView()); await tpg.waitForTimeout(1200);
+  await tpg.locator('.plan-entry').click(); await tpg.waitForSelector('.trip .maplibregl-canvas', { timeout: 15000 }); await tpg.waitForTimeout(5000);
+  const trip0 = await lookAt(tpg, '.trip .maplibregl-map');
+  let crashed = true; try { await (await tb.newBrowserCDPSession()).send('Browser.crashGpuProcess'); } catch (e) { crashed = String(e.message).split('\n')[0]; }
+  await tpg.waitForTimeout(5000);
+  const trip1 = await lookAt(tpg, '.trip .maplibregl-map'), note = await tpg.evaluate(() => !!document.querySelector('.trip .gl-lost'));
+  check("graphics reset: the trip planner's map comes back with its roads, water and background, not only its points",
+    crashed === true && !note && trip1.cols >= trip0.cols * 0.9 && trip1.sd >= trip0.sd * 0.95 && tErr.length === 0, JSON.stringify({ crashed, note, trip0, trip1, errors: tErr }));
+  await tb.close();
+}
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

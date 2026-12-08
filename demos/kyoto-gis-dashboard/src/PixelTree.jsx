@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { buildTree, BARK, CELL, windSide, windStrength, weatherFx } from './lib/pixelTree.js';
+import { onCanvasRestored } from './lib/gpuReset.js';
 
 // A small pixel tree that lives in a weather panel (see lib/pixelTree.js for the tree itself).
 // - The season picks the tree: cherry in blossom, green maple, maple in autumn colour, bare tree with snow.
@@ -124,7 +125,10 @@ export default function PixelTree({ season = 'autumn', wind = null, windDir = nu
       if (fx.fog) { ctx.fillStyle = dark ? 'rgba(200,215,220,.16)' : 'rgba(255,255,255,.35)'; ctx.fillRect(0, height * 0.35, width, height * 0.6); }
       if (flash > 0) { ctx.globalAlpha = flash * 0.45; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, width, height); ctx.globalAlpha = 1; }
     };
-    if (reduce()) { draw(weatherFx(live.current.code, live.current.precip)); return undefined; }
+    // after a graphics reset the canvas comes back blank with its settings reset: still trees are drawn again here,
+    // moving ones on their next frame (README 7zc)
+    const stopRestore = onCanvasRestored([cv], () => { ctx.imageSmoothingEnabled = false; if (reduce()) draw(weatherFx(live.current.code, live.current.precip)); else kick(); });
+    if (reduce()) { draw(weatherFx(live.current.code, live.current.precip)); return stopRestore; }
     const frame = (now) => {
       raf = 0;
       const dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
@@ -147,7 +151,7 @@ export default function PixelTree({ season = 'autumn', wind = null, windDir = nu
     cv.addEventListener('pointermove', mv2);
     cv.addEventListener('pointerleave', () => { ptr.x = ptr.y = -999; });
     kick();
-    return () => { cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('visibilitychange', vis); cv.removeEventListener('pointermove', mv2); };
+    return () => { cancelAnimationFrame(raf); io.disconnect(); stopRestore(); document.removeEventListener('visibilitychange', vis); cv.removeEventListener('pointermove', mv2); };
   }, [tree, width, height]);
   return <canvas ref={ref} className="pixel-tree" style={{ width, height }} role="img" aria-label={label || `Pixel ${tree.name}`} />;
 }

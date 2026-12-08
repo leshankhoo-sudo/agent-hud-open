@@ -12,6 +12,7 @@
 //
 // t = x / 156 is the colour and pattern parameter: 0 night, 1 day. Colours are OKLab ramps.
 import { ramp, rgba } from './oklab.js';
+import { onCanvasRestored } from './gpuReset.js';
 
 export const DESIGN = { W: 440, H: 280, TX: 60, TY: 58, TW: 320, TH: 164, TR: 58, K: 140, KR: 46, M: 12, TRAVEL: 156 };
 const { W, H, TX, TY, TW, TH, TR, K, KR, M, TRAVEL } = DESIGN;
@@ -336,6 +337,9 @@ export function createGlassSwitch(canvas, { reduceMotion = false, onFrame } = {}
   };
   const onVis = () => { if (document.hidden) clearTimeout(S.twinkle); else kick(); };
   document.addEventListener('visibilitychange', onVis);
+  // after a graphics reset the switch and its scratch layer come back blank: make the shadows again on new
+  // canvases and draw (README 7zc); before, the switch was gone from the corner until the page was reloaded
+  const stopRestore = onCanvasRestored([canvas, layer], () => { if (!S.dead) { buildSprites(); draw(); } });
 
   // ---------- input (positions in CSS pixels; converted to design units) ----------
   const api = {
@@ -380,7 +384,7 @@ export function createGlassSwitch(canvas, { reduceMotion = false, onFrame } = {}
     // for timing tests: draw the switch at t without moving it
     _drawAt(t, parts = {}) { const x = S.x; S.x = cl(t) * TRAVEL; S.skip = parts; draw(); S.skip = null; S.x = x; },
     knobCenter() { const { cx, cy } = shape(); return [cx - TX, cy - TY]; }, // in design units, from the track's top left
-    destroy() { S.dead = true; cancelAnimationFrame(S.raf); clearTimeout(S.twinkle); document.removeEventListener('visibilitychange', onVis); },
+    destroy() { S.dead = true; cancelAnimationFrame(S.raf); clearTimeout(S.twinkle); document.removeEventListener('visibilitychange', onVis); stopRestore(); },
   };
   return api;
 }

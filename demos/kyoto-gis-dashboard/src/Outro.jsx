@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { loadAsBlob } from './lib/media.js';
 import { useScene } from './lib/depth.js';
 import FogMirror from './FogMirror.jsx';
+import { onCanvasRestored } from './lib/gpuReset.js';
 
 // Closing section: one 10 s video holds four vertical shots side by side (16:9 overall), one shot per panel,
 // and a thank-you card over them.
@@ -104,24 +105,29 @@ export default function Outro({ manifest }) {
     const v = video.current;
     let raf = 0, vfc = 0;
     const byFrame = typeof v.requestVideoFrameCallback === 'function';
+    const copy = () => {
+      if (v.readyState < 2) return;
+      const qw = v.videoWidth / 4, h = v.videoHeight;
+      canvases.current.forEach((c, i) => {
+        if (!c) return;
+        if (c.width !== qw) { c.width = qw; c.height = h; }
+        c.getContext('2d').drawImage(v, qw * i, 0, qw, h, 0, 0, qw, h);
+      });
+    };
     const loop = () => {
       raf = 0; vfc = 0;
       if (v.paused || v.ended) return;
-      if (v.readyState >= 2) {
-        const qw = v.videoWidth / 4, h = v.videoHeight;
-        canvases.current.forEach((c, i) => {
-          if (!c) return;
-          if (c.width !== qw) { c.width = qw; c.height = h; }
-          c.getContext('2d').drawImage(v, qw * i, 0, qw, h, 0, 0, qw, h);
-        });
-      }
+      copy();
       if (byFrame) vfc = v.requestVideoFrameCallback(loop); else raf = requestAnimationFrame(loop);
     };
+    // after a graphics reset the panels come back blank: the frame showing now is copied again, also while the
+    // video is paused (README 7zc)
+    const stopRestore = onCanvasRestored(canvases.current.slice(), copy);
     const start = () => { if (!raf && !vfc) loop(); };
     v.addEventListener('play', start); v.addEventListener('playing', start);
     start();
     return () => {
-      v.removeEventListener('play', start); v.removeEventListener('playing', start);
+      v.removeEventListener('play', start); v.removeEventListener('playing', start); stopRestore();
       cancelAnimationFrame(raf); if (vfc) v.cancelVideoFrameCallback(vfc);
     };
   }, []);

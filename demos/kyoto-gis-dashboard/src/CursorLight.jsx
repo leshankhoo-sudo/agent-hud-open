@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { onCanvasRestored } from './lib/gpuReset.js';
 
 // Pointer light: "firefly meteors", matched frame by frame to the reference recordings.
 // A flock of small particles follows the pointer. Each is its own body: a bright round head with a small soft
@@ -108,6 +109,25 @@ const glowSprite = (rgb) => {
   return c;
 };
 
+// The faint haze round the bright stretch behind each head (dark theme) was a second stroke 2-4 px wide. On this
+// laptop's Intel graphics (Edge, Skia on Direct3D 11), strokes wider than a pixel drawn on this canvas every frame made
+// the browser's graphics process fail within seconds, three times in a row, after which Edge turned off WebGL for
+// every page until it was restarted (README 7zc). The haze is now soft round stamps along the same stretch: the same
+// width, colours and brightness, drawn as small pictures like the glow under each head.
+const BLOOM = new Map();   // colour -> stamp
+const bloomSprite = (color) => {
+  let c = BLOOM.get(color);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 16;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, 'rgba(255, 255, 255, .85)'); gr.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 16, 16);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, 16, 16);
+  BLOOM.set(color, c);
+  return c;
+};
+const BLOOM_BANDS = 3, BLOOM_MAX = 20;   // the haze covers the first 3 of the tail's bands, in at most 20 stamps
+
 export default function CursorLight({ on = true }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -210,6 +230,20 @@ export default function CursorLight({ on = true }) {
       const len = cum[m - 1];
       if (len < 0.8) return 0;
       const B = FX.bands;
+      if (bloom) {   // the haze, band by band as the tail itself: each band's width (W) and colour, its brightness spread over the stamps
+        const span = (BLOOM_BANDS / B) * len;
+        let q = 1, R = (p.wd * 5) / 2;
+        const step = Math.max(0.75, R, span / BLOOM_MAX);
+        for (let d = step / 2; d < span; d += step) {
+          const b = Math.min(BLOOM_BANDS - 1, Math.floor((d / len) * B)), um = (b + 0.5) / B;
+          R = (p.wd * 5 * (1 - 0.6 * um)) / 2;
+          while (q < m - 1 && cum[q] < d) q++;
+          const f = Math.min(1, (d - cum[q - 1]) / Math.max(1e-6, cum[q] - cum[q - 1]));
+          // a stroke of brightness A, as stamps of a soft disc of radius R every `step`: A * step / (1.4 R) each
+          ctx.globalAlpha = Math.min(1, (a * fall(um) * bloom * step) / (1.4 * R));
+          ctx.drawImage(bloomSprite(cols[Math.min(LUT - 1, (um * LUT) | 0)]), lerp(xs[q - 1], xs[q], f) - R, lerp(ys[q - 1], ys[q], f) - R, 2 * R, 2 * R);
+        }
+      }
       let j = 1;
       for (let b = 0; b < B; b++) {
         const d0 = (b / B) * len, d1 = ((b + 1) / B) * len, um = (b + 0.5) / B;
@@ -221,9 +255,6 @@ export default function CursorLight({ on = true }) {
         f = Math.min(1, (d1 - cum[q - 1]) / Math.max(1e-6, cum[q] - cum[q - 1]));
         ctx.lineTo(lerp(xs[q - 1], xs[q], f), lerp(ys[q - 1], ys[q], f));
         ctx.strokeStyle = cols[Math.min(LUT - 1, (um * LUT) | 0)];
-        if (bloom && b < 3) {   // a faint haze round the bright stretch behind the head
-          ctx.globalAlpha = a * fall(um) * bloom; ctx.lineWidth = p.wd * 5 * (1 - 0.6 * um); ctx.stroke();
-        }
         ctx.globalAlpha = a * fall(um);
         ctx.lineWidth = Math.max(0.18, p.wd * (1 - 0.75 * um));
         ctx.stroke();
@@ -340,6 +371,12 @@ export default function CursorLight({ on = true }) {
     const leaveDoc = (e) => { if (!e.relatedTarget) out(); };
     const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; clearTimeout(restTimer); restTimer = 0; last = 0; } else kick(); };
     const themeWatch = new MutationObserver(kick);   // a theme change eases the colour even while the flock rests
+    // after a graphics reset the glow stamps may come back blank: make them again, and draw (README 7zc)
+    const stopRestore = onCanvasRestored([cv, ...Object.values(pal).map((q) => q.sprite)], () => {
+      for (const k of ['dark', 'light']) pal[k].sprite = glowSprite(FX[k].glow.join(', '));
+      BLOOM.clear();
+      kick();
+    });
     fit();
     addEventListener('resize', fit);
     addEventListener('pointermove', move, { passive: true });
@@ -354,7 +391,7 @@ export default function CursorLight({ on = true }) {
     };
     return () => {
       removeEventListener('resize', fit); removeEventListener('pointermove', move); document.removeEventListener('mouseout', leaveDoc);
-      removeEventListener('blur', out); document.removeEventListener('visibilitychange', vis); themeWatch.disconnect();
+      removeEventListener('blur', out); document.removeEventListener('visibilitychange', vis); themeWatch.disconnect(); stopRestore();
       cancelAnimationFrame(raf); raf = 0; clearTimeout(restTimer); restTimer = 0;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       window.__cursorLight = { on: false, running: false };

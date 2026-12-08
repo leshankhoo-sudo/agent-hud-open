@@ -77,28 +77,48 @@ if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventLi
 const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 // One card: its own WebGL canvas, picture, depth map and lettering.
-function makeCard(canvas, key, base) {
+function makeCard(canvas, key, base, onRestored, onLost) {
   const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false });
   if (!gl) return null;
-  let prog;
-  try { prog = program(gl); } catch (e) { console.warn(e); return null; }
-  gl.useProgram(prog);
-  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(prog, 'aPos'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  const U = {};
-  for (const n of ['uImg', 'uDepth', 'uText', 'uBox', 'uFocus', 'uPar', 'uRes', 'uZoom', 'uTextDepth', 'uCine', 'uFade', 'uTime']) U[n] = gl.getUniformLocation(prog, n);
-  gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uDepth, 1); gl.uniform1i(U.uText, 2);
-  const txt = document.createElement('canvas'), tg = txt.getContext('2d');
-  const tTex = gl.createTexture();
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tTex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   const card = { key, ready: false, w: 1, h: 1, dpr: 1, cine: 1 };
-  Promise.all([loadImg(`${base}season/${key}.webp`), loadImg(`${base}season/${key}-depth.webp`)]).then(([img, dep]) => {
+  let U = {}, txt, tg, tTex, pics = null;
+  // Everything the card keeps on the graphics card. After a graphics reset the browser gives the context back
+  // empty (only because it is asked to, below), and all of it is made again from the pictures already loaded
+  // (README 7zc); before, the cards stayed blank until the page was reloaded.
+  const upload = () => {
+    const [img, dep] = pics;
     gl.activeTexture(gl.TEXTURE0); texture(gl, img, true);
     gl.activeTexture(gl.TEXTURE1); texture(gl, dep, false);
     card.iw = img.naturalWidth; card.ih = img.naturalHeight; card.ready = true;
+  };
+  const setup = () => {
+    const prog = program(gl);
+    gl.useProgram(prog);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'aPos'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    U = {};
+    for (const n of ['uImg', 'uDepth', 'uText', 'uBox', 'uFocus', 'uPar', 'uRes', 'uZoom', 'uTextDepth', 'uCine', 'uFade', 'uTime']) U[n] = gl.getUniformLocation(prog, n);
+    gl.uniform1i(U.uImg, 0); gl.uniform1i(U.uDepth, 1); gl.uniform1i(U.uText, 2);
+    // the lettering's own canvas is made new too: a 2D canvas loses its picture in the same reset
+    txt = document.createElement('canvas'); tg = txt.getContext('2d');
+    txt.width = canvas.width; txt.height = canvas.height; card.textKey = '';
+    tTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (pics) upload();
+  };
+  try { setup(); } catch (e) { console.warn(e); return null; }
+  Promise.all([loadImg(`${base}season/${key}.webp`), loadImg(`${base}season/${key}-depth.webp`)]).then((p) => {
+    pics = p;
+    if (!gl.isContextLost()) upload();
   }).catch(() => {});
+  const ac = new AbortController();
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); card.ready = false; onLost?.(); }, { signal: ac.signal });
+  canvas.addEventListener('webglcontextrestored', () => {
+    try { setup(); } catch (e) { console.warn(e); return; }
+    onRestored?.();
+  }, { signal: ac.signal });
   // The drawing buffers are made the size the card shows at only once that size has settled. While a card
   // grows or shrinks (a season is chosen), they keep their size and every frame is drawn for the card's shape
   // of the moment (lw × lh); the browser fits the buffer to the card, so nothing looks stretched. Making a WebGL
@@ -153,7 +173,7 @@ function makeCard(canvas, key, base) {
   };
   // the context is left for the browser to collect: a canvas whose context was thrown away cannot
   // be given a new one, and React's development mode mounts every effect twice
-  card.destroy = () => { card.ready = false; };
+  card.destroy = () => { card.ready = false; ac.abort(); };
   return card;
 }
 
@@ -253,8 +273,15 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const phone = matchMedia('(max-width: 760px)');
     const cards = {};
+    // A card given back after a graphics reset is sized and drawn again at once (also with reduced motion). One
+    // not given back within a few seconds (after a few such failures in a row the browser turns WebGL off until it
+    // is restarted) shows its plain photograph instead, as when WebGL is not there at all.
+    const lost = new Set();
+    let lostT = 0;
+    const onLost = (k) => { lost.add(k); clearTimeout(lostT); lostT = setTimeout(() => { if (!dead && lost.size) setFallback(true); }, 4000); };
+    const onBack = (k) => { lost.delete(k); if (dead) return; if (!lost.size) { clearTimeout(lostT); setFallback(false); } resize(true); redrawNow(); };
     for (const k of SEASON_ORDER) {
-      const c = makeCard(canv.current[k], k, base);
+      const c = makeCard(canv.current[k], k, base, () => onBack(k), () => onLost(k));
       if (!c) { setFallback(true); Object.values(cards).forEach((x) => x.destroy()); return; }
       cards[k] = c;
     }
@@ -359,7 +386,7 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
     S.kick = () => { if (S.sizedFor !== S.season) { resize(false); redrawNow(); settleSoon(); } kick(); };
     onScroll();
     return () => {
-      dead = true; cancelAnimationFrame(raf); clearTimeout(settleT); io.disconnect(); ro.disconnect(); pro.disconnect();
+      dead = true; cancelAnimationFrame(raf); clearTimeout(settleT); clearTimeout(lostT); io.disconnect(); ro.disconnect(); pro.disconnect();
       removeEventListener('scroll', onScroll); removeEventListener('pointermove', onMove);
       Object.values(cards).forEach((c) => c.destroy());
     };

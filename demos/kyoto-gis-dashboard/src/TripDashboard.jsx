@@ -7,6 +7,7 @@ import { getWeather, describeCode } from './lib/weather.js';
 import { CATEGORY_LABEL, ATTRACTION_CATS, recordLabel } from './lib/data.js';
 import { ICONIC } from './lib/landmarks.js';
 import { OFFLINE_PREVIEW, basemapStyle } from './MapView.jsx';
+import { keepMapThroughGpuReset } from './lib/gpuReset.js';
 import PixelTree from './PixelTree.jsx';
 import TripGallery from './TripGallery.jsx';
 import { galleryRooms } from './lib/gallery.js';
@@ -264,6 +265,7 @@ function TripMap({ theme, points, legs, full = false, playRef, dayColors = false
   const legSig = legs.map((l) => `${l.mode}${l.day}:${l.coords?.length}:${l.coords?.[0]?.join(',')}`).join('|');
   useEffect(() => {
     const m = new maplibregl.Map({ container: el.current, style: basemapStyle(theme), center: [135.768, 35.005], zoom: 11.6, attributionControl: false, fadeDuration: 0, dragRotate: false, pitchWithRotate: false });
+    keepMapThroughGpuReset(m);
     m.touchZoomRotate.disableRotation();
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     m.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');

@@ -6,6 +6,7 @@ import { addTransitIcons } from './lib/icons.js';
 import { addLandmarkImages } from './lib/landmarks.js';
 import { themeOf } from './lib/theme.js';
 import { createChoroplethLabels, hatchImage, muniChoropleth, WARD_ZOOM } from './lib/muniChoropleth.js';
+import { keepMapThroughGpuReset } from './lib/gpuReset.js';
 
 // Basemaps, no API key. See README for usage terms.
 // "night" is a vector basemap (OpenFreeMap, OSM data) drawn in our own style, with only a few town names so
@@ -156,6 +157,7 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
       pitchWithRotate: false,
       fadeDuration: prefersReducedMotion() ? 0 : 320,   // symbols fade in and out as zoom and collisions change
     });
+    keepMapThroughGpuReset(map);   // a graphics reset keeps the basemap, labels and icons (README 7zc)
     map.touchZoomRotate.disableRotation();
     map.touchPitch.disable();
     map.keyboard.disableRotation();

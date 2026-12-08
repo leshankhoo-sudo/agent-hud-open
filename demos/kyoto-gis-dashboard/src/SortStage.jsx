@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { buildPlan, goldenSphere, project, rng, shuffle, flightMs, flightEase, arcMid, along, easeInOut, DURATION, PHASES, FLIGHT } from './lib/sortMotion.js';
 import { createOdometer } from './lib/odometer.js';
+import { onCanvasRestored } from './lib/gpuReset.js';
 import './sort.css';
 
 // "Sort the data": the back of the dashboard. Every record that went into the attraction layer floats as
@@ -506,8 +507,11 @@ export default function SortStage({ story, colors, theme, shown, bus, describe, 
     const vis = () => e.wake();
     document.addEventListener('visibilitychange', vis);
     atlas.onload = () => { if (!e.on) e.draw(performance.now()); };
+    // after a graphics reset the stage comes back blank, and the seal tiles kept to be copied from may too: make the
+    // tiles again on new canvases and draw (README 7zc); before, the stage stayed blank while it was at rest
+    const stopRestore = onCanvasRestored([cv], () => { e.sprites = {}; if (!e.on) e.draw(performance.now()); });
     if (typeof window !== 'undefined') window.__kyotoSort = e;   // read by the browser tests
-    return () => { ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', vis); e.on = false; cancelAnimationFrame(e.raf); };
+    return () => { ro.disconnect(); io.disconnect(); stopRestore(); document.removeEventListener('visibilitychange', vis); e.on = false; cancelAnimationFrame(e.raf); };
   }, [story]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // run / pause with the face of the dashboard
