@@ -82,28 +82,25 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
       // turning fast: the cards lean and turn into the direction of travel
       rz += g * dir * 9 * (0.4 + 0.6 * Math.abs(si)); ry += g * dir * 14 * co; sc *= 1 - 0.05 * g;
       y -= H * 0.13 * bump; z += 170 * bump; rz += 26 * bump * (i % 2 ? 1 : -1); ry += 22 * bump * (o < 0 ? -1 : 1); sc *= 1 + 0.05 * bump;
-      const bl = 0;   // no blur: switching a filter on and off made the cards flash
       // on the ring: fully shown up to the last place before the back, then cross-fading at the back
       const oop = n > S ? Math.max(0, Math.min(1, (S + 1) / 2 - d)) : 1;
-      const key = `${oop.toFixed(2)}|${ms.toFixed(2)}|${x.toFixed(1)}|${y.toFixed(1)}|${z.toFixed(1)}|${ry.toFixed(2)}|${rxd.toFixed(2)}|${rz.toFixed(2)}|${sc.toFixed(3)}|${br.toFixed(3)}|${bl.toFixed(2)}|${ms.toFixed(3)}`;
+      const key = `${oop.toFixed(2)}|${ms.toFixed(2)}|${x.toFixed(1)}|${y.toFixed(1)}|${z.toFixed(1)}|${ry.toFixed(2)}|${rxd.toFixed(2)}|${rz.toFixed(2)}|${sc.toFixed(3)}|${br.toFixed(3)}|${ms.toFixed(3)}`;
       if (el._k === key) return;   // nothing changed: no style write
       el._k = key;
+      // Written straight onto each card (transform, opacity, origin, stacking), never as CSS variables: a
+      // variable set on the card is inherited by everything inside it, so every frame restyled all the
+      // cards' contents (README 7zb). Each value is written only when it changed.
+      const opS = L(oop, 1).toFixed(3), dimS = (1 - br).toFixed(3), fyS = `50% ${(60 + 58 * ms).toFixed(0)}%`, zS = String(Math.round(40 - d * 6));
+      const tS = `translate3d(calc(-50% + ${x.toFixed(1)}px), ${y.toFixed(1)}px, ${z.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rxd.toFixed(2)}deg) rotateZ(${rz.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
       const st = el.style;
-      st.setProperty('--op', L(oop, 1).toFixed(3));
-      st.pointerEvents = L(oop, 1) < 0.05 ? 'none' : '';
-      st.setProperty('--o', o.toFixed(3));
-      st.setProperty('--d', d.toFixed(3));
-      st.setProperty('--x', `${x.toFixed(1)}px`);
-      st.setProperty('--y', `${y.toFixed(1)}px`);
-      st.setProperty('--z', `${z.toFixed(1)}px`);
-      st.setProperty('--ry', `${ry.toFixed(2)}deg`);
-      st.setProperty('--rx', `${rxd.toFixed(2)}deg`);
-      st.setProperty('--rz', `${rz.toFixed(2)}deg`);
-      st.setProperty('--s', sc.toFixed(3));
-      st.setProperty('--dim', (1 - br).toFixed(3));   // darkening by an overlay's opacity, not a filter
-      st.setProperty('--bl', `${bl.toFixed(2)}px`);
-      st.setProperty('--fy', `${(60 + 58 * ms).toFixed(0)}%`);
-      st.zIndex = String(Math.round(40 - d * 6));
+      if (el._t !== tS) { st.transform = tS; el._t = tS; }
+      if (el._op !== opS) { st.opacity = opS; st.pointerEvents = +opS < 0.05 ? 'none' : ''; el._op = opS; }
+      if (el._fy !== fyS) { st.transformOrigin = fyS; el._fy = fyS; }
+      if (el._zi !== zS) { st.zIndex = zS; el._zi = zS; }
+      // darker further round the ring: the opacity of a dark layer on each face (no filter repainted while it turns)
+      if (el._dim !== dimS) { for (const v of (el._dims ||= el.querySelectorAll('.ex-dim'))) v.style.opacity = dimS; el._dim = dimS; }
+      // the pose in numbers, read by the browser checks (tests/e2e.mjs); no style is involved
+      el._pose = new Map([['--o', o.toFixed(3)], ['--d', d.toFixed(3)], ['--x', x.toFixed(1)], ['--y', y.toFixed(1)], ['--z', z.toFixed(1)], ['--ry', ry.toFixed(2)], ['--rx', rxd.toFixed(2)], ['--rz', rz.toFixed(2)], ['--s', sc.toFixed(3)], ['--op', opS], ['--dim', dimS]]);
     });
   };
   // One loop for everything that moves here: the turn (a spring, so choices never queue), the Orbit/Fan
@@ -229,7 +226,11 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
     <section className={'explore ' + mode + (seen ? ' on' : '')} ref={root} id="explore" aria-labelledby="ex-title">
       <SeasonDrift count={12} />
       <div className="ex-bg" aria-hidden="true">
-        {places.map((q, i) => <i key={q.key} className={i === sel ? 'on' : ''} style={{ backgroundColor: q.color, backgroundImage: `url(${base}${q.thumb})` }} />)}
+        {/* the blurred photos move together with the pointer and the scroll as one layer of their own, so the
+            blur is drawn once per photo, not again on every frame they move (README 7zb) */}
+        <div className="ex-bgm">
+          {places.map((q, i) => <i key={q.key} className={i === sel ? 'on' : ''} style={{ backgroundColor: q.color, backgroundImage: `url(${base}${q.thumb})` }} />)}
+        </div>
       </div>
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <clipPath id="ex-notch" clipPathUnits="objectBoundingBox"><path transform="scale(0.0055556 0.004)" d="M0 32Q0 18 14 18L98 18Q106 18 108 10Q110 0 122 0L166 0Q180 0 180 14L180 236Q180 250 166 250L14 250Q0 250 0 236Z" /></clipPath>
@@ -246,7 +247,6 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
 
         <div className={'ex-deck' + (dragging ? ' dragging' : '')} ref={deck} role="group" aria-label="Photo cards of the cities. Drag sideways or use the arrow keys." tabIndex={-1}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}>
-          <p className="ex-hint">{String(sel + 1).padStart(2, '0')} / {String(n).padStart(2, '0')} · Pick a city from the {mode}. Choose it to open the map there.</p>
           <div className="ex-ctl" onPointerDown={(e) => e.stopPropagation()}>
             <div className="ex-seg" role="group" aria-label="Card layout">
               <button type="button" aria-pressed={mode === 'fan'} className={mode === 'fan' ? 'on' : ''} onClick={() => layout('fan')}>Fan</button>
@@ -273,6 +273,7 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
                     {failed[q.key] && <span className="ex-fallback">Photo could not be loaded</span>}
                     <span className="ex-cap"><strong lang="ja">{q.ja}</strong><span>{q.en}</span></span>
                     <span className="ex-turn" aria-hidden="true">↻ credit</span>
+                    <i className="ex-dim" aria-hidden="true" />
                   </span>
                   <span className="ex-face ex-back">
                     <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect x="3" y="7" width="26" height="3.4" rx="1.4" fill="currentColor" /><rect x="6" y="12.5" width="20" height="2.4" rx="1" fill="currentColor" /><rect x="8.4" y="10" width="2.6" height="18" rx="1" fill="currentColor" /><rect x="21" y="10" width="2.6" height="18" rx="1" fill="currentColor" /></svg>
@@ -281,6 +282,7 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
                     <span>Photo by {q.credit.artist}{q.credit.taken ? `, ${q.credit.taken.slice(0, 4)}` : ''}</span>
                     <span>{q.credit.license} · Wikimedia Commons · resized</span>
                     <span className="ex-back-v">Location check: {q.verified.method}. {q.ja} ({q.en}).</span>
+                    <i className="ex-dim" aria-hidden="true" />
                   </span>
                 </button>
               </figure>
@@ -312,7 +314,6 @@ export default function Explore({ places, attractions, stops, near, onEnter }) {
               <span className="ex-cta-label"><small>{p.en} on the map</small><strong>Explore Kyoto</strong></span>
               <span className="ex-cta-badge" aria-hidden="true">{attractions.toLocaleString('en-US')} places</span>
             </button>
-            <button type="button" className="ex-all" onClick={() => onEnter(null)}>or see the whole prefecture ↓</button>
           </div>
         </div>
         <p className="ex-credit">

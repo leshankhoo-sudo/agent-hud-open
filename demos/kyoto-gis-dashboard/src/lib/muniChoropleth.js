@@ -293,7 +293,7 @@ export function createChoroplethLabels(map, model, { onPick } = {}) {
 export function hatchImage(color, bg = 'rgba(0,0,0,0)', size = 8, ratio = 2) {
   const s = size * ratio, c = document.createElement('canvas');
   c.width = c.height = s;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', { willReadFrequently: true });   // read back below: kept in memory, not on the graphics card
   g.fillStyle = bg; g.fillRect(0, 0, s, s);
   g.strokeStyle = color; g.lineWidth = 1.3 * ratio; g.lineCap = 'square';
   g.beginPath(); g.moveTo(0, s); g.lineTo(s, 0); g.moveTo(-s / 2, s / 2); g.lineTo(s / 2, -s / 2); g.moveTo(s / 2, s * 1.5); g.lineTo(s * 1.5, s / 2); g.stroke();

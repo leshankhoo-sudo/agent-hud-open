@@ -116,7 +116,7 @@ export default function CursorLight({ on = true }) {
     const ctx = cv.getContext('2d');
     const root = document.documentElement;
     const isLight = () => root.dataset.theme === 'light';
-    let w = 0, h = 0, dpr = 1, raf = 0, last = 0, t = 0;
+    let w = 0, h = 0, dpr = 1, raf = 0, restTimer = 0, last = 0, t = 0;
     let inside = false, seen = false, lastMove = 0, show = 0, rest = 0, tm = isLight() ? 1 : 0, avoidAt = -1, avoid = [];
     const ptr = { x: 0, y: 0 }, left = { x: 0, y: 0 };
     const pal = {};
@@ -146,7 +146,32 @@ export default function CursorLight({ on = true }) {
     const fit = () => {
       dpr = Math.min(2, devicePixelRatio || 1);
       w = innerWidth; h = innerHeight;
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      rw = rh = 0;   // the drawing area is chosen again on the next frame
+    };
+    // The canvas covers only the part of the window the flock is in, and moves with it (README 7zb). A canvas
+    // the size of the window, redrawn on every frame, made the browser put the whole window together again
+    // each time: every blurred photo and frosted panel under it, even while only a few fireflies moved.
+    // Sizes come from a short ladder, so the canvas is rarely made again; it grows at once when the flock
+    // needs room and shrinks only after the flock has fitted a smaller one for half a second.
+    const LADDER = [192, 256, 384, 512, 768, 1024, 1536, 2048, 3072, 4096];
+    const PAD = 14;   // px around the heads and the tails: the glow and the line width
+    let rx = 0, ry = 0, rw = 0, rh = 0, smaller = 0;
+    const sizeFor = (need, max) => Math.min(max, LADDER.find((v) => v >= need) ?? max);
+    const region = (a, b, c, d, rdt) => {
+      a = Math.max(0, a - PAD); b = Math.max(0, b - PAD); c = Math.min(w, c + PAD); d = Math.min(h, d + PAD);
+      const nw = Math.max(1, c - a), nh = Math.max(1, d - b);
+      const inside = rw > 0 && a >= rx && b >= ry && c <= rx + rw && d <= ry + rh;
+      const tw = sizeFor(nw, w), th = sizeFor(nh, h);
+      smaller = inside && (tw < rw || th < rh) ? smaller + rdt : 0;
+      if (inside && smaller < 0.5) return;
+      const sw = inside ? tw : Math.max(tw, Math.min(rw, w)), sh = inside ? th : Math.max(th, Math.min(rh, h));
+      const nx = Math.round(Math.min(Math.max(0, a + nw / 2 - sw / 2), w - sw)), ny = Math.round(Math.min(Math.max(0, b + nh / 2 - sh / 2), h - sh));
+      if (sw !== rw || sh !== rh) {
+        cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr);
+        cv.style.width = `${sw}px`; cv.style.height = `${sh}px`;
+      }
+      if (nx !== rx || ny !== ry || sw !== rw || sh !== rh) cv.style.transform = `translate(${nx}px, ${ny}px)`;
+      rx = nx; ry = ny; rw = sw; rh = sh; smaller = 0;
     };
     const findAvoid = () => {
       avoid = [];
@@ -269,9 +294,18 @@ export default function CursorLight({ on = true }) {
       // the popups to leave out are read just after this frame, where the page is already laid out (read here,
       // after other scripts wrote styles in this frame, it would make the browser lay the page out first)
       if (now - avoidAt > 120) { avoidAt = now; setTimeout(findAvoid, 0); }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (show > 0.005) {   // the part of the window the heads and their paths are in
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const p of P) {
+          if (p.dx < x0) x0 = p.dx; if (p.dx > x1) x1 = p.dx; if (p.dy < y0) y0 = p.dy; if (p.dy > y1) y1 = p.dy;
+          for (let j = 0; j < p.hn; j++) { const hx = p.hx[j], hy = p.hy[j]; if (hx < x0) x0 = hx; if (hx > x1) x1 = hx; if (hy < y0) y0 = hy; if (hy > y1) y1 = hy; }
+        }
+        region(x0, y0, x1, y1, rdt);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(dpr, 0, 0, dpr, -rx * dpr, -ry * dpr);   // drawn in window coordinates
       maxTail = 0; drawn = 0;
       if (show > 0.005) {
         ctx.save();
@@ -285,10 +319,15 @@ export default function CursorLight({ on = true }) {
         ctx.restore();
       }
       ctx.globalAlpha = 1;
-      if (inside || show > 0.005) raf = requestAnimationFrame(frame);
-      else { last = 0; ctx.clearRect(0, 0, w, h); }
+      // Resting (the pointer has not moved for a moment): the slow loops are drawn about 60 times a second,
+      // and between two drawings the page does no work at all. Drawn at every refresh (144 a second on a
+      // 144 Hz screen), the full-window canvas kept the page and the graphics card busy redrawing the whole
+      // window while nothing moved but the fireflies (README 7zb). Moving, it follows every refresh.
+      if (inside && rest > 0.98) restTimer = setTimeout(() => { restTimer = 0; if (!raf && !document.hidden) raf = requestAnimationFrame(frame); }, 12);
+      else if (inside || show > 0.005) raf = requestAnimationFrame(frame);
+      else { last = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
     };
-    const kick = () => { if (!raf && !document.hidden) raf = requestAnimationFrame(frame); };
+    const kick = () => { if (!raf && !document.hidden) { clearTimeout(restTimer); restTimer = 0; raf = requestAnimationFrame(frame); } };
     const move = (e) => {
       if (e.pointerType === 'touch') return;
       ptr.x = e.clientX; ptr.y = e.clientY;
@@ -299,7 +338,7 @@ export default function CursorLight({ on = true }) {
     };
     const out = () => { if (inside) { inside = false; left.x = ptr.x; left.y = ptr.y; } kick(); };
     const leaveDoc = (e) => { if (!e.relatedTarget) out(); };
-    const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; last = 0; } else kick(); };
+    const vis = () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; clearTimeout(restTimer); restTimer = 0; last = 0; } else kick(); };
     const themeWatch = new MutationObserver(kick);   // a theme change eases the colour even while the flock rests
     fit();
     addEventListener('resize', fit);
@@ -309,14 +348,14 @@ export default function CursorLight({ on = true }) {
     document.addEventListener('visibilitychange', vis);
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
     window.__cursorLight = {   // read by the automated tests
-      on: true, get running() { return !!raf; }, get count() { return P.length; }, get drawn() { return drawn; },
+      on: true, get running() { return !!raf || !!restTimer; }, get count() { return P.length; }, get drawn() { return drawn; },
       get show() { return show; }, get rest() { return rest; }, get theme() { return tm; }, get maxTail() { return maxTail; }, get spread() { return spread; },
       get cut() { return avoid.length; }, get heads() { return P.slice(0, 6).map((p) => [Math.round(p.x), Math.round(p.y)]); },
     };
     return () => {
       removeEventListener('resize', fit); removeEventListener('pointermove', move); document.removeEventListener('mouseout', leaveDoc);
       removeEventListener('blur', out); document.removeEventListener('visibilitychange', vis); themeWatch.disconnect();
-      cancelAnimationFrame(raf); raf = 0;
+      cancelAnimationFrame(raf); raf = 0; clearTimeout(restTimer); restTimer = 0;
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       window.__cursorLight = { on: false, running: false };
     };

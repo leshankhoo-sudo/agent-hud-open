@@ -71,6 +71,9 @@ function texture(gl, src, mip) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
+// counts fonts finishing loading, so lettering drawn with a stand-in font is drawn again with the real one
+let fontGen = 0;
+if (typeof document !== 'undefined' && document.fonts) document.fonts.addEventListener('loadingdone', () => { fontGen++; });
 const loadImg = (src) => new Promise((res, rej) => { const i = new Image(); i.decoding = 'async'; i.onload = () => res(i); i.onerror = rej; i.src = src; });
 
 // One card: its own WebGL canvas, picture, depth map and lettering.
@@ -96,28 +99,47 @@ function makeCard(canvas, key, base) {
     gl.activeTexture(gl.TEXTURE1); texture(gl, dep, false);
     card.iw = img.naturalWidth; card.ih = img.naturalHeight; card.ready = true;
   }).catch(() => {});
-  card.resize = (dpr) => { card.dpr = dpr; const w = canvas.clientWidth, h = canvas.clientHeight; card.w = w; card.h = h; for (const c of [canvas, txt]) { c.width = Math.max(2, Math.round(w * dpr)); c.height = Math.max(2, Math.round(h * dpr)); } };
+  // The drawing buffers are made the size the card shows at only once that size has settled. While a card
+  // grows or shrinks (a season is chosen), they keep their size and every frame is drawn for the card's shape
+  // of the moment (lw × lh); the browser fits the buffer to the card, so nothing looks stretched. Making a WebGL
+  // buffer again makes the page wait for the graphics card, and it was done on every frame of the change for
+  // all four cards (README 7zb).
+  card.resize = (dpr, settle) => {
+    card.dpr = dpr; const w = canvas.clientWidth, h = canvas.clientHeight; card.w = w; card.h = h;
+    card.lw = Math.max(2, Math.round(w * dpr)); card.lh = Math.max(2, Math.round(h * dpr));
+    if (settle || !card.sized) {
+      for (const c of [canvas, txt]) { if (c.width !== card.lw) c.width = card.lw; if (c.height !== card.lh) c.height = card.lh; }
+      card.sized = true; card.textKey = '';
+    }
+  };
   card.render = ({ p, enter, time, par, highlight, fade }) => {
     if (!card.ready) return;
     const sc = SCENES[key];
-    const W = canvas.width, H = canvas.height;
+    const W = card.lw || canvas.width, H = card.lh || canvas.height;   // the card's shape now; the buffer may still be the old size
     const a = card.iw / card.ih, sa = W / H;
     let bw, bh;
     if (sa > a) { bw = 1; bh = (W / a) / H; } else { bh = 1; bw = (a * H) / W; }
     const bx = (1 - bw) / 2, by = (1 - bh) / 2;
     const zoom = sc.zoom * ease(p * 1.1) + 0.02 + Math.sin(time * 0.45 + key.length) * 0.01;
     // lettering at its depth plane
-    tg.setTransform(1, 0, 0, 1, 0, 0); tg.clearRect(0, 0, W, H);
-    // the name keeps one height in every card (TITLE_Y); the picture still moves behind it by depth
-    const tyS = TITLE_Y * H;
-    const word = sc.en.toUpperCase();
-    tg.font = `600 100px ${FONT}`;
-    const at100 = [...word].reduce((a, ch) => a + tg.measureText(ch).width, 0) + 10 * (word.length - 1);
-    const size = Math.min((W * 0.8) / (at100 / 100), H * 0.12) * (highlight ? 1 : 0.92);
-    drawTitle(tg, { season: key, word, kanji: sc.ja, x: W / 2, y: tyS, size, enter, prog: p, time, full: highlight });
+    // The lettering is drawn and sent to the graphics card only when it changes: the size, the entrance, the
+    // scroll (autumn's colour follows it), the font arriving, and the time only for the light that sweeps over
+    // summer's name. Drawn every frame for all four cards, it was most of this section's work at rest (README 7zb).
+    const textKey = `${W}x${H}|${txt.width}x${txt.height}|${highlight}|${enter.toFixed(4)}|${p.toFixed(4)}|${fontGen}|${key === 'summer' && highlight ? time : ''}`;
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, txt);
-    gl.viewport(0, 0, W, H);
+    if (textKey !== card.textKey) {
+      card.textKey = textKey;
+      tg.setTransform(txt.width / W, 0, 0, txt.height / H, 0, 0); tg.clearRect(0, 0, W, H);   // drawn in the card's shape
+      // the name keeps one height in every card (TITLE_Y); the picture still moves behind it by depth
+      const tyS = TITLE_Y * H;
+      const word = sc.en.toUpperCase();
+      tg.font = `600 100px ${FONT}`;
+      const at100 = [...word].reduce((a, ch) => a + tg.measureText(ch).width, 0) + 10 * (word.length - 1);
+      const size = Math.min((W * 0.8) / (at100 / 100), H * 0.12) * (highlight ? 1 : 0.92);
+      drawTitle(tg, { season: key, word, kanji: sc.ja, x: W / 2, y: tyS, size, enter, prog: p, time, full: highlight });
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, txt);
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform4f(U.uBox, bx, by, bw, bh);
     gl.uniform2f(U.uFocus, sc.focus[0], sc.focus[1]);
     gl.uniform2f(U.uPar, par[0], par[1]);
@@ -238,16 +260,21 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
     }
     const fx = fxc.current;
     let raf = 0, dead = false, visible = false, last = performance.now(), time = 0;
-    const resize = () => {
+    const resize = (settle = true) => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      for (const k of SEASON_ORDER) cards[k].resize(k === S.season ? dpr : Math.min(dpr, 1.5));
-      fx.width = Math.round(fx.clientWidth * dpr); fx.height = Math.round(fx.clientHeight * dpr); S.dpr = dpr; S.sizedFor = S.season;
+      for (const k of SEASON_ORDER) cards[k].resize(k === S.season ? dpr : Math.min(dpr, 1.5), settle);
+      const fw = Math.round(fx.clientWidth * dpr), fh = Math.round(fx.clientHeight * dpr);
+      if (fx.width !== fw || fx.height !== fh) { fx.width = fw; fx.height = fh; }
+      S.dpr = dpr; S.sizedFor = S.season;
     };
     resize();
+    // buffers the exact size once the cards have kept one size for a moment
+    let settleT = 0;
+    const settleSoon = () => { clearTimeout(settleT); settleT = setTimeout(() => { if (!dead) { resize(true); redrawNow(); } }, 160); };
     // a resize clears a canvas; draw again in the same frame so the cleared canvas is never shown (the cards
     // change width while the chosen one grows, which used to flash every frame)
     const redrawNow = () => { cancelAnimationFrame(raf); raf = 0; frame(performance.now()); };
-    const ro = new ResizeObserver(() => { resize(); redrawNow(); });
+    const ro = new ResizeObserver(() => { resize(false); redrawNow(); settleSoon(); });
     SEASON_ORDER.forEach((k) => ro.observe(canv.current[k]));
     // where the section is on the page, measured when something changes size (not on every scroll event,
     // where a read could make the browser lay the page out first)
@@ -294,11 +321,13 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
       if (lines.current) {
         lines.current.querySelectorAll('[data-in]').forEach((el) => {
           const [s0, s1] = el.dataset.in.split(',').map(Number);
-          el.style.setProperty('--k', (ease(win(p, s0, s1)) * (phone.matches ? 1 : 1 - win(p, 0.9, 0.98))).toFixed(3));
+          const v = (ease(win(p, s0, s1)) * (phone.matches ? 1 : 1 - win(p, 0.9, 0.98))).toFixed(3);
+          if (el._k !== v) { el._k = v; el.style.setProperty('--k', v); }   // written only when it changes
         });
         lines.current.querySelectorAll('[data-count]').forEach((el) => {
           const k = ease(win(p, ...el.dataset.in.split(',').map(Number)));
-          el.firstChild.textContent = Math.round(Number(el.dataset.count) * k).toLocaleString('en-US');
+          const t = Math.round(Number(el.dataset.count) * k).toLocaleString('en-US');
+          if (el.firstChild.textContent !== t) el.firstChild.textContent = t;
         });
       }
       // particles of the highlighted season, three depth layers, also drifting with the scroll
@@ -327,10 +356,10 @@ export default function SeasonStory({ season = 'autumn', autoSeason = 'autumn', 
       if ((!reduce && visible && !document.hidden) || !settled) raf = requestAnimationFrame(frame);
     }
     function kick() { if (!raf && !dead) { last = performance.now(); raf = requestAnimationFrame(frame); } }
-    S.kick = () => { if (S.sizedFor !== S.season) { resize(); redrawNow(); } kick(); };
+    S.kick = () => { if (S.sizedFor !== S.season) { resize(false); redrawNow(); settleSoon(); } kick(); };
     onScroll();
     return () => {
-      dead = true; cancelAnimationFrame(raf); io.disconnect(); ro.disconnect(); pro.disconnect();
+      dead = true; cancelAnimationFrame(raf); clearTimeout(settleT); io.disconnect(); ro.disconnect(); pro.disconnect();
       removeEventListener('scroll', onScroll); removeEventListener('pointermove', onMove);
       Object.values(cards).forEach((c) => c.destroy());
     };

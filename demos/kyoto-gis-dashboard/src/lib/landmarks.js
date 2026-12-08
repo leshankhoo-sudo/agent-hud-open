@@ -10,6 +10,11 @@
 // Every symbol is painted once per theme on a canvas and handed to the map as an image, so the map
 // draws hundreds of markers from a handful of cached bitmaps (no DOM node or SVG per place).
 
+// These small canvases are drawn once and then read back as pixels for the map (getImageData) or as data
+// URLs. Kept in memory (willReadFrequently), a read is a copy; on the graphics card, every read made the page
+// wait for the card: up to 2 s when the theme switched with the map on screen (README 7zb).
+const RD = { willReadFrequently: true };
+
 // record ID -> symbol. rank: lower wins when symbols would overlap at low zoom.
 export const ICONIC = {
   A00265: { icon: 'kinkaku', rank: 1, what: 'Kinkaku: the three-storey Golden Pavilion' },
@@ -200,7 +205,7 @@ const GLYPH = {
 const mk = (s) => { const c = document.createElement('canvas'); c.width = c.height = s; return c; };
 // ink + accent with a thin halo around both, so the shape reads on any basemap
 function withHalo(go, ink, acc, size, halo, w) {
-  const m = mk(size), gm = m.getContext('2d');
+  const m = mk(size), gm = m.getContext('2d', RD);
   gm.drawImage(ink, 0, 0); gm.drawImage(acc, 0, 0);
   gm.globalCompositeOperation = 'source-in'; gm.fillStyle = halo; gm.fillRect(0, 0, size, size);
   for (let i = 0; i < 12; i++) go.drawImage(m, Math.cos(i * Math.PI / 6) * w, Math.sin(i * Math.PI / 6) * w);
@@ -214,13 +219,13 @@ function landmarkImage(key, theme) {
   const dark = theme !== 'light';
   const P = dark ? { ...PAL.dark, ...DARK } : PAL.light;
   const ink = mk(L), acc = mk(L), out = mk(L);
-  const gi = ink.getContext('2d'), ga = acc.getContext('2d'), go = out.getContext('2d');
+  const gi = ink.getContext('2d', RD), ga = acc.getContext('2d', RD), go = out.getContext('2d', RD);
   gi.fillStyle = P.ink;
   DRAW[key](gi, ga, P);
   gi.beginPath(); gi.moveTo(14, 90); gi.quadraticCurveTo(56, 80.5, 98, 90); gi.quadraticCurveTo(56, 85.5, 14, 90); gi.fill();   // the ground line
   if (dark) {
     // faint glow first (from a blurred copy), then a thin dark edge, then the drawing itself
-    const shape = mk(L), gs = shape.getContext('2d');
+    const shape = mk(L), gs = shape.getContext('2d', RD);
     gs.drawImage(ink, 0, 0); gs.drawImage(acc, 0, 0);
     go.save(); go.filter = 'blur(5px)'; go.globalAlpha = 0.5; go.drawImage(shape, 0, 0); go.restore();
     withHalo(go, ink, acc, L, P.halo, 1.3);
@@ -237,7 +242,7 @@ function categoryImage(cat, theme, ring) {
   // dark map: a charcoal plate with a white glyph; the category shows in the ring (as on the dots)
   const P = dark ? { ...PAL.dark, plate: '#1b2226', plateInk: '#eef3f5', disc: '#9fb0b6', rim: 'rgba(0,0,0,.6)' } : PAL.light;
   const ink = mk(C), acc = mk(C), out = mk(C);
-  const gi = ink.getContext('2d'), ga = acc.getContext('2d'), go = out.getContext('2d');
+  const gi = ink.getContext('2d', RD), ga = acc.getContext('2d', RD), go = out.getContext('2d', RD);
   gi.fillStyle = P.plateInk;
   GLYPH[cat](gi, ga, P);
   go.shadowColor = P.rim; go.shadowBlur = 4; go.shadowOffsetY = 1.2;
@@ -252,7 +257,7 @@ function categoryImage(cat, theme, ring) {
 // Registers (or repaints, on a theme change) every symbol with the map: 15 landmarks + 7 category plates.
 export function addLandmarkImages(map, theme, catColors) {
   const put = (name, cv) => {
-    const img = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height);
+    const img = cv.getContext('2d', RD).getImageData(0, 0, cv.width, cv.height);
     if (map.hasImage(name)) map.updateImage(name, img); else map.addImage(name, img, { pixelRatio: 2 });
   };
   for (const key of Object.keys(DRAW)) put('lm-' + key, landmarkImage(key, theme));

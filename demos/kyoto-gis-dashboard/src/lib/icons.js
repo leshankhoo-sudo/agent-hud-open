@@ -5,6 +5,10 @@
 // Used as map icons (ImageData, pixelRatio 2) and in the filter list and legend (data URL).
 import { MAP_THEME } from './theme.js';
 
+// These small canvases are drawn once and then read back as pixels for the map (getImageData) or as data
+// URLs. Kept in memory (willReadFrequently), a read is a copy; on the graphics card, every read made the page
+// wait for the card: up to 2 s when the theme switched with the map on screen (README 7zb).
+const RD = { willReadFrequently: true };
 const S = 64; // px; shown at 32 css px with pixelRatio 2
 
 function rr(g, x, y, w, h, r) {
@@ -58,7 +62,7 @@ function pictogram(g, kind, ink, hole) {
 function draw(kind, theme) {
   const c = document.createElement('canvas');
   c.width = c.height = S;
-  const g = c.getContext('2d');
+  const g = c.getContext('2d', RD);
   const col = MAP_THEME[theme === 'light' ? 'light' : 'dark'].transit[kind] || '#888';
   if (theme === 'light') {
     g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 4;
@@ -84,7 +88,7 @@ export const ICON_KINDS = ['bus', 'rail', 'tram'];
 export function addTransitIcons(map, theme = 'dark') {
   for (const k of ICON_KINDS) {
     const id = `ic-${k}`;
-    const img = canvasFor(k, theme).getContext('2d').getImageData(0, 0, S, S);
+    const img = canvasFor(k, theme).getContext('2d', RD).getImageData(0, 0, S, S);
     if (map.hasImage(id)) map.updateImage(id, img); else map.addImage(id, img, { pixelRatio: 2 });
   }
 }

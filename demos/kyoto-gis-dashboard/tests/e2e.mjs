@@ -76,9 +76,15 @@ check('page 2: story lines appear with the scroll, counts roll up to the data to
 check('page 2: "Now in Kyoto" line follows the season; image source stated as unverified', story.pill.toLowerCase().includes(story.season) && story.credit.includes('Pinterest') && story.credit.includes('illustrative'), story.pill.replace(/\n/g, ' '));
 const other = story.season === 'winter' ? 'spring' : 'winter';
 await page.locator(`.scard-pick[aria-label="Use the ${other} theme"]`).click();
-await page.waitForTimeout(500);
+// while the cards change width the buffers keep their size (made again only once it settles) and are fitted to the card
+const bufs = () => [...document.querySelectorAll('.scard canvas')].map((c) => ({ fit: getComputedStyle(c).objectFit, sx: +(c.width / c.clientWidth).toFixed(2), sy: +(c.height / c.clientHeight).toFixed(2) }));
+const grow = await page.evaluate(async (f) => { await new Promise((r) => setTimeout(r, 150)); return (0, eval)(f)(); }, bufs.toString());
+await page.waitForTimeout(350);
 const picked = await page.evaluate(() => ({ s: document.documentElement.dataset.season, on: document.querySelector('.scard.on figcaption span').textContent.toLowerCase(), stored: localStorage.getItem('kyoto-gis-season') }));
 check('page 2: clicking a card switches the season theme and the highlight', picked.s === other && picked.on === other && picked.stored === other, JSON.stringify(picked));
+await page.waitForTimeout(900);
+const grown = await page.evaluate((f) => (0, eval)(f)(), bufs.toString());
+check('smoothness: while a season card grows its drawing buffer is not made again on every frame (it is fitted to the card, not cropped); once the size settles each buffer matches its card', grow.every((g) => g.fit === 'fill') && grow.some((g) => Math.abs(g.sx - g.sy) > 0.05) && grown.every((g) => Math.abs(g.sx - g.sy) < 0.02), JSON.stringify({ grow, grown }));
 await page.locator(`.scard-pick[aria-label="Use the ${story.season} theme"]`).click();
 await page.waitForTimeout(400);
 check('page 2: clicking the card of the current season goes back to Auto', (await page.evaluate(() => localStorage.getItem('kyoto-gis-season'))) === 'auto');
@@ -144,35 +150,36 @@ check('explore: 15 city photos, one per city of the study area, each with author
 check('page order: video, seasons, explore, features, dashboard, credits; front photo loaded', ex.order.join('>') === 'top>seasons>explore>features>dashboard>credits' && ex.thumbs === 15 && ex.imgOk, ex.order.join('>'));
 await page.locator('.ex-dot').nth(3).click();
 await page.waitForTimeout(2500); // the deck glides to its place
-await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c.style.getPropertyValue('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
+await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c._pose.get('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
 const exText = await page.locator('#explore').innerText();
 check('picking a city shows its name, what the photo shows, its facts and the photo credit', exText.includes('舞鶴市') && exText.includes('Maizuru City') && exText.includes('赤れんが博物館') && exText.includes('663highland') && exText.includes('CC BY 2.5') && /\d+ attractions? on the map/.test(exText) && /km²/.test(exText) && /M visits \(20\d\d\)/.test(exText), exText.slice(0, 300));
-const ringA = await page.evaluate(() => ({ rot: +document.querySelectorAll('.ex-card')[3].style.getPropertyValue('--o'), side: +document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--o'), front: document.querySelector('.ex-card.front .ex-cap strong').innerText, bg: [...document.querySelectorAll('.ex-bg i')].findIndex((e) => e.classList.contains('on')), h: document.getElementById('explore').offsetHeight }));
+const ringA = await page.evaluate(() => ({ rot: +document.querySelectorAll('.ex-card')[3]._pose.get('--o'), side: +document.querySelectorAll('.ex-card')[4]._pose.get('--o'), front: document.querySelector('.ex-card.front .ex-cap strong').innerText, bg: [...document.querySelectorAll('.ex-bg i')].findIndex((e) => e.classList.contains('on')), h: document.getElementById('explore').offsetHeight }));
 check('picking a place glides the card deck there and swaps the blurred backdrop; the section is one screen tall', Math.abs(ringA.rot) < 0.06 && Math.abs(ringA.side - 1) < 0.06 && ringA.front === '舞鶴市' && ringA.bg === 3 && ringA.h <= 920, JSON.stringify(ringA));
 // the cards stand on a ring: neighbours are further back and turned away, the ring is endless, quick choices never queue
 await page.evaluate(() => document.getElementById('explore').dispatchEvent(new PointerEvent('pointerleave'))); await page.waitForTimeout(1800);   // pointer orbit back to centre
-const ringB = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')].map((e) => ({ z: parseFloat(e.style.getPropertyValue('--z')), ry: parseFloat(e.style.getPropertyValue('--ry')), op: +e.style.getPropertyValue('--op') })); return { front: c[3], side: c[4], far: c[6], persp: getComputedStyle(document.querySelector('.ex-deck')).perspective }; });
+const ringB = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')].map((e) => ({ z: parseFloat(e._pose.get('--z')), ry: parseFloat(e._pose.get('--ry')), op: +e._pose.get('--op') })); return { front: c[3], side: c[4], far: c[6], persp: getComputedStyle(document.querySelector('.ex-deck')).perspective }; });
 check('explore scene: the chosen card faces the viewer in the middle; the others stand behind it, leaning and darker; all inside one perspective panel', Math.abs(ringB.front.z) < 1 && Math.abs(ringB.front.ry) < 1 && ringB.side.z < -20 && Math.abs(ringB.side.ry) > 8 && ringB.far.z < ringB.side.z - 150 && ringB.persp !== 'none', JSON.stringify(ringB));
-const ring7 = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')].map((e) => ({ o: +e.style.getPropertyValue('--o'), op: +e.style.getPropertyValue('--op') })); return { v: c.filter((x) => x.op > 0.95).map((x) => Math.round(x.o)).sort((a, b) => a - b), hidden: c.filter((x) => x.op < 0.05).length, n: c.length }; });
+const ring7 = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')].map((e) => ({ o: +e._pose.get('--o'), op: +e._pose.get('--op') })); return { v: c.filter((x) => x.op > 0.95).map((x) => Math.round(x.o)).sort((a, b) => a - b), hidden: c.filter((x) => x.op < 0.05).length, n: c.length }; });
 check('explore ring: fifteen cities, seven at a time on the ring, evenly spaced all the way round (no gap at the back); the others wait out of sight', ring7.n === 15 && JSON.stringify(ring7.v) === '[-3,-2,-1,0,1,2,3]' && ring7.hidden === 8, JSON.stringify(ring7));
 await page.locator('.ex-seg button').nth(0).click(); await page.evaluate(() => document.getElementById('explore').dispatchEvent(new PointerEvent('pointerleave')));
-await page.waitForFunction(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--rz')) - 10.5) < 0.6, null, { timeout: 12000 }).catch(() => {});   // the switch is slower when frames are slow (software rendering)
-const fanA = await page.evaluate(() => ({ rz: parseFloat(document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--rz')), ry: parseFloat(document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--ry')), on: document.querySelector('.ex-seg .on').innerText }));
-await page.locator('.ex-seg button').nth(1).click(); await page.waitForTimeout(1800); await page.waitForFunction(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--ry'))) > 8, null, { timeout: 12000 }).catch(() => {});
-check('explore scene: Fan holds the cards like a hand of cards, Orbit spreads them out again', fanA.on === 'Fan' && Math.abs(fanA.rz - 10.5) < 0.6 && Math.abs(fanA.ry) < 0.6 && (await page.evaluate(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4].style.getPropertyValue('--ry'))))) > 8, JSON.stringify(fanA));
+await page.waitForFunction(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4]._pose.get('--rz')) - 10.5) < 0.6, null, { timeout: 12000 }).catch(() => {});   // the switch is slower when frames are slow (software rendering)
+const fanA = await page.evaluate(() => ({ rz: parseFloat(document.querySelectorAll('.ex-card')[4]._pose.get('--rz')), ry: parseFloat(document.querySelectorAll('.ex-card')[4]._pose.get('--ry')), on: document.querySelector('.ex-seg .on').innerText }));
+await page.locator('.ex-seg button').nth(1).click(); await page.waitForTimeout(1800); await page.waitForFunction(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4]._pose.get('--ry'))) > 8, null, { timeout: 12000 }).catch(() => {});
+check('explore scene: Fan holds the cards like a hand of cards, Orbit spreads them out again', fanA.on === 'Fan' && Math.abs(fanA.rz - 10.5) < 0.6 && Math.abs(fanA.ry) < 0.6 && (await page.evaluate(() => Math.abs(parseFloat(document.querySelectorAll('.ex-card')[4]._pose.get('--ry'))))) > 8, JSON.stringify(fanA));
 // pointer orbit: moving the pointer turns the ring in depth, near cards more than far ones; it returns to centre on leave
+await page.evaluate(() => document.getElementById('explore').scrollIntoView()); await page.waitForTimeout(300);   // a click above may have scrolled the page a little (Playwright scrolls a target into view); the point must be on the deck, not under the top bar
 const dkb = await page.locator('.ex-deck').boundingBox();
 await page.mouse.move(dkb.x + dkb.width * 0.9, dkb.y + dkb.height * 0.2, { steps: 10 }); await page.waitForTimeout(1600);
-const orb = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')]; const f = c.findIndex((e) => e.classList.contains('front')); const g = (e, k) => parseFloat(e.style.getPropertyValue(k)); const back = c[(f + 3) % c.length]; return { fry: g(c[f], '--ry'), frx: g(c[f], '--rx'), bry: g(back, '--ry') - 0, dimF: +c[f].style.getPropertyValue('--dim'), filt: getComputedStyle(c[f]).filter.includes('blur') }; });
+const orb = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')]; const f = c.findIndex((e) => e.classList.contains('front')); const g = (e, k) => parseFloat(e._pose.get(k)); const back = c[(f + 3) % c.length]; return { fry: g(c[f], '--ry'), frx: g(c[f], '--rx'), bry: g(back, '--ry') - 0, dimF: +c[f]._pose.get('--dim'), filt: getComputedStyle(c[f]).filter.includes('blur') }; });
 await page.evaluate(() => document.getElementById('explore').dispatchEvent(new PointerEvent('pointerleave'))); await page.waitForTimeout(3200);
-const orb0 = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')]; const f = c.findIndex((e) => e.classList.contains('front')); return Math.abs(parseFloat(c[f].style.getPropertyValue('--ry'))) + Math.abs(parseFloat(c[f].style.getPropertyValue('--rx'))); });
+const orb0 = await page.evaluate(() => { const c = [...document.querySelectorAll('.ex-card')]; const f = c.findIndex((e) => e.classList.contains('front')); return Math.abs(parseFloat(c[f]._pose.get('--ry'))) + Math.abs(parseFloat(c[f]._pose.get('--rx'))); });
 check('explore scene: the pointer turns the ring in depth (the front card yaws and pitches), with no blur at rest, and it returns to centre when the pointer leaves', Math.abs(orb.fry) > 2 && orb.frx > 0.5 && orb.dimF < 0.1 && !orb.filt && orb0 < 0.4, JSON.stringify({ orb, orb0 }));
 for (let i = 0; i < 5; i++) { await page.locator('.ex-arrow').nth(1).click(); await page.waitForTimeout(50); }
-await page.waitForTimeout(2600); await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c.style.getPropertyValue('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
-const ringC = await page.evaluate(() => { const cs = [...document.querySelectorAll('.ex-card')]; const f = cs.findIndex((e) => e.classList.contains('front')); return { f, o: +cs[f].style.getPropertyValue('--o'), card: cs[f].querySelector('.ex-cap span').innerText, bar: document.querySelector('.ex-place h3 span').innerText, dot: [...document.querySelectorAll('.ex-dot')].findIndex((d) => d.classList.contains('on')), bg: [...document.querySelectorAll('.ex-bg i')].findIndex((e) => e.classList.contains('on')), cta: document.querySelector('.ex-cta small').textContent }; });
+await page.waitForTimeout(2600); await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c._pose.get('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
+const ringC = await page.evaluate(() => { const cs = [...document.querySelectorAll('.ex-card')]; const f = cs.findIndex((e) => e.classList.contains('front')); return { f, o: +cs[f]._pose.get('--o'), card: cs[f].querySelector('.ex-cap span').innerText, bar: document.querySelector('.ex-place h3 span').innerText, dot: [...document.querySelectorAll('.ex-dot')].findIndex((d) => d.classList.contains('on')), bg: [...document.querySelectorAll('.ex-bg i')].findIndex((e) => e.classList.contains('on')), cta: document.querySelector('.ex-cta small').textContent }; });
 check('explore scene: five quick clicks from city 4 go to city 9; card, text, dot, backdrop and map button agree', ringC.f === 8 && Math.abs(ringC.o) < 0.06 && ringC.bar.includes(ringC.card) && ringC.dot === 8 && ringC.bg === 8 && ringC.cta.includes(ringC.card), JSON.stringify(ringC));
 await page.locator('.ex-dot').nth(3).click();
-await page.waitForTimeout(2500); await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c.style.getPropertyValue('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
+await page.waitForTimeout(2500); await page.waitForFunction(() => { const c = [...document.querySelectorAll('.ex-card')].find((e) => e.classList.contains('front')); return c && Math.abs(+c._pose.get('--o')) < 0.02; }, null, { timeout: 15000 }).catch(() => {});   // until the deck has settled
 const dk = await page.locator('.ex-deck').boundingBox();
 await page.mouse.move(dk.x + dk.width / 2, dk.y + dk.height / 2);
 await page.mouse.down();
@@ -185,7 +192,7 @@ check('dragging the deck sideways moves to the previous card', (await page.locat
   await side.hover({ force: true }); await page.waitForTimeout(450);
   const zin = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
   // the darkening layer lies on the face inside the grown photo (same size, never a smaller block over it) and clears on hover
-  const dimIn = await page.evaluate(() => { const f = document.querySelector('.ex-card.front + .ex-card .ex-front'), r = f.getBoundingClientRect(), a = getComputedStyle(f, '::before'); return { op: +a.opacity, inside: a.content !== 'none' && a.position === 'absolute', card: !!getComputedStyle(f.closest('.ex-card'), '::after').content.match(/^""|^''/) , w: Math.round(r.width) }; });
+  const dimIn = await page.evaluate(() => { const f = document.querySelector('.ex-card.front + .ex-card .ex-front'), r = f.getBoundingClientRect(), v = f.querySelector('.ex-dim'), vr = v.getBoundingClientRect(), a = getComputedStyle(v, '::before'); return { op: +a.opacity * +getComputedStyle(v).opacity, inside: a.content !== 'none' && a.position === 'absolute' && Math.abs(vr.width - r.width) < 1.5 && Math.abs(vr.height - r.height) < 1.5, card: !!getComputedStyle(f.closest('.ex-card'), '::after').content.match(/^""|^''/) , w: Math.round(r.width) }; });
   check('Explore: the darkening of a side card covers its photo exactly and lifts on hover (no grey block)', dimIn.op < 0.02 && dimIn.inside && !dimIn.card, JSON.stringify(dimIn));
   await page.mouse.move(5, 5); await page.waitForTimeout(800);
   const zout = await page.evaluate(() => getComputedStyle(document.querySelector('.ex-card.front + .ex-card .ex-flip')).scale);
@@ -196,6 +203,30 @@ await page.waitForTimeout(1800);
 await page.locator('.ex-card.front .ex-flip').click();
 await page.waitForTimeout(1100);
 check('the front card flips to its photo credit', await page.evaluate(() => document.querySelector('.ex-card.front .ex-flip').classList.contains('flipped') && document.querySelector('.ex-card.front .ex-back').innerText.includes('663highland')));
+// smoothness (README 7zb): the cards are placed by their own transform, not by inherited variables; the depth
+// variables stop where nothing uses them, and every layer that uses them still moves; the blurred backdrop moves
+// as one layer
+const depthChk = await page.evaluate(() => {
+  const card = document.querySelector('.ex-card');
+  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-blob'], '#credits': ['.outro-card'] };
+  const look = (el) => { const c = getComputedStyle(el); return [c.translate, c.rotate, c.scale, c.opacity].join('|'); };
+  const still = [];
+  for (const [root, sels] of Object.entries(layers)) {
+    const r = document.querySelector(root);
+    const keep = ['--mx', '--my', '--p'].map((k) => r.style.getPropertyValue(k));
+    const set = (a, b, c) => { r.style.setProperty('--mx', a); r.style.setProperty('--my', b); r.style.setProperty('--p', c); };
+    set('0.31', '-0.27', '0.23'); const A = sels.map((q) => look(r.querySelector(q)));
+    set('-0.62', '0.44', '-0.41'); const B = sels.map((q) => look(r.querySelector(q)));
+    ['--mx', '--my', '--p'].forEach((k, i) => (keep[i] ? r.style.setProperty(k, keep[i]) : r.style.removeProperty(k)));
+    sels.forEach((q, i) => { if (A[i] === B[i]) still.push(root + ' ' + q); });
+  }
+  const ex = document.getElementById('explore'); ex.style.setProperty('--mx', '0.5');
+  const cardMx = getComputedStyle(card).getPropertyValue('--mx').trim(), photoMx = getComputedStyle(card.querySelector('.ex-cap')).getPropertyValue('--mx').trim();
+  ex.style.removeProperty('--mx');
+  return { still, cardMx, photoMx, inline: card.style.getPropertyValue('--x'), transform: card.style.transform.startsWith('translate3d('), bgLayer: getComputedStyle(document.querySelector('.ex-bgm')).willChange, bgPhotosStill: getComputedStyle(document.querySelector('.ex-bg i')).translate };
+});
+check('smoothness: Explore cards are placed by their own transform, the depth variables stop at the cards, every depth layer still moves, the blurred backdrop moves as one layer',
+  depthChk.still.length === 0 && depthChk.cardMx === '' && depthChk.photoMx === '' && depthChk.inline === '' && depthChk.transform && /translate/.test(depthChk.bgLayer) && depthChk.bgPhotosStill === 'none', JSON.stringify(depthChk));
 await page.getByRole('button', { name: /Explore Kyoto/ }).click();
 await page.waitForTimeout(7000);
 const exGo = await page.evaluate(() => { const m = window.__kyotoMap; const c = m.getCenter(); return { top: Math.round(document.getElementById('dashboard').getBoundingClientRect().top), lon: c.lng, lat: c.lat, z: m.getZoom() }; });
@@ -820,6 +851,8 @@ const y_lc = await y_lay();
 await rp.getByRole('button', { name: 'Show the panel' }).first().click(); await rp.waitForTimeout(500);
 const y_lo = await y_lay();
 await rp.getByRole('button', { name: 'Reset the layout' }).click(); await rp.waitForTimeout(900);
+// the panel eases back to the default width; when the machine is busy that takes a little longer
+await rp.waitForFunction(() => Math.abs(document.querySelector('aside.right').getBoundingClientRect().width - 504) <= 2, null, { timeout: 4000 }).catch(() => {});
 const y_ld = await y_lay();
 check('expand map / show panel / reset: map takes the width, panel comes back, default split restored', y_lc.panel === 0 && y_lc.map > 1400 && Math.abs(y_lc.canvas - y_lc.map) <= 2 && y_lo.panel === y_lr.panel && Math.abs(y_ld.panel - 504) <= 2, JSON.stringify({ y_lc, y_lo, y_ld }));
 
@@ -1029,7 +1062,9 @@ await rp.waitForTimeout(500); await rp.mouse.move(1400, 300, { steps: 6 }); awai
 cur.fast = { tail: Math.round(await CL('maxTail')) };
 // rest: the flock keeps drifting round the pointer, with short tails, every particle still drawn
 await rp.waitForTimeout(2200); const fh1 = await CL('heads'); await rp.waitForTimeout(3200); const fh2 = await CL('heads');
+cur.box = await rp.evaluate(() => { const c = document.querySelector('.cursor-light'), r = c.getBoundingClientRect(); return { share: +((r.width * r.height) / (innerWidth * innerHeight)).toFixed(2), pos: getComputedStyle(c).position, onHeads: window.__cursorLight.heads.filter(([x, y]) => x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight).every(([x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) }; });   // heads that drift past the window edge are not drawn (the canvas stays inside the window)
 cur.rest = { rest: +(await CL('rest')).toFixed(2), spread: Math.round(await CL('spread')), tail: Math.round(await CL('maxTail')), drawn: await CL('drawn'), drift: Math.round(fh1.reduce((a, q, k) => a + Math.hypot(q[0] - fh2[k][0], q[1] - fh2[k][1]), 0) / fh1.length) };
+check('smoothness: resting, the pointer light draws on a canvas round the flock (well under half the window), not one the size of the window', cur.box.share < 0.5 && cur.box.pos === 'fixed' && cur.box.onHeads, JSON.stringify(cur.box));
 check('pointer light: one fixed canvas that takes no clicks; every particle has its own tail, long when the hand is fast, short when slow; resting, the flock keeps drifting round the pointer',
   cur.n === 1 && cur.pe === 'none' && cur.pos === 'fixed' && cur.hit && cur.count >= 40 && cur.slow.drawn === cur.count && cur.slow.spread < 95 && cur.fast.tail > cur.slow.tail * 2 && cur.fast.tail <= 280
   && cur.rest.rest > 0.9 && cur.rest.drawn === cur.count && cur.rest.drift > 8 && cur.rest.spread > 25 && cur.rest.spread < 140 && cur.rest.tail < 140, JSON.stringify(cur));
@@ -1314,6 +1349,8 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await sp.locator('.sort-btn').click(); await sp.waitForTimeout(1500);
   await sp.evaluate(() => document.getElementById('features').scrollIntoView()); await sp.waitForTimeout(1200);
   const wxp = sp.locator('.ft-panel').nth(3); await wxp.hover(); await sp.waitForTimeout(900);
+  // until the panel has finished opening (after the dashboard turned back, the machine may still be busy)
+  await sp.waitForFunction(async () => { const el = document.querySelectorAll('.ft-panel')[3], w0 = el.getBoundingClientRect().width; await new Promise((r) => setTimeout(r, 150)); return Math.abs(el.getBoundingClientRect().width - w0) < 0.5; }, null, { timeout: 6000, polling: 200 }).catch(() => {});
   const wb = await wxp.boundingBox();
   await sp.evaluate(() => addEventListener('pointermove', (e) => { window.__ptr = [e.clientX, e.clientY]; }, { passive: true }));
   await sp.mouse.move(wb.x + wb.width * 0.3, wb.y + wb.height * 0.3, { steps: 3 }); await sp.waitForTimeout(400);

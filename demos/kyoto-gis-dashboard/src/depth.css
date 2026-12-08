@@ -7,6 +7,14 @@
 :root { --page: #07080f; }
 :root[data-theme='light'] { --page: #f4efe6; }
 
+/* The three variables are inherited, so each change restyles everything inside the section, every frame
+   while the pointer or the page moves (the 15 photo cards of Explore alone hold some 360 elements). The
+   parts below use none of them: resetting the variables there stops the restyle at that element instead
+   of going through everything inside it (README 7zb; tests/e2e.mjs checks that every layer still moves). */
+.explore .ex-bg i, .explore .ex-card, .explore .ex-ctl, .explore .ex-place, .explore .ex-actions, .explore .season-drift,
+.story .scard, .features .ft-toggle, .features .ft-body, .outro .oc-turn,
+.landing .ld-nav > ul, .landing .ld-brand, .landing .ld-btns { --mx: initial; --my: initial; --p: initial; }
+
 /* ----- page 1: video far, text near, petals nearest ----- */
 .landing .ld-stage { translate: calc(var(--mx, 0) * -18px) calc(var(--my, 0) * -10px + var(--p, 0) * -16vh); scale: calc(1.05 - var(--p, 0) * 0.07); will-change: translate, scale; }
 .landing .ld-copy { translate: calc(var(--mx, 0) * 12px) calc(var(--my, 0) * 7px + var(--p, 0) * 16vh); opacity: calc(1 + var(--p, 0) * 1.7); }
@@ -109,7 +117,7 @@
 :root[data-theme='light'] .explore { background: none; }
 .ex-bg { background: #14110f; -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 24vh, #000 calc(100% - 20vh), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 24vh, #000 calc(100% - 20vh), transparent 100%); }
 :root[data-theme='light'] .ex-bg { background: #ecebe8; }
-.ex-bg i { translate: calc(var(--mx, 0) * -26px) calc(var(--my, 0) * -14px + var(--p, 0) * -5vh); }
+.ex-bgm { position: absolute; inset: 0; will-change: translate; translate: calc(var(--mx, 0) * -26px) calc(var(--my, 0) * -14px + var(--p, 0) * -5vh); }
 .explore .ex-headline { translate: calc(var(--mx, 0) * -9px) calc(var(--p, 0) * 2.4vh); }
 .explore .ex-stage-h { translate: calc(var(--mx, 0) * -4px) calc(var(--p, 0) * 1.2vh); }
 .explore .ex-deck { rotate: y calc(var(--mx, 0) * 3.2deg); translate: calc(var(--mx, 0) * -12px) calc(var(--my, 0) * -6px); }
