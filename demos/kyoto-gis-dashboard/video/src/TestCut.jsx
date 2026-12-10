@@ -1,5 +1,6 @@
 // The 15-second test cut: pickup -> cover -> four real numbers -> chapter card -> "Sort the data" on the real site.
 // Beat grid (src/edit.json): 60 fps, a beat every 30 frames, beat 0 (the drop) at frame 60.
+import { useMemo } from 'react';
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import './fonts.js';
 import clips from './clips.json';
@@ -18,7 +19,7 @@ export const TestCut = () => (
 );
 
 // ---- 0-1 s: the title types itself, then everything falls into a point and flashes into the drop
-const Pickup = () => {
+export const Pickup = () => {
   const f = useCurrentFrame();
   const out = ramp(f, 44, 60, 0, 1, E.in);
   return (
@@ -36,7 +37,7 @@ const Pickup = () => {
 };
 
 // ---- beats 0-4: the cover slams in, a slow push, "Feature tour", then a whip out
-const Cover = () => {
+export const Cover = ({ clip = clips.cover }) => {
   const f = useCurrentFrame();
   const cam = keyed([
     { f: 0, s: 1.24, fx: 800, fy: 450, rz: -1.2 },
@@ -49,7 +50,7 @@ const Cover = () => {
   const hk = ramp(f, 64, 72, 0, 1, E.back);
   return (
     <AbsoluteFill>
-      <Footage src={clips.cover.file} cam={cam} radius={0} />
+      <Footage src={clip.file} cam={cam} radius={0} />
       <AbsoluteFill style={{ background: 'linear-gradient(270deg, rgba(11,12,17,.72) 0%, rgba(11,12,17,.25) 38%, transparent 60%)', opacity: ramp(f, 52, 64, 0, 1), transform: `translateX(${cam.sx}px)` }} />
       <div style={{ ...right, transform: `translateX(${cam.sx}px)` }}>
         <Hanko text="案内" size={96} style={{ opacity: hk, transform: `rotate(-6deg) scale(${1.8 - 0.8 * hk})`, marginBottom: 30 }} />
@@ -68,7 +69,7 @@ const CARDS = [
   { n: 26, label: 'municipalities covered', kanji: '市', dark: false },
   { n: 644, label: 'records to sort', kanji: '整', dark: true },
 ];
-const Numbers = () => {
+export const Numbers = () => {
   const f = useCurrentFrame(), k = Math.min(3, Math.floor(f / BEAT)), t = f - k * BEAT, c = CARDS[k];
   const fg = c.dark ? C.washi : C.text, bg = c.dark ? C.ink : C.washi;
   const enter = ramp(t, 0, 9, 1, 0, E.out);
@@ -114,10 +115,10 @@ const Chapter = () => {
 };
 
 // ---- beats 10-28: the real site. Sort the data -> double-click the sphere -> fast-forward -> the 済 seal
-const S = clips.sort;
-const box = (k) => S.boxes[k];
-const btn = box('sortBtn'), sph = box('sphere'), seal = box('seal');
+// the sort shot's moves, worked out from its clip (the test cut's, or the full tour's: both use the same beat map)
 const cx = (b) => b.x + b.width / 2, cy = (b) => b.y + b.height / 2;
+const sortRig = (S) => {
+const btn = S.boxes.sortBtn, sph = S.boxes.sphere, seal = S.boxes.seal;
 const ev = (label) => S.events.find((e) => e.label === label);
 const CLICK = Math.round(ev('sort').frame), DBL = Math.round(ev('sphere').frame), IMPACT = (25 - 10) * BEAT;
 const camKeys = [
@@ -138,16 +139,25 @@ const camKeys = [
   { f: 512, s: 0.66, fx: 800, fy: 450, ease: E.inOut },
   { f: 540, s: 0.62, ease: (u) => u },
 ];
+return { btn, sph, seal, ev, CLICK, DBL, IMPACT, camKeys };
+};
 const punch = (f, at, amt = 0.05) => (f >= at && f < at + 10 ? amt * Math.sin(((f - at) / 10) * Math.PI) : 0);
 
-const SortScene = () => {
+// endCard: the test cut ends on its title card; the full tour whips on to the next chapter instead
+export const SortScene = ({ S = clips.sort, endCard = true }) => {
   const f = useCurrentFrame();
+  const { btn, sph, seal, ev, CLICK, DBL, IMPACT, camKeys } = useMemo(() => sortRig(S), [S]);
   const cam = keyed(camKeys, f);
   cam.s *= 1 + punch(f, CLICK) + punch(f, DBL, 0.04) + punch(f, DBL + 6, 0.03);
   const [a, b] = shake(f, IMPACT, 20, 18), [c, d] = shake(f, CLICK, 5, 8);
   cam.sx = a + c; cam.sy = b + d;
-  cam.blur = ramp(f, 482, 506, 0, 9, E.inOut);
-  cam.dim = ramp(f, 482, 506, 0, 0.5, E.inOut);
+  if (endCard) {
+    cam.blur = ramp(f, 482, 506, 0, 9, E.inOut);
+    cam.dim = ramp(f, 482, 506, 0, 0.5, E.inOut);
+  } else {
+    cam.sx += ramp(f, 526, 540, 0, -W * 1.3, E.in);
+    cam.blur = ramp(f, 526, 538, 0, 8, E.in);
+  }
   const p = S.pointer[Math.min(f, S.pointer.length - 1)];
   const pointerOn = ramp(f, 4, 12, 0, 1) * ramp(f, 292, 304, 1, 0);
   const pressed = (f >= CLICK && f < CLICK + 5) || (f >= DBL && f < DBL + 4) || (f >= DBL + 6 && f < DBL + 10) ? 1 : 0;
@@ -180,13 +190,13 @@ const SortScene = () => {
       <Band f={f} />
       <Impact f={f} at={IMPACT} x={sealCentre[0]} y={sealCentre[1]} />
       <Callout from={IMPACT + 10} to={482} f={f} ax={sealAnchor[0]} ay={sealAnchor[1]} dx={120} dy={-20} kicker="THE SEAL" title="済 means done" body="626 places on the map · 5 duplicates merged · 13 left out" />
-      <EndCard f={f} from={486} />
+      {endCard && <EndCard f={f} from={486} />}
     </AbsoluteFill>
   );
 };
 
 // the mouse with its left button flashing twice
-const MouseKeys = ({ f, at }) => {
+export const MouseKeys = ({ f, at }) => {
   const lit = at.some((t) => f >= t && f < t + 4);
   return (
     <svg width="30" height="42" viewBox="0 0 30 42">
@@ -198,7 +208,7 @@ const MouseKeys = ({ f, at }) => {
 };
 
 // an honest note while the footage runs faster than real time
-const FastForward = ({ f, on, speed }) => on <= 0 ? null : (
+export const FastForward = ({ f, on, speed }) => on <= 0 ? null : (
   <div style={{ position: 'absolute', right: 80, top: 70, opacity: on, transform: `translateY(${(1 - on) * -14}px)`, display: 'flex', alignItems: 'center', gap: 14, background: 'rgba(11,12,17,.86)', padding: '12px 20px', borderRadius: 8, border: `1px solid ${C.line}` }}>
     <svg width="34" height="20" viewBox="0 0 34 20"><path d="M2 2 L15 10 L2 18 Z M17 2 L30 10 L17 18 Z" fill={C.shuHot} /></svg>
     <span style={{ font: `500 22px ${F.mono}`, letterSpacing: '0.2em', color: C.washi }}>FAST-FORWARD</span>
@@ -230,7 +240,7 @@ const Band = ({ f }) => {
 };
 
 // beat 25: the seal lands; a ring of vermilion and a short flash
-const Impact = ({ f, at, x, y }) => {
+export const Impact = ({ f, at, x, y }) => {
   const t = f - at;
   if (t < 0 || t > 30) return null;
   const r = ramp(t, 0, 26, 30, 1150, E.out);

@@ -61,9 +61,9 @@ async function film(name, page, ctx, script) {
     writes.push(writeFile(join(dir, file), Buffer.from(f.data, 'base64')));
   });
   // the helpers the scripts use; times and durations are in the page's own time
-  let px = VIEW.width * 0.7, py = VIEW.height * 0.55;
+  let px = VIEW.width * 0.4, py = VIEW.height * 0.55;
   const h = {
-    page, log,
+    page, log, now,
     wait: (ms) => sleep(ms / K),
     mark: (label) => log.events.push({ t: now(), type: 'mark', label }),
     async move(x, y, ms = 700) {
@@ -78,8 +78,54 @@ async function film(name, page, ctx, script) {
     },
     async click(label) { log.events.push({ t: now(), type: 'click', label, x: px, y: py }); await page.mouse.down(); await sleep(70 / K); await page.mouse.up(); },
     async dblclick(label) { log.events.push({ t: now(), type: 'dblclick', label, x: px, y: py }); await page.mouse.dblclick(px, py, { delay: 60 }); },
-    async box(sel, label) { const b = await page.locator(sel).first().boundingBox(); if (b) log.boxes[label] = { ...b, t: now() }; return b; },
+    async box(sel, label) { const b = await page.locator(sel).filter({ visible: true }).first().boundingBox({ timeout: 2500 }).catch(() => null); if (b) log.boxes[label] = { ...b, t: now() }; return b; },
     until: (fn, ms) => page.waitForFunction(fn, null, { timeout: ms / K, polling: 50 }),
+    // the first visible element for a Playwright selector
+    el: (sel) => page.locator(sel).filter({ visible: true }).first(),
+    // scroll the element's scrolling panel so the element sits in view, eased, in the page's own time
+    async scrollTo(sel, { block = 'center', ms = 700 } = {}) {
+      const el = await h.el(sel).elementHandle();
+      await el.evaluate((e, { block, ms }) => new Promise((done) => {
+        let p = e.parentElement;
+        while (p && !(p.scrollHeight > p.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+        if (!p) { done(); return; }
+        const pr = p.getBoundingClientRect(), er = e.getBoundingClientRect();
+        const off = block === 'start' ? er.top - pr.top - 12 : er.top + er.height / 2 - (pr.top + pr.height / 2);
+        const from = p.scrollTop, to = Math.max(0, Math.min(p.scrollHeight - p.clientHeight, from + off)), t0 = performance.now();
+        const sb = p.style.scrollBehavior; p.style.scrollBehavior = 'auto';
+        const step = (t) => {
+          const k = Math.min(1, (t - t0) / ms), q = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+          p.scrollTop = from + (to - from) * q;
+          if (k < 1) requestAnimationFrame(step); else { p.style.scrollBehavior = sb; done(); }
+        };
+        requestAnimationFrame(step);
+      }), { block, ms });
+    },
+    // move onto an element (logging its box under the label); scrolls it into view first if it is off screen
+    async go(sel, label, { ms = 650, ax = 0.5, ay = 0.5 } = {}) {
+      let b = await h.el(sel).boundingBox();
+      if (b && (b.y < 64 || b.y + b.height > VIEW.height - 8)) { await h.scrollTo(sel, { ms: 600 }); b = await h.el(sel).boundingBox(); }
+      log.boxes[label] = { ...b, t: now() };
+      await h.move(b.x + b.width * ax, b.y + b.height * ay, ms);
+      return b;
+    },
+    async press(sel, label, { pause = 150, ...o } = {}) { const b = await h.go(sel, label, o); await h.wait(pause); await h.click(label); return b; },
+    async type(text, per = 70) {
+      log.events.push({ t: now(), type: 'type', label: 'type', text, per: per / 1000 });
+      for (const ch of text) { await page.keyboard.type(ch); await sleep(per / K); }
+    },
+    async key(k, label) { log.events.push({ t: now(), type: 'key', label, key: k }); await page.keyboard.press(k); },
+    // where a record sits on the map right now (CSS px of the page)
+    async mapPoint(id, label) {
+      const p = await page.evaluate(async (id) => {
+        const fc = await (await fetch(id[0] === 'S' ? '/data/transport.geojson' : '/data/attractions.geojson')).json();
+        const f = fc.features.find((x) => x.properties.id === id), m = window.__kyotoMap;
+        const q = m.project(f.geometry.coordinates), r = m.getContainer().getBoundingClientRect();
+        return { x: r.x + q.x, y: r.y + q.y };
+      }, id);
+      log.boxes[label] = { x: p.x - 10, y: p.y - 10, width: 20, height: 20, t: now() };
+      return p;
+    },
   };
   await page.mouse.move(px, py);
   await page.evaluate((k) => window.__timeScale(k), K);
@@ -97,12 +143,196 @@ async function film(name, page, ctx, script) {
   console.log(`${name}: ${frames.length} frames over ${(ts.at(-1) - ts[0]).toFixed(2)} s of page time (${(frames.length / (ts.at(-1) - ts[0])).toFixed(1)} fps), ${gaps.length} gaps over 34 ms (longest ${Math.round(Math.max(0, ...gaps) * 1000)} ms)`);
 }
 
+// Kiyomizu-dera, opened from the search box (used to set up the clips that start on its place card)
+const openKiyomizu = async (page) => {
+  await page.locator('#q').fill('Kiyomizu'); await page.waitForTimeout(700);
+  await page.locator('.results button', { hasText: 'A00560' }).click(); await page.waitForTimeout(3800);
+};
+
 const clips = {
   // the cover: the opening video and the title, nothing touched
   async cover(h) {
     await h.wait(4200);
   },
-  // the dashboard's map side -> "Sort the data" -> double-click the sphere -> the sort to its 済 seal
+  // 01 the top bar: the two counters, Journeys & Fares, Data & Sources
+  async topbar(h) {
+    await h.wait(500);
+    await h.box('.top .counts', 'counts');
+    await h.go('.top .counts .count', 'kpi', { ms: 850, ay: 0.7 });
+    await h.wait(900);
+    await h.press('nav.status button:has-text("Journeys")', 'journeys', { ms: 700 });
+    await h.wait(1500); await h.box('.sheet', 'sheetJ'); await h.wait(1700);
+    await h.key('Escape', 'escJ'); await h.wait(650);
+    await h.press('nav.status button:has-text("Data & Sources")', 'sources', { ms: 650 });
+    await h.wait(1500); await h.box('.sheet', 'sheetS'); await h.wait(1900);
+    await h.key('Escape', 'escS'); await h.wait(700);
+  },
+  // 02 search -> the place card -> English first
+  async search(h) {
+    await h.wait(400);
+    await h.press('#q', 'search', { ms: 850 });
+    await h.wait(250);
+    await h.type('Kiyomizu', 75);
+    h.mark('typed');
+    await h.wait(900); await h.box('.results', 'results');
+    await h.press('.results button:has-text("A00560")', 'pick', { ms: 700 });
+    await h.wait(2900);
+    await h.box('.place img', 'photo'); await h.box('.place h2', 'title');
+    await h.go('.add-trip', 'addTrip', { ms: 700 });
+    await h.wait(1100);
+    await h.press('.lang-order', 'enFirst', { ms: 850 });
+    await h.wait(400); await h.box('.place h2', 'titleEn');
+    await h.wait(1400);
+  },
+  // 03 a walking route from a station, then a bus from the stop nearby
+  routes: {
+    setup: openKiyomizu,
+    async run(h) {
+      const { page } = h;
+      await h.wait(400);
+      await h.press('.place button:has-text("Pick start on map")', 'pickStart', { ms: 800 });
+      await h.wait(500); await h.box('.pick-bar', 'pickBar');
+      const st = await h.mapPoint('S01877', 'station');
+      await h.move(st.x, st.y, 900); await h.wait(200);
+      await h.click('start');
+      await h.until(() => /\d+ min/.test(document.querySelector('.place')?.innerText || ''), 9000).catch(() => {});
+      h.mark('routed');
+      await h.wait(1400);
+      await h.press('.place button:has-text("Cycle")', 'cycle', { ms: 650 });
+      await h.until(() => /· cycle/.test(document.querySelector('.place')?.innerText || ''), 9000).catch(() => {});
+      h.mark('cycled');
+      await h.wait(1500);
+      await h.scrollTo('.place :text("Buses near here")', { block: 'start', ms: 900 });
+      await h.wait(300);
+      await h.press('.place button:has-text("58 →")', 'bus', { ms: 700 });
+      await h.wait(5200);
+    },
+  },
+  // 04 the filters: categories and transport with their counters, coverage
+  async filters(h) {
+    await h.wait(400);
+    await h.press('.bento button.link:has-text("None")', 'catNone', { ms: 850 });
+    await h.wait(1300); await h.box('.top .counts', 'kpi0');
+    await h.press('label.chk:has-text("Temple") input', 'temple', { ms: 650 });
+    await h.wait(700);
+    await h.press('label.chk:has-text("Shrine") input', 'shrine', { ms: 450 });
+    await h.wait(1500); await h.box('.top .counts', 'kpi116');
+    await h.press('.bento button.link:has-text("None") >> nth=1', 'trNone', { ms: 750 });
+    await h.wait(900);
+    await h.press('label.chk:has-text("Rail") input', 'rail', { ms: 550 });
+    await h.wait(1500);
+    await h.press('.bento button:has-text("Show coverage")', 'coverage', { ms: 800 });
+    await h.wait(2600);
+  },
+  // 05 the map tools down the left of the map
+  async tools(h) {
+    await h.wait(300);
+    await h.go('.map-tools.rail button:has-text("Study area")', 'rail', { ms: 850 });
+    await h.wait(900); await h.box('.map-tools.rail', 'railOpen');
+    await h.press('.map-tools.rail button:has-text("Legend")', 'legend', { ms: 450 });
+    await h.wait(500);
+    await h.move(520, 470, 600);                  // off the rail, so it folds away from the legend
+    await h.wait(400); await h.box('.map-legend', 'legendBox');
+    await h.wait(900);
+    await h.press('.map-legend button:has-text("GSI pale")', 'gsi', { ms: 750 });
+    await h.wait(2300);
+    await h.press('.map-legend button:has-text("Styled")', 'styled', { ms: 500 });
+    await h.wait(1200);
+    await h.key('Escape', 'escL'); await h.wait(500);
+    await h.press('.map-tools.rail button.d3t', 'd3', { ms: 750 });
+    await h.wait(3800);
+    await h.press('.map-tools.rail button.arrive', 'topdown', { ms: 750 });
+    await h.wait(2200);
+    await h.press('.map-tools.rail button.ask-rail', 'ask', { ms: 750 });
+    await h.wait(1900); await h.box('section.as.on', 'askPanel');
+    await h.wait(1200);
+  },
+  // 06 Analysis: density, walking access, bus routes (over central Kyoto, where the layers can be seen)
+  analysis: { setup: async (page) => { await page.evaluate(() => window.__kyotoMap.jumpTo({ center: [135.762, 35.008], zoom: 11.6 })); await page.waitForTimeout(2500); }, async run(h) {
+    const { page } = h;
+    await h.wait(300);
+    await h.press('.fold.analysis .fold-h', 'anFold', { ms: 850 });
+    await h.wait(400);
+    await h.scrollTo('.fold.analysis', { block: 'start', ms: 800 });
+    await h.press('button[aria-controls=an-density]', 'density', { ms: 600 });
+    await h.wait(500);
+    await h.press('#an-density button:has-text("KDE result")', 'kde', { ms: 600 });
+    await h.wait(2600);
+    // back to Off, so the walking routes are not drawn over the red density cells
+    await h.press('#an-density button:text-is("Off")', 'kdeOff', { ms: 450 });
+    await h.wait(400);
+    await h.press('button[aria-controls=an-walk]', 'walk', { ms: 650 });
+    await h.wait(500);
+    await h.press('#an-walk button:has-text("Show routes on map")', 'walkRoutes', { ms: 700 });
+    // the map flies out to the whole prefecture; the routes are a few hundred metres long, so scroll in on Kiyomizu-dera
+    await h.until(() => !window.__kyotoMap.isMoving(), 6000).catch(() => {});
+    await h.wait(500);
+    const k = await h.mapPoint('A00560', 'kiyomizu');
+    await h.move(k.x, k.y, 800);
+    h.log.events.push({ t: h.now(), type: 'wheel', label: 'zoomIn', x: k.x, y: k.y });
+    for (let i = 0; i < 14; i++) { await page.mouse.wheel(0, -300); await h.wait(70); }
+    await h.until(() => !window.__kyotoMap.isMoving(), 6000).catch(() => {});
+    h.mark('zoomed');
+    await h.move(k.x + 70, k.y + 60, 500);   // off the marker, so its name tag goes
+    await h.wait(2200);
+    await h.press('button[aria-controls=an-bus]', 'busList', { ms: 650 });
+    await h.wait(400);
+    await h.press('#bus-q', 'busQ', { ms: 550 });
+    await h.type('205', 90);
+    await h.wait(700);
+    await h.press('#an-bus .bus-pick-i', 'bus205', { ms: 600 });
+    await h.wait(4800);
+  } },
+  // 07 Plan your trip
+  async trip(h) {
+    const { page } = h;
+    await h.wait(300);
+    await h.press('.plan-entry', 'plan', { ms: 850 });
+    await h.wait(3600);
+    await h.press('.ema >> nth=0', 'ema1', { ms: 900 });
+    await h.wait(2000);
+    // three different places: the first popular one, then a museum and a shrine from "Worth adding near Day 1"
+    const card = '[aria-label^="Add "][aria-label$="to Day 1"]';
+    for (const [n, pick] of [[1, card], [2, `${card}:has-text("Museum")`], [3, `${card}:has-text("Shrine")`]]) {
+      await h.press(pick, 'add' + n, { ms: 650 });
+      await h.wait(1500);
+    }
+    await h.press('button:has-text("Play day")', 'play', { ms: 700 });
+    await h.wait(3600);
+    await h.press('button:has-text("Best order")', 'best', { ms: 650 });
+    await h.wait(1600); await h.box('[role=dialog]:has-text("Best order")', 'bestBox');
+    const use = page.locator('button:has-text("Use this order")').filter({ visible: true });
+    await h.press((await use.count()) ? 'button:has-text("Use this order")' : 'button:has-text("Keep mine")', 'bestDone', { ms: 650 });
+    await h.wait(1300);
+    await h.press('button:has-text("Export")', 'ics', { ms: 650 });
+    await h.wait(1000);
+    await h.key('/', 'slash'); await h.wait(1300);
+    await h.key('Escape', 'escSearch'); await h.wait(500);
+    await h.press('role=button[name="Dashboard"]', 'back', { ms: 850 });
+    await h.wait(3000);
+  },
+  // 09 look and layout: light/dark, the season, music, more room for the map
+  async look(h) {
+    const { page } = h;
+    await h.wait(300);
+    await h.press('.theme-toggle', 'theme', { ms: 850 });
+    await h.wait(2600);
+    await h.press('summary[aria-label^="Season theme"]', 'season', { ms: 800 });
+    await h.wait(700);
+    await page.locator('details select').first().selectOption('spring').catch(() => {});
+    h.mark('spring');
+    await h.wait(2200);
+    await h.press('.music-btn', 'music', { ms: 900 });
+    await h.wait(1600);
+    await h.press('button[aria-label="Expand the map"]', 'expand', { ms: 850 });
+    await h.wait(1800);
+    await h.press('button[aria-label="Reset the layout"]', 'reset', { ms: 700 });
+    await h.wait(1500);
+    await h.go('.fx-toggle', 'fx', { ms: 800 });    // pointed at, not pressed: the cursor light stays off
+    h.mark('fxHover');
+    await h.wait(1800);
+  },
+  // 08 the dashboard's map side -> "Sort the data" -> double-click the sphere -> the sort to its 済 seal
   async sort(h) {
     const { page } = h;
     await h.box('.sort-btn', 'sortBtn');
@@ -137,16 +367,22 @@ const clips = {
 const want = args.length ? args : Object.keys(clips);
 const browser = await chromium.launch({ channel: 'msedge', args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--hide-scrollbars', `--force-device-scale-factor=${DPR}`] });
 for (const name of want) {
-  if (!clips[name]) { console.error('no clip', name); continue; }
+  const clip = typeof clips[name] === 'function' ? { run: clips[name] } : clips[name];
+  if (!clip) { console.error('no clip', name); continue; }
   const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: DPR });
   await ctx.addInitScript(SLOW_MO);
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL);
   await page.evaluate(() => document.fonts.ready);
+  // the site's cursor light (the glowing trail that follows the pointer) is switched off for the video
+  const fx = page.locator('.fx-toggle');
+  if ((await fx.getAttribute('aria-label')) !== 'Cursor light: Off') await fx.click();
+  if ((await fx.getAttribute('aria-label')) !== 'Cursor light: Off') throw new Error('the cursor light did not switch off');
   if (name !== 'cover') { await page.evaluate(() => document.getElementById('dashboard').scrollIntoView()); }
   await page.waitForTimeout(name === 'cover' ? 3500 : 5000);   // the video starts / the map tiles settle
-  await film(name, page, ctx, clips[name]);
+  if (clip.setup) await clip.setup(page);
+  await film(name, page, ctx, clip.run);
   if (errors.length) console.log(`${name}: page errors`, errors);
   await ctx.close();
 }

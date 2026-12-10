@@ -1278,3 +1278,41 @@ kyoto-gis-dashboard/
 - 逐帧抽查两次。第一次发现：鼠标在球体上移动那段被加速到 3 倍，FAST-FORWARD 标记盖住了说明框，而且说明框超出画面右边；章节卡第一帧是空的。改法：重新录，鼠标移动快一些（那段现在只加速 1.4 倍，不显示标记）；推近球体时少推一点，说明框收窄；章节卡色块第一帧就露出一部分。第二次没有发现问题。
 - 成片：H.264 1920×1080、60 fps、900 帧、15.0 秒，AAC 48 kHz 立体声，46.3 MB。
 - 网站没有改动，所以这次没有重新打 Windows ZIP，也没有重新发布在线预览。
+
+## 7ze. 2026-12-11：完整功能导览视频（2 分 17 秒）
+
+在 7zd 的试片上做成完整版：一章讲一部分，镜头推到每个按钮上，旁边写出它做什么，然后真的按下去。网站本身没有改动。做法和命令见 `video/README.md`。
+
+**内容**（`video/out/feature-tour.mp4`，1920×1080，60 fps，137 秒）
+- 开场、封面、四个网页上的真实数字（同试片），然后 10 章，每章先一张两拍的标题卡（编号、标题、副标题、一个印章字）：
+  1. **The top bar** 標：顶栏两个计数器；Journeys & Fares（9 条从京都站出发的样例行程，成人 ¥230 / 儿童 ¥120）；Data & Sources；按 Esc 关闭。
+  2. **Find a place** 探：搜索框（英文、日文名或记录编号 A00560）；选中后的地点卡（照片和作者、类别、所在区）；Add to trip；English first 切换名字顺序。
+  3. **Routes & buses** 路：Pick start on map，在地图上点清水五条站，算出步行路线；切换 Cycle；Buses near here 里点一条 58 路，路线画到地图上（写明没有时刻表）。
+  4. **Filters** 選：类别 None → 计数器变 0；勾 Temple 和 Shrine → 116；交通只留 Rail；Show coverage（26 个市町村按记录数着色）。
+  5. **Map tools** 図：工具栏展开；Legend 和三种底图（Styled / GSI pale / OSM raster）；3D density；Top-down；Ask the atlas（只打开面板，不发问题，不产生 Gemini 费用）。
+  6. **Analysis** 析：Attraction Density 的 KDE 结果（写明不代表游客数或拥挤程度）；Walking Access 的 Show routes on map，滚轮放大后看到沿道路的步行路线（公交和铁路两种颜色）；Bus Routes 搜 205 并在地图上播放。
+  7. **Plan your trip** 旅：Plan your trip（障子门）；点一天的绘马；加三个地点；Play day（Day 1 地图上按时间走一遍）；Best order（显示现在 29 分钟、最佳顺序 29 分钟，选 Keep mine）；Export .ics（出现 “Calendar file saved (kyoto-trip.ics)”）；按 / 打开 Add a place；Dashboard 回到地图。
+  8. **Sort the data** 整理：试片的整理动画（翻面、双击球体、644 条逐条检查、済 印章）。
+  9. **Look & layout** 彩：明暗主题；季节主题（选 Spring）；背景音乐；Expand the map 和 Reset the layout；最后指出右上角的 Cursor light 开关（这次录像时是关着的）。
+  10. **Keys & gestures** 鍵：Esc、/、Enter、双击、← →、拖动，各自在哪里起作用（都对照过代码）。
+- 结尾：京 印章、网站名和 10 章的目录。
+- 节奏和试片一样是 120 BPM：每一次点击、按键落在拍上，配乐里同一刻有一声；不重要的等待用 2–5 倍快进（右上角写 FAST-FORWARD 和倍数），把真实的动态模糊留下来。
+
+**录像时关掉了 Cursor light**：网站右上角的 Cursor light（跟着鼠标的萤火虫光点）每段开拍前都先关掉，关不掉就停下报错；画面里的白色箭头是视频自己画的鼠标，按录像时记下的真实路径移动。用户打开网站时 Cursor light 仍和以前一样（第一次默认开，之后记住用户的选择）。
+
+**改了什么**（都在 `video/` 里）
+- `scripts/record.mjs`：10 段录像（`cover`、`topbar`、`search`、`routes`、`filters`、`tools`、`analysis`、`trip`、`sort`、`look`）；新的辅助函数：自动把目标滚到画面里、按键和打字也记录下来、在地图上按真实坐标找一个车站或景点；按钮位置等 2.5 秒找不到就跳过（以前一个写错的选择器会让录像卡 30 秒）。
+- `src/tour.json`：每章的标题、拍数和“第几拍对应录像的哪一刻”；`scripts/cut.py --tour` 按它剪，现在几段同时剪（`--jobs`，默认 4 段；7 段用了 7 分 20 秒）。
+- `src/Tour.jsx`：每章的步骤表，镜头关键帧、聚光灯、圈、说明框位置都由录像里记下的按钮位置算出来；说明框会自动避开画面边缘，必要时可以指定离按钮多远。
+- `scripts/synth.py`（乐器，从 `music.py` 拆出来，试片的配乐逐字节相同）和 `scripts/music_tour.py`（完整版的配乐）。
+
+**检查和改正**
+- 每段录像都先看一张整段的缩略图。发现并改了：工具栏一段两个选择器写错，各卡了约 12 秒；行程一段 Best order 的对话框没关，后面的 Export 和 / 都没起作用，而且加的三个地点有两个是同一座寺的观景点；分析一段第一次在全县的比例尺下看不出 KDE 和步行路线，第二次放得太大、整个画面被密度图染红，最后改成先把密度图关掉再放大到街区；外观一段第一次和剪辑同时跑，电脑太忙只有每秒 26 帧，重新录后约 58 帧。
+- 渲染前抽了 78 帧看。改了两处：Export .ics 的说明框挡住了网站自己的“已保存”提示，Zoom in 的说明框贴着地点名牌；两个说明框都移开了一些。渲染后又从成片里每 3 秒抽一帧，从头到尾看了一遍。
+- 配乐：第一次峰值设在 -1 dBFS，压成 AAC 后到了 0 dB（可能轻微削波），改成 -2 dBFS 只换了音轨，现在成片里最高 -0.2 dB，平均 -13.5 dB。
+- 成片：H.264 1920×1080、60 fps、8,220 帧、137.0 秒，AAC 48 kHz 立体声，395 MB（`out/` 不提交）；另做了一个 1280×720、30 fps、28 MB 的压缩版方便传送。
+- 说明框里的每一句都对照过网站的文字或代码（例如 / 打开的是 Add a place，不是搜索框；步行路线按 bus / rail 两种颜色画）。
+
+**顺便发现的网站问题（这次没改）**：打开 Journeys & Fares 或 Data & Sources 时，地图左边的工具栏压在面板左边缘上，标题开头的字被挡住（“Sample journeys…” 只看到 “mple journeys…”）。
+
+网站没有改动，所以这次没有重新打 Windows ZIP，也没有重新发布在线预览。

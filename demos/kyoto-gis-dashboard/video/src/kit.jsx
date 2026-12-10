@@ -125,7 +125,7 @@ export const Ring = ({ x, y, w, h, r = 10, f, from, pad = 8, beatAt = [] }) => {
 };
 
 // screen-space label tied to a point: a leader line, then a title and a line of text that slide in
-export const Callout = ({ from, to = Infinity, f, ax, ay, dx = 60, dy = 80, kicker, title, body, align = 'left', keycap, maxW = 620 }) => {
+export const Callout = ({ from, to = Infinity, f, ax, ay, dx = 60, dy = 80, kicker, title, body, align = 'left', valign = 'top', keycap, maxW = 620 }) => {
   const t = f - from;
   if (t < 0 || f > to + 10) return null;
   const gone = ramp(f, to, to + 9, 0, 1, E.in);
@@ -137,7 +137,7 @@ export const Callout = ({ from, to = Infinity, f, ax, ay, dx = 60, dy = 80, kick
         <circle cx={ax} cy={ay} r={5 * line} fill={C.shuHot} />
         <line x1={ax} y1={ay} x2={ax + dx * line} y2={ay + dy * line} stroke={C.shuHot} strokeWidth="2.5" strokeDasharray={len} />
       </svg>
-      <div style={{ position: 'absolute', left: align === 'left' ? Math.min(ex, W - 40 - maxW - 52) : undefined, right: align === 'right' ? Math.min(W - ex, W - 40 - maxW - 52) : undefined, top: ey - 14, opacity: box, transform: `translateY(${(1 - box) * 18}px)`, clipPath: `inset(0 ${(1 - box) * 100}% 0 0)` }}>
+      <div style={{ position: 'absolute', left: align === 'left' ? Math.max(40, Math.min(ex, W - 40 - maxW - 52)) : undefined, right: align === 'right' ? Math.max(40, Math.min(W - ex, W - 40 - maxW - 52)) : undefined, top: valign === 'top' ? Math.max(40, ey - 14) : undefined, bottom: valign === 'bottom' ? Math.max(40, H - ey - 14) : undefined, opacity: box, transform: `translateY(${(1 - box) * 18}px)`, clipPath: `inset(0 ${(1 - box) * 100}% 0 0)` }}>
         <div style={{ background: 'rgba(11,12,17,.92)', borderLeft: `4px solid ${C.shuHot}`, padding: '16px 24px 18px', borderRadius: 6, boxShadow: '0 18px 50px rgba(0,0,0,.45)', maxWidth: maxW }}>
           {kicker && <div style={{ font: `500 17px ${F.mono}`, letterSpacing: '0.24em', color: C.gold, marginBottom: 8 }}>{kicker}</div>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, font: `600 40px ${F.sans}`, color: C.washi, letterSpacing: '-0.01em' }}>{keycap}{title}</div>

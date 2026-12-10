@@ -1,6 +1,11 @@
 # 功能演示视频（Remotion）
 
-用网站本身的真实录像做的功能演示视频。现在是 15 秒的试片：开场 → 封面 → 四个网页上的真实数字 → 章节卡 → “Sort the data” 的完整操作（点按钮、翻面、双击球体、排序、済 印章）。说明见总 README 的 7zd。
+用网站本身的真实录像做的功能演示视频，有两个版本：
+
+- **完整导览 `Tour`**（约 2 分钟）：开场 → 封面 → 四个真实数字 → 10 章，每章一张标题卡加一段真实操作，镜头推到每个按钮上，旁边写出它做什么：顶部栏、找地点、路线和巴士、筛选、地图工具、分析、行程规划、整理数据、外观和版面、快捷键 → 结尾。说明见总 README 的 7ze。
+- **15 秒试片 `TestCut`**：开场 → 封面 → 数字 → “Sort the data”。说明见总 README 的 7zd。
+
+录像时网站的 Cursor light（跟着鼠标的萤火虫光点）都先关掉；画面里的白色箭头是视频自己画的鼠标，位置来自录像时记下的真实鼠标路径。
 
 ## 做一遍
 
@@ -9,19 +14,27 @@
 ```
 npm install
 npx remotion browser ensure     # Remotion 自己的无头 Chrome（约 130 MB，只要一次）
-npm run record                  # 用 Edge 拍网站 -> raw/<片段>/（每帧 JPEG + log.json）
-npm run cut                     # 按节拍重新排时间 -> public/clips/*.mp4 和 src/clips.json
-npm run music                   # 合成配乐 -> public/audio/test-cut.wav
-npm run render                  # -> out/test-cut.mp4（1920×1080，60 fps）
+npm run record                  # 用 Edge 拍网站 -> raw/<片段>/（每帧 JPEG + log.json）；也可以只拍几段：npm run record -- trip look
+# 完整导览
+npm run cut:tour                # 按 src/tour.json 排到节拍上 -> public/clips/tour-*.mp4 和 src/tour-clips.json
+npm run music:tour              # 合成配乐 -> public/audio/tour.wav
+npm run render:tour             # -> out/feature-tour.mp4（1920×1080，60 fps）
+# 15 秒试片
+npm run cut                     # 按 src/edit.json -> public/clips/*.mp4 和 src/clips.json
+npm run music                   # -> public/audio/test-cut.wav
+npm run render                  # -> out/test-cut.mp4
 ```
 
 `npm run studio` 可以在浏览器里一帧一帧看、改。
 
 ## 各部分做什么
 
-- `scripts/record.mjs`：用 Playwright 驱动 Microsoft Edge（电脑自己的显卡）操作网站，用浏览器自己的 screencast 录每一帧。Edge 用真实的 1.5 倍缩放启动，画面是 2400×1350，推近按钮也清楚；拍的时候网页放慢到 0.4 倍（时钟、计时器、CSS 动画和视频一起慢），所以回到原速大约每秒 60 帧。同时记下鼠标的路径、点击，和要指出来的按钮的位置。
-- `src/edit.json`：剪辑表。120 BPM，60 fps，一拍 30 帧，开头 1 秒引子后第 0 拍是重拍。每个镜头写“第几拍对应录像的第几秒”，也可以写事件（`"sphere+0.5"` = 双击球体后 0.5 秒），重新录了也不用改。
-- `scripts/cut.py`：按剪辑表把录像排到节拍上。快进的部分把一帧时间里录到的几帧平均，得到真实的动态模糊；其他部分在相邻两帧之间过渡。快过 1.6 倍的地方，画面右上角会显示 FAST-FORWARD 和倍数。
+- `scripts/record.mjs`：用 Playwright 驱动 Microsoft Edge（电脑自己的显卡）操作网站，用浏览器自己的 screencast 录每一帧。Edge 用真实的 1.5 倍缩放启动，画面是 2400×1350，推近按钮也清楚；拍的时候网页放慢到 0.4 倍（时钟、计时器、CSS 动画和视频一起慢），所以回到原速大约每秒 60 帧。同时记下鼠标的路径、点击、按键，和要指出来的按钮的位置。每一段都在新的浏览器里拍，开拍前先把 Cursor light 关掉（关不掉就停下报错）。片段：`cover`、`topbar`、`search`、`routes`、`filters`、`tools`、`analysis`、`trip`、`sort`、`look`。
+- `src/tour.json`：完整导览的剪辑表：每章的标题、副标题、印章字、拍数，以及“第几拍对应录像的哪一刻”。
+- `src/Tour.jsx`：完整导览的画面。每章的步骤写在 `STEPS` 里：哪个事件（例如点 Journeys & Fares 的那一下）、镜头推到哪个按钮、放大多少、说明框写什么；镜头的关键帧、聚光灯、圈、点击波纹和说明框的位置都由此算出来。说明框里的每一句话都对照过网站自己的文字或代码。
+- `scripts/music_tour.py`、`scripts/synth.py`：完整导览的配乐，乐器和试片相同（`synth.py`），按画面排：标题卡上拍手和上升音，画面里每一次点击和按键都有一声。
+- `src/edit.json`：试片的剪辑表。120 BPM，60 fps，一拍 30 帧，开头 1 秒引子后第 0 拍是重拍。每个镜头写“第几拍对应录像的第几秒”，也可以写事件（`"sphere+0.5"` = 双击球体后 0.5 秒），重新录了也不用改。
+- `scripts/cut.py`：按剪辑表把录像排到节拍上。快进的部分把一帧时间里录到的几帧平均，得到真实的动态模糊；其他部分在相邻两帧之间过渡。快过 1.6 倍的地方，画面右上角会显示 FAST-FORWARD 和倍数。几个镜头同时剪（`--jobs N`，默认 4），也可以只剪几个：`python scripts/cut.py --tour tour-trip tour-look`。
 - `scripts/music.py`：配乐全部用代码合成（没有采样，不用别人的音乐）。拨弦声用 Karplus-Strong，接近古筝，用都节音阶（D Eb G A Bb）；点击声、转场声和印章的重击都放在和画面同一拍上。
 - `src/TestCut.jsx`、`src/kit.jsx`：画面。鼠标、点击波纹、聚光灯和说明框都按录像里记下的真实位置画。
 

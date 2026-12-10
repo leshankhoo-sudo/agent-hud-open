@@ -1,0 +1,509 @@
+{
+  "fps": 60,
+  "beat": 30,
+  "pickup": 60,
+  "intro": 8,
+  "card": 2,
+  "outro": 6,
+  "note": "The full feature tour on a 120 BPM grid: beat 0 (the drop) is frame 60. The cover runs beats 0-4 and the four numbers 4-8; then each chapter has a two-beat title card and its footage. A chapter's map pairs a beat (from the start of its footage) with the moment of its clip to show then, in seconds of the page's own time or as a logged event ('journeys', 'bus+4.9' = 4.9 s after it). Between two pairs the footage runs at a steady speed. Shared by scripts/cut.py, scripts/music_tour.py and src/Tour.jsx.",
+  "cover": {
+    "clip": "cover",
+    "map": [
+      [
+        0,
+        0.25
+      ],
+      [
+        4,
+        2.65
+      ]
+    ]
+  },
+  "chapters": [
+    {
+      "id": "topbar",
+      "clip": "topbar",
+      "title": "The top bar",
+      "sub": "COUNTERS · FARES · SOURCES",
+      "kanji": "標",
+      "beats": 18,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          5,
+          "journeys"
+        ],
+        [
+          11,
+          "escJ"
+        ],
+        [
+          13,
+          "sources"
+        ],
+        [
+          17,
+          "escS"
+        ],
+        [
+          18,
+          "escS+0.55"
+        ]
+      ]
+    },
+    {
+      "id": "search",
+      "clip": "search",
+      "title": "Find a place",
+      "sub": "SEARCH · PLACE CARD · NAMES",
+      "kanji": "探",
+      "beats": 20,
+      "map": [
+        [
+          0,
+          0.2
+        ],
+        [
+          3,
+          "search"
+        ],
+        [
+          5,
+          "typed"
+        ],
+        [
+          8,
+          "pick"
+        ],
+        [
+          12,
+          "pick+2.6"
+        ],
+        [
+          15.5,
+          "enFirst-0.9"
+        ],
+        [
+          17,
+          "enFirst"
+        ],
+        [
+          20,
+          "enFirst+1.75"
+        ]
+      ]
+    },
+    {
+      "id": "routes",
+      "clip": "routes",
+      "title": "Routes & buses",
+      "sub": "WALK · CYCLE · DRIVE · BUS",
+      "kanji": "路",
+      "beats": 22,
+      "map": [
+        [
+          0,
+          0.45
+        ],
+        [
+          2.5,
+          "pickStart"
+        ],
+        [
+          6,
+          "start"
+        ],
+        [
+          10,
+          "cycle"
+        ],
+        [
+          15,
+          "bus"
+        ],
+        [
+          22,
+          "bus+4.9"
+        ]
+      ]
+    },
+    {
+      "id": "filters",
+      "clip": "filters",
+      "title": "Filters",
+      "sub": "CATEGORIES · TRANSPORT · COVERAGE",
+      "kanji": "選",
+      "beats": 20,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          3,
+          "catNone"
+        ],
+        [
+          7,
+          "temple"
+        ],
+        [
+          9,
+          "shrine"
+        ],
+        [
+          12.5,
+          "trNone"
+        ],
+        [
+          14.5,
+          "rail"
+        ],
+        [
+          17,
+          "coverage"
+        ],
+        [
+          20,
+          "coverage+2.55"
+        ]
+      ]
+    },
+    {
+      "id": "tools",
+      "clip": "tools",
+      "title": "Map tools",
+      "sub": "LEGEND · 3D DENSITY · ASK THE ATLAS",
+      "kanji": "図",
+      "beats": 30,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          4,
+          "legend"
+        ],
+        [
+          9,
+          "gsi"
+        ],
+        [
+          11.5,
+          "gsi+1.6"
+        ],
+        [
+          13.5,
+          "styled"
+        ],
+        [
+          15,
+          "escL"
+        ],
+        [
+          17,
+          "d3"
+        ],
+        [
+          22,
+          "d3+3.3"
+        ],
+        [
+          24,
+          "topdown"
+        ],
+        [
+          27,
+          "ask"
+        ],
+        [
+          30,
+          "ask+2.4"
+        ]
+      ]
+    },
+    {
+      "id": "analysis",
+      "clip": "analysis",
+      "title": "Analysis",
+      "sub": "DENSITY · WALKING ACCESS · BUS ROUTES",
+      "kanji": "析",
+      "beats": 30,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          3,
+          "anFold"
+        ],
+        [
+          5,
+          "density"
+        ],
+        [
+          7,
+          "kde"
+        ],
+        [
+          9.5,
+          "kde+2.0"
+        ],
+        [
+          11,
+          "kdeOff"
+        ],
+        [
+          13,
+          "walk"
+        ],
+        [
+          15,
+          "walkRoutes"
+        ],
+        [
+          17.5,
+          "zoomIn"
+        ],
+        [
+          21,
+          "zoomed+1.2"
+        ],
+        [
+          22.5,
+          "busList"
+        ],
+        [
+          24,
+          "busQ"
+        ],
+        [
+          25.5,
+          "bus205"
+        ],
+        [
+          30,
+          "bus205+4.2"
+        ]
+      ]
+    },
+    {
+      "id": "trip",
+      "clip": "trip",
+      "title": "Plan your trip",
+      "sub": "EMA · PLACES · PLAY DAY · EXPORT",
+      "kanji": "旅",
+      "beats": 44,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          3,
+          "plan"
+        ],
+        [
+          6,
+          "plan+2.4"
+        ],
+        [
+          9,
+          "ema1"
+        ],
+        [
+          11,
+          "ema1+1.6"
+        ],
+        [
+          14,
+          "add1"
+        ],
+        [
+          15.5,
+          "add1+0.9"
+        ],
+        [
+          19,
+          "add3+0.8"
+        ],
+        [
+          22,
+          "play"
+        ],
+        [
+          26,
+          "play+3.0"
+        ],
+        [
+          29,
+          "best"
+        ],
+        [
+          31,
+          "best+1.4"
+        ],
+        [
+          32.5,
+          "bestDone"
+        ],
+        [
+          35,
+          "ics"
+        ],
+        [
+          36.5,
+          "ics+0.9"
+        ],
+        [
+          37,
+          "slash"
+        ],
+        [
+          38.5,
+          "escSearch"
+        ],
+        [
+          41,
+          "back"
+        ],
+        [
+          44,
+          "back+2.4"
+        ]
+      ]
+    },
+    {
+      "id": "sort",
+      "clip": "sort",
+      "title": "Sort the data",
+      "sub": "TURN THE DASHBOARD OVER",
+      "kanji": "整理",
+      "beats": 18,
+      "map": [
+        [
+          0,
+          "sort-1.98"
+        ],
+        [
+          3,
+          "sort"
+        ],
+        [
+          6,
+          "sort+1.2"
+        ],
+        [
+          9,
+          "sphere"
+        ],
+        [
+          10,
+          "sphere+0.56"
+        ],
+        [
+          11,
+          "sphere+1.26"
+        ],
+        [
+          12,
+          "sphere+3.76"
+        ],
+        [
+          14,
+          "done-0.15"
+        ],
+        [
+          14.5,
+          "done+0.23"
+        ],
+        [
+          15,
+          "done+0.40"
+        ],
+        [
+          18,
+          "done+2.30"
+        ]
+      ]
+    },
+    {
+      "id": "look",
+      "clip": "look",
+      "title": "Look & layout",
+      "sub": "DARK · SEASONS · MUSIC · MORE MAP",
+      "kanji": "彩",
+      "beats": 28,
+      "map": [
+        [
+          0,
+          0.3
+        ],
+        [
+          3,
+          "theme"
+        ],
+        [
+          5.5,
+          "theme+2.4"
+        ],
+        [
+          8,
+          "season"
+        ],
+        [
+          9.5,
+          "spring"
+        ],
+        [
+          11,
+          "spring+1.5"
+        ],
+        [
+          13,
+          "music"
+        ],
+        [
+          15,
+          "music+2.0"
+        ],
+        [
+          17,
+          "expand"
+        ],
+        [
+          19,
+          "expand+1.5"
+        ],
+        [
+          21,
+          "reset"
+        ],
+        [
+          23,
+          "reset+1.5"
+        ],
+        [
+          25.5,
+          "fxHover"
+        ],
+        [
+          28,
+          "fxHover+1.6"
+        ]
+      ]
+    },
+    {
+      "id": "keys",
+      "title": "Keys & gestures",
+      "sub": "SHORTCUTS AND MOUSE MOVES",
+      "kanji": "鍵",
+      "beats": 8
+    }
+  ]
+}

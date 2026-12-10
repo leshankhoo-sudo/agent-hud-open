@@ -18,8 +18,26 @@ import av
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-edit = json.load(open(os.path.join(ROOT, 'src', 'edit.json'), encoding='utf-8'))
+TOUR = '--tour' in sys.argv            # the full feature tour (src/tour.json) instead of the test cut (src/edit.json)
+if TOUR: sys.argv.remove('--tour')
+edit = json.load(open(os.path.join(ROOT, 'src', 'tour.json' if TOUR else 'edit.json'), encoding='utf-8'))
 FPS, BEAT, PICKUP = edit['fps'], edit['beat'], edit['pickup']
+
+
+def tour_shots(t):
+    """The tour's shots on the beat grid: the cover, the numbers, then per chapter a title card and its footage."""
+    shots = [dict(id='tour-cover', clip=t['cover']['clip'], **{'from': 0, 'to': 4}, map=t['cover']['map'])]
+    b = t['intro']
+    for ch in t['chapters']:
+        b += t['card']
+        if ch.get('clip'):
+            shots.append({'id': 'tour-' + ch['id'], 'clip': ch['clip'], 'from': b, 'to': b + ch['beats'],
+                          'map': [[b + x, v] for x, v in ch['map']]})
+        b += ch['beats']
+    return shots
+
+
+if TOUR: edit['shots'] = tour_shots(edit)
 SHUTTER = 0.75
 os.makedirs(os.path.join(ROOT, 'public', 'clips'), exist_ok=True)
 
@@ -44,7 +62,7 @@ def cut(shot):
     # a map value may name a logged event: "sort", "sphere+0.5", "done+0.40" (page seconds from that event)
     def when(v):
         if not isinstance(v, str): return v
-        m = re.fullmatch(r'([a-z]+)([+-][0-9.]+)?', v)
+        m = re.fullmatch(r'([A-Za-z0-9]+)([+-][0-9.]+)?', v)
         e = next(e for e in log['events'] if e.get('label') == m.group(1))
         return e['t'] + float(m.group(2) or 0)
     src, inv = piecewise([[b, when(v)] for b, v in shot['map']])
@@ -59,7 +77,7 @@ def cut(shot):
     st = box.add_stream('libx264', rate=FPS)
     h0, w0 = img(0).shape[:2]
     st.width, st.height, st.pix_fmt = w0, h0, 'yuv420p'
-    st.options = {'crf': '15', 'preset': 'medium', 'x264-params': 'keyint=60'}
+    st.options = {'crf': '15', 'preset': 'fast', 'x264-params': 'keyint=60:threads=4'}
     pointer, speed, blurred = [], [], 0
     P = log['pointer']; pt = [p['t'] for p in P]
     for k in range(n):
@@ -101,11 +119,18 @@ def cut(shot):
             'view': log['view'], 'size': [w0, h0], 'pointer': pointer, 'speed': speed, 'events': events, 'boxes': boxes}
 
 
-want = sys.argv[1:]
-path = os.path.join(ROOT, 'src', 'clips.json')
-result = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
-for shot in edit['shots']:
-    if not want or shot['id'] in want:
-        result[shot['id']] = cut(shot)
-with open(path, 'w', encoding='utf-8', newline='\n') as f:
-    json.dump(result, f, separators=(',', ':'))
+if __name__ == '__main__':
+    # shots are cut side by side, one process each (--jobs N, default 4); the results are merged into one file here
+    from concurrent.futures import ProcessPoolExecutor
+    args = sys.argv[1:]
+    jobs = 4
+    if '--jobs' in args:
+        i = args.index('--jobs'); jobs = int(args[i + 1]); del args[i:i + 2]
+    path = os.path.join(ROOT, 'src', 'tour-clips.json' if TOUR else 'clips.json')
+    result = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    todo = [shot for shot in edit['shots'] if not args or shot['id'] in args]
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for shot, res in zip(todo, pool.map(cut, todo)):
+            result[shot['id']] = res
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(result, f, separators=(',', ':'))
