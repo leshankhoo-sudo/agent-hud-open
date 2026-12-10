@@ -1,0 +1,19 @@
+{
+  "name": "kyoto-atlas-video",
+  "private": true,
+  "description": "Feature demo video for the Kyoto Prefecture Travel Atlas, made from real recordings of the site (README 7zd)",
+  "scripts": {
+    "record": "node scripts/record.mjs",
+    "cut": "python scripts/cut.py",
+    "music": "python scripts/music.py",
+    "studio": "remotion studio src/index.jsx",
+    "render": "remotion render src/index.jsx TestCut out/test-cut.mp4 --crf=16"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "playwright-core": "1.64.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.549"
+  }
+}

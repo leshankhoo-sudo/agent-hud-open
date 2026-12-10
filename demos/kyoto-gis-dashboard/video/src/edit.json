@@ -1,0 +1,14 @@
+{
+  "note": "The edit on a 120 BPM grid. fps 60, one beat = 30 frames, the drop (beat 0) comes after a 60-frame pickup. Each shot maps beats to the clip's page time (seconds, from raw/<clip>/log.json); straight lines between the points, so a steeper part plays faster. A point can name a logged event instead of a time ('sphere+0.5': half a second after the double-click on the sphere), so the edit survives a new recording. scripts/cut.py renders the shots; scripts/music.py writes the soundtrack from the same beats.",
+  "fps": 60,
+  "beat": 30,
+  "pickup": 60,
+  "beats": 28,
+  "shots": [
+    { "id": "cover", "clip": "cover", "from": 0, "to": 4, "map": [[0, 0.25], [4, 2.65]] },
+    { "id": "sort", "clip": "sort", "from": 10, "to": 28, "map": [
+      [10, "sort-1.98"], [13, "sort"], [16, "sort+1.2"], [19, "sphere"], [20, "sphere+0.56"],
+      [21, "sphere+1.26"], [22, "sphere+3.76"], [24, "done-0.15"], [24.5, "done+0.23"], [25, "done+0.40"], [28, "done+2.30"]
+    ] }
+  ]
+}
