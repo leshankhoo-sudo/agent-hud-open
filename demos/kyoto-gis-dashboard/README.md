@@ -1385,4 +1385,6 @@ kyoto-gis-dashboard/
 
 **测试**：单元测试 104 项全部通过（巴士路线改成检查不变的规则：每条路线、每种走法的站都在路线图上而且顺序不倒退、按站计价的路线每对站都有票价、只能下车的站不让上车；新加 “bus fares by stop pair”：南1 从 bs378 坐到不同站是 ¥190、¥280、¥300）。完整浏览器测试（带邮箱的构建）302/302：121 条路线、206 路的四种主要走法和收起来的少班次走法、臨時快速50 写 “runs only on 25 Dec”、南1 写 ¥190–¥300、EX100 的 Where to? 写 “runs on Saturdays, Sundays and holidays · stop order from the operator”、Data & Sources 的新说明。
 
+- **Windows ZIP 和在线预览**：`Kyoto-Prefecture-Travel-Atlas-Windows-2026-12-12b.zip`（1076 个文件，96.0 MB；巴士走法 348 个文件、`fares.json`），用它自带的启动服务器（8766 端口）跑了两次完整浏览器测试：第一次 300/302（两项季节主题：测试跨过日本时间午夜，页面是 12 日打开的秋天，测试算的是 13 日的冬天），第二次 301/302（季节两项通过；“graphics reset: the trip planner's map” 差一点：重置后的地图和以前每次一样 27.1/228，是重置前的截图多拍到了一点东西）。每一项至少在一次里通过，巴士的各项两次都通过。在线预览（Claude artifact）已更新：新的程序、`data/bus/fares.json`、新的 index/variants/timetable；因为最多 510 个文件，又少放了 1 个明朝体字形文件。Cloudflare 的在线版由这次推送自动构建（GitHub 上 Workers Builds：success）。
+
 **注意**：现在整个巴士资料都来自 ODPT，所以 7zf 说的联系邮箱（`VITE_CONTACT_EMAIL`）在线版也要有。Windows ZIP 和在线预览已经有；Cloudflare 的在线版要在构建变量里加上。
