@@ -5,7 +5,7 @@ Run after:  VITE_TARGET=artifact npx vite build --outDir dist-artifact
 
 Nothing here changes what the data says; it only changes how the preview build is packaged:
   0. the Explore city cards use their main image as the small image too (one file per city instead of two);
-  1. the 175 bus route variants (data/bus/variants/<id>.json) go into one file, data/bus/variants.json,
+  1. the bus route variants (data/bus/variants/<id>.json, 348 in 2026-12) go into one file, data/bus/variants.json,
      keyed by the same ids; App.jsx reads that file when VITE_TARGET is 'artifact';
   2. files under data/ that the page never loads (review tables for people, .gitattributes) are left out;
   3. the .woff copy of each font is left out (the .woff2 listed before it is what browsers load), and

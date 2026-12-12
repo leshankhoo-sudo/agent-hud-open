@@ -18,8 +18,8 @@ No departure time other than the first and last is kept, so the timetable cannot
 Matching to the atlas's bus data (public/data/bus/index.json, README 6a):
   stops   GTFS stop_id is a 3-digit stop number plus a pole number: '034210' is stop 034 = atlas key 'bs034'
           (all 707 atlas stops match by name; checked here, the script stops if a name differs)
-  routes  by route number: GTFS route_short_name without "市バス", in NFKC ('市バス１' -> '1'). Named variants that
-          are a different run of the same number ('上終町3', '八条口71') are kept apart, not added to the plain number.
+  routes  by route number, the same way scripts/prepare_bus_odpt.py builds the atlas's routes from this file
+          (scripts/odpt_bus.py: the short name without "市バス" in NFKC, the operator's own names for the rest)
 
 Usage
   python scripts/prepare_bus_timetable.py data/odpt/Kyoto_City_Bus_GTFS_YYYYMMDD.zip [--obtained ISO-time]
@@ -41,6 +41,9 @@ import unicodedata
 import urllib.request
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from odpt_bus import Feed  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public', 'data', 'bus', 'timetable.json')
 CACHE = os.path.join(ROOT, 'data', 'odpt')
@@ -48,8 +51,6 @@ DATASET = 'https://ckan.odpt.org/dataset/kyoto_municipal_transportation_kyoto_ci
 FILE = 'https://api.odpt.org/api/v4/files/odpt/KyotoMunicipalTransportation/Kyoto_City_Bus_GTFS.zip?date={date}'
 UA = 'kyoto-atlas-route-check/1.0'
 JST = dt.timezone(dt.timedelta(hours=9))
-# atlas route numbers that the operator's GTFS names differently (same buses, different label)
-ALIAS = {'観光特急EX100': 'EX100', '観光特急EX101': 'EX101', '20(菱川→淀)': '20', '20(南横大路→淀)': '20'}
 
 
 def newest_date():
@@ -77,11 +78,6 @@ def download(date):
     return path
 
 
-def mins(t):
-    h, m, s = (int(x) for x in t.split(':'))
-    return h * 60 + m + s / 60
-
-
 def hhmm(m):
     m = round(m)
     return f'{m // 60:02d}:{m % 60:02d}'          # past midnight stays 24:xx, as in the timetable
@@ -106,16 +102,9 @@ def build(path, obtained):
             raise SystemExit(f'stop {s["stop_id"]} is {s["stop_name"]} in the timetable but {a["ja"]} in the atlas')
         stop_key[s['stop_id']] = k
 
-    # routes: by number
+    # routes: by number (per trip: one timetable route mixes two of the atlas's routes, see odpt_bus.DEPOT_RUNS)
     by_number = {r['number']: r['key'] for r in atlas['routes']}
-    route_key, extra = {}, collections.Counter()
-    for r in rows('routes.txt'):
-        n = unicodedata.normalize('NFKC', r['route_short_name']).replace('市バス', '').strip()
-        n = ALIAS.get(n, n)
-        if n in by_number:
-            route_key[r['route_id']] = by_number[n]
-        else:
-            extra[n or r['route_id']] += 1
+    numbering, extra = Feed(path), collections.Counter()
 
     # One ordinary day of each kind: the first Wednesday, Saturday and Sunday in the feed's dates with no entry in
     # calendar_dates (no holiday, no school-term or special service change). A trip counts on a day when its service
@@ -141,26 +130,21 @@ def build(path, obtained):
         return on
     runs = {k: running(s) for k, s in sample.items()}
 
-    trips = {}
-    for t in rows('trips.txt'):
-        kinds = [k for k, on in runs.items() if t['service_id'] in on]
-        if t['route_id'] in route_key and kinds:
-            trips[t['trip_id']] = (route_key[t['route_id']], kinds)
-    calls = collections.defaultdict(list)
-    for st in rows('stop_times.txt'):
-        if st['trip_id'] in trips:
-            calls[st['trip_id']].append((int(st['stop_sequence']), st['stop_id'], mins(st['departure_time'] or st['arrival_time']),
-                                         mins(st['arrival_time'] or st['departure_time']), st['pickup_type'] != '1'))
-
-    # (route, stop keys in order) -> minutes from the first stop, per trip and day kind
+    # (route, stop keys in order) -> minutes from the first stop, per run and day kind
     patterns = collections.defaultdict(lambda: {'wd': [], 'sa': [], 'su': []})
     # (stop, route, next stop) -> weekday departure times and Saturday / Sunday counts. The next stop says which way the
     # bus goes: a loop route's two directions end at the same stop, so the terminal alone would mix them.
     at_stop = collections.defaultdict(lambda: {'wd': [], 'sa': 0, 'su': 0})
-    for tid, cs in calls.items():
-        route, kinds = trips[tid]
-        cs.sort()
-        cs = [(stop_key.get(sid), dep, arr, up) for _, sid, dep, arr, up in cs]
+    service = {t['trip_id']: t['service_id'] for t in rows('trips.txt')}
+    for number, tids, cs in numbering.runs():          # one bus end to end (odpt_bus.Feed.runs), as the atlas's ways
+        kinds = [k for k, on in runs.items() if service[tids[0]] in on]
+        if not kinds:
+            continue
+        route = by_number.get(number)
+        if not route:
+            extra[number] += 1
+            continue
+        cs = [(stop_key.get(sid), dep, arr, up) for sid, arr, dep, up, _ in cs]
         cs = [c for c in cs if c[0]]
         if len(cs) < 2:
             continue

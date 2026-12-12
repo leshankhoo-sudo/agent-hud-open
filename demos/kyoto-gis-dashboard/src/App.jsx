@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LocalBuses, LocalBusesHint, LocalBusesSheet } from './LocalBuses.jsx';
-import { BusRoutePicker, BusesNear, StopName, RouteVia, useBusTexts, wherePlaces } from './BusRoutes.jsx';
+import { BusRoutePicker, BusesNear, StopName, RouteVia, useBusTexts, wherePlaces, waysFrom, boardAt } from './BusRoutes.jsx';
 import { iconURL } from './lib/icons.js';
 import { landmarkURL, ICONIC } from './lib/landmarks.js';
 import { MODES, TRANSIT_NOTE, ROUTE_SERVICE, modeOf, fetchRoute, fmtDuration, fmtDistance, initialMode, rememberMode } from './lib/route.js';
@@ -30,7 +30,7 @@ import { SeasonBadge } from './Season.jsx';
 import { seasonFor, initialSeasonMode, rememberSeasonMode } from './lib/season.js';
 import { loadAll, ATTRACTION_CATS, TRANSPORT_TYPES, CATEGORY_LABEL, countBy, filterAttractions, filterTransport, recordLabel, shownName, labelText, LABEL_NOTE, muniLabel, englishPart, muniTourism, setEnglishFirst, isEnglishFirst } from './lib/data.js';
 import { nameTerms } from './lib/terms.js';
-import { timesOn, sourceLine, CONTACT } from './lib/busTimes.js';
+import { timesOn, sourceLine, busSource, CONTACT } from './lib/busTimes.js';
 import { themeOf, pointColor, initialTheme, rememberTheme } from './lib/theme.js';
 import { CLASSES, classLabel } from './lib/muniChoropleth.js';
 import { walkingAvailability, indexWalking, walkingCoverage, IDENTITIES, CUTOFF_M } from './lib/walking.js';
@@ -319,7 +319,8 @@ export default function App() {
       if (token !== busToken.current) return; // a newer choice was made meanwhile
       let startIdx = 0;
       if (stopKey) {
-        const i = v.stops.findIndex((x, k) => x.key === stopKey && k < v.stops.length - 1);
+        let i = v.stops.findIndex((x, k) => x.key === stopKey && k < v.stops.length - 1 && !x.no_on);   // where you can board
+        if (i < 0) i = v.stops.findIndex((x, k) => x.key === stopKey && k < v.stops.length - 1);
         startIdx = i >= 0 ? i : 0;
       }
       setBusProg({ idx: startIdx - 1, done: false });
@@ -993,10 +994,11 @@ export default function App() {
                 </button>
                 {panel === 'bus' && (
                   <div className="entry-body" id="an-bus">
-                    <p className="xs limit">Kyoto City Bus only (one operator), not every bus route in the prefecture. Line and stop order from OpenStreetMap; not live positions.</p>
+                    <p className="xs limit">Kyoto City Bus only (one operator), not every bus route in the prefecture. Routes, lines, stop order, days and fares from the operator's timetable file; not live positions.</p>
                     <BusRoutePicker bus={d.bus} texts={busTexts} value={busRoute} onPick={pickBusRoute} />
                     {busRouteObj && <BusVariants route={busRouteObj} active={busRun?.variant.id} onPick={(v) => startBus(busRouteObj, v.id)} />}
                     {busRouteObj && <BusFare route={busRouteObj} />}
+                    {busRouteObj && <p className="xs muted">{busRouteObj.official_name ? <span lang="ja">{busRouteObj.official_name}</span> : null}{busRouteObj.days && busRouteObj.days !== 'every day' ? ` · runs ${busRouteObj.days}` : ''}{busRouteObj.url ? <> · <a href={busRouteObj.url} target="_blank" rel="noreferrer">operator's route page</a></> : ''}</p>}
                     {busErr && <p className="xs warnline" role="alert">{busErr}</p>}
                   </div>
                 )}
@@ -1179,24 +1181,37 @@ export default function App() {
 }
 
 const BUS_NA = 'Route animation not available yet';
-// Fare from the separate fare package, joined by the official route key.
+// Fare from the operator's fare rules in its timetable file; the child fare is half, rounded up to 10 yen (fare guide).
 function BusFare({ route }) {
   const f = route.fare;
   if (!f) return <p className="xs muted">No fare record for this route.</p>;
-  if (f.adult != null) return <p className="xs bus-fare">Fare: <b className="mono">¥{f.adult}</b> adult · <b className="mono">¥{f.child}</b> child <span className="muted">({f.type === 'sightseeing_express_flat' ? 'sightseeing express, flat' : 'flat'}; checked {f.checked_on})</span></p>;
-  return <p className="xs bus-fare">Fare depends on the boarding and alighting stops. {f.chart_url && <a href={f.chart_url} target="_blank" rel="noreferrer">Official fare chart{f.chart_page ? `, p.${f.chart_page}` : ''}</a>}{f.planner_url && <> · <a href={f.planner_url} target="_blank" rel="noreferrer">trip fare lookup</a></>}</p>;
+  if (f.adult != null) return <p className="xs bus-fare">Fare: <b className="mono">¥{f.adult}</b> adult · <b className="mono">¥{f.child}</b> child <span className="muted">({f.type === 'sightseeing_express_flat' ? 'sightseeing express, flat' : 'one fare for any ride'}; fare rules from {f.checked_on})</span></p>;
+  return <p className="xs bus-fare">Fare depends on where you get on and off: <b className="mono">¥{f.min}–¥{f.max}</b> adult. "Where to?" on a place's card gives the fare for your two stops. {f.chart_url && <a href={f.chart_url} target="_blank" rel="noreferrer">Official fare chart{f.chart_page ? `, p.${f.chart_page}` : ''}</a>}</p>;
 }
 // a direction: the operator's English names, its Japanese names on a line below
 const dirLabel = (v) => <>{v.origin_en || v.terminal_en ? <>{v.origin_en || v.origin_ja} → {v.terminal_en || v.terminal_ja}</> : null}{v.loop ? <small> via {v.via_en || <span lang="ja">{v.via_ja}</span>}</small> : null}<small className="bus-ja dir-ja" lang="ja">{v.origin_ja} → {v.terminal_ja}{v.loop ? `（${v.via_ja}経由）` : ''}</small></>;
+// Every way the route runs in the operator's timetable, the busiest first. Ways with few buses (a few a day, or
+// only on some days) are folded away under "Less frequent ways", and stay there unless one is on the map.
+const busyness = (v) => (v.trips ? v.trips.wd + v.trips.sa + v.trips.su : 0);
 function BusVariants({ route, active, onPick }) {
   if (!route.variants.length) return <p className="xs limit">{BUS_NA}. Only the stop points linked to this route are highlighted; no line is drawn.</p>;
+  const top = Math.max(...route.variants.map(busyness));
+  const main = route.variants.filter((v, i) => i < 2 || busyness(v) >= Math.max(9, top / 5));
+  const rest = route.variants.filter((v) => !main.includes(v));
+  const btn = (v) => (
+    <button key={v.id} type="button" className={'bus-dir' + (active === v.id ? ' on' : '')} aria-pressed={active === v.id} onClick={() => onPick(v)}>
+      <span>{dirLabel(v)}</span><small>{v.stops} stops · {(v.length_m / 1000).toFixed(1)} km{v.days && v.days !== 'every day' ? ` · ${v.days}` : ''}</small>
+    </button>
+  );
   return (
     <div className="bus-dirs" role="group" aria-label={`Directions and service patterns of route ${route.number}`}>
-      {route.variants.map((v) => (
-        <button key={v.id} type="button" className={'bus-dir' + (active === v.id ? ' on' : '')} aria-pressed={active === v.id} onClick={() => onPick(v)}>
-          <span>{dirLabel(v)}</span><small>{v.stops} stops · {(v.length_m / 1000).toFixed(1)} km</small>
-        </button>
-      ))}
+      {main.map(btn)}
+      {rest.length > 0 && (
+        <details className="bus-dirs-more" open={rest.some((v) => v.id === active) || undefined}>
+          <summary className="xs">Less frequent ways ({rest.length}): a few buses a day or only on some days</summary>
+          {rest.map(btn)}
+        </details>
+      )}
     </div>
   );
 }
@@ -1213,7 +1228,7 @@ function BusAtStop({ bus, texts, stopKeys, active, hlKey, onStart, onHighlight, 
       {err && <p className="xs warnline" role="alert">{err}</p>}
       <ul className="bus-list">
         {rows.map(({ route, key }) => {
-          const here = route.variants.filter((v) => v.order.slice(0, -1).includes(key)); // the stop must have somewhere left to go
+          const here = waysFrom(route, key); // the stop must have somewhere left to go, and boarding allowed
           return (
             <li key={route.key}>
               <div className="bus-row-h"><span className="bus-no">{route.number}</span><span className="xs"><RouteVia route={route} text={texts?.get(route.key)} /></span></div>
@@ -1221,12 +1236,12 @@ function BusAtStop({ bus, texts, stopKeys, active, hlKey, onStart, onHighlight, 
                 <div className="bus-dirs">
                   {here.map((v) => (
                     <button key={v.id} type="button" className={'bus-dir' + (active === v.id ? ' on' : '')} aria-pressed={active === v.id} onClick={() => onStart(route, v, key)}>
-                      <span>→ <StopName st={{ en: v.terminal_en, ja: v.terminal_ja }} /></span><small>next stop <StopName st={bus.stops[v.order[v.order.indexOf(key) + 1]]} small={false} /> · play from here</small>
+                      <span>→ <StopName st={{ en: v.terminal_en, ja: v.terminal_ja }} /></span><small>next stop <StopName st={bus.stops[v.order[boardAt(v, key) + 1]]} small={false} />{v.days && v.days !== 'every day' ? ` · ${v.days}` : ''} · play from here</small>
                     </button>
                   ))}
                 </div>
               ) : (
-                <p className="xs">{BUS_NA}{route.variants.length ? ' from this stop' : ''}. <button type="button" className="link" aria-pressed={hlKey === route.key} onClick={() => onHighlight(route)}>Highlight this route's stops</button></p>
+                <p className="xs">{route.variants.length ? 'No bus on this route leaves from here: it is the last stop, or a stop where you can only get off' : BUS_NA}. <button type="button" className="link" aria-pressed={hlKey === route.key} onClick={() => onHighlight(route)}>Highlight this route's stops</button></p>
               )}
               <BusFare route={route} />
             </li>
@@ -1822,10 +1837,11 @@ function Sources({ d, busTexts, status, walk, failed, onClose, onRecords }) {
         {d.bus && (
           <section>
             <h3>Bus routes (Kyoto City Bus)</h3>
-            <p className="xs">Operator: {d.bus.operator}. {d.bus.coverage.routes} route entries in the catalogue; {d.bus.coverage.routes_with_animation} have at least one mapped direction ({d.bus.coverage.variants} directions or service patterns, {d.bus.coverage.stop_occurrences.toLocaleString('en-US')} stop calls).</p>
-            <p className="xs">{d.bus.sources.animation} Stop order cross-checked with the operator only for {d.bus.coverage.official_order_checked.join(', ')}. {d.bus.sources.catalogue}. {d.bus.sources.fares}.</p>
+            <p className="xs">Operator: {d.bus.operator}. {d.bus.coverage.routes} routes, every one in the operator's timetable file, with {d.bus.coverage.variants} ways they run (directions and service patterns, {d.bus.coverage.stop_occurrences.toLocaleString('en-US')} stop calls).</p>
+            <p className="xs">{busSource(d.bus)} Source: <a href={d.bus.sources.dataset_url} target="_blank" rel="noreferrer">京都市営バス / Kyoto City Bus (GTFS-JP)</a>, file {d.bus.sources.version}, Public Transportation Open Data Basic License. Each way a route runs is one stop sequence in the timetable, with the days it runs; stops are the operator's stops (its poles merged by stop number), at the operator's positions, with its Japanese and English names; lines are the operator's route shapes, simplified to 4 m. On {d.bus.days.holidays.length} weekdays of this timetable the Sunday and holiday service runs ({d.bus.days.holidays.map((x) => `${x.slice(4, 6)}/${x.slice(6, 8)}`).join(', ')}).</p>
+            <p className="xs">{d.bus.sources.fares} {d.bus.coverage.stop_pair_fare_routes.length} routes have fares that depend on where you get on and off; for those, "Where to?" and the trip planner give the fare for the two stops. {d.bus.sources.catalogue}</p>
             <p className="xs">English route descriptions: each part of the operator's Japanese description is given the operator's English name of the stop with that name; {busTexts ? [...busTexts.values()].filter((t) => t.parts.length && !t.complete).length : 0} routes keep an area name that is not a stop in Japanese. Buses near here and Where to? use stops within 500 m (then 800 m) of a place as a search area, not a walk, and look for one bus with no change. {timesOn(d.busTimes) ? 'Ride minutes and how often a bus runs come from the timetable figures in the next section; the trip planner does not use them yet.' : 'No timetable is used, so no ride or departure times.'}</p>
-            <p className="xs limit">Without a usable line ({d.bus.coverage.route_numbers_without_animation.length}): {d.bus.coverage.route_numbers_without_animation.join(', ')}. Records flagged for review: {d.bus.review.length}. The moving line is a presentation, not a live bus position or travel speed. Dashboard stop points are linked to operator stops by name and are not verified as the same platform.</p>
+            <p className="xs limit">{d.bus.coverage.route_numbers_without_animation.length ? `Without a usable line (${d.bus.coverage.route_numbers_without_animation.length}): ${d.bus.coverage.route_numbers_without_animation.join(', ')}. ` : ''}Records flagged for review: {d.bus.review.length}. The moving line is a presentation, not a live bus position or travel speed. Dashboard stop points are linked to operator stops by name and are not verified as the same platform.</p>
           </section>
         )}
         {timesOn(d.busTimes) && (() => {

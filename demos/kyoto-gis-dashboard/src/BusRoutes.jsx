@@ -2,16 +2,16 @@
 // English or Japanese; and, on a place's card, the bus stops near it, the routes that call there and which
 // way they go, and whether one bus goes straight to another place.
 //
-// Data rules: stop names and their English come from the bus package (the operator's stop list); stop order
-// from OpenStreetMap (README 6a). The 500 m (then 800 m) circle is only a search area for stops: no walking
+// Data rules: routes, stop order, stop names in Japanese and English, the days and the fares come from the
+// operator's timetable file on the Public Transportation Open Data Center (bus/index.json, README 7zg). The 500 m (then 800 m) circle is only a search area for stops: no walking
 // distance is shown from it. Ride minutes and how often a route runs come from the operator's timetable on the
 // Public Transportation Open Data Center (lib/busTimes.js), as summary figures only, and are shown only when the
 // build gives the contact address that ODPT's rules ask for; without it there is no ride time and no frequency.
 import { useMemo, useState } from 'react';
 import { routeTexts, routeSearchText, searchRoutes } from './lib/busText.js';
-import { stopsNear, busOptions } from './lib/trip.js';
+import { stopsNear, busOptions, busDays } from './lib/trip.js';
 import { recordLabel } from './lib/data.js';
-import { timesOn, departures, rideMinutes, frequencyText, sourceLine, CONTACT } from './lib/busTimes.js';
+import { timesOn, departures, rideMinutes, frequencyText, sampleNote, busSource, CONTACT } from './lib/busTimes.js';
 
 export function useBusTexts(bus) {
   return useMemo(() => {
@@ -70,7 +70,20 @@ export function BusRoutePicker({ bus, texts, value, onPick }) {
 }
 
 // the directions of a route that leave this stop (the stop must have somewhere left to go)
-const fromHere = (route, key) => route.variants.filter((v) => v.order.slice(0, -1).includes(key));
+// where a bus of this way can be boarded at this stop: not its last stop, not a get-off-only call (the operator's data)
+export const boardAt = (v, key) => v.order.findIndex((k, i) => k === key && i < v.order.length - 1 && !(v.no_on || []).includes(i));
+// the ways a route leaves this stop, one per terminal and next stop, the busiest first (variants are kept in that order)
+export function waysFrom(route, key) {
+  const seen = new Set(), out = [];
+  for (const v of route.variants) {
+    const i = boardAt(v, key);
+    if (i < 0) continue;
+    const k = `${v.terminal_ja}|${v.loop ? 'loop' : ''}|${v.order[i + 1]}`;
+    if (!seen.has(k)) { seen.add(k); out.push(v); }
+  }
+  return out;
+}
+const fromHere = waysFrom;
 const SHOW_STOPS = 3, SHOW_CHIPS = 6, WIDE = 800;
 
 function StopRow({ bus, tt, near, routeByKey, walk, active, onStart, onHighlight }) {
@@ -175,7 +188,7 @@ function WhereTo({ bus, tt, here, places, xy, active, onStart }) {
                       <span className="bus-no">{o.number}</span>
                       <span className="bn-ride">
                         <span>Get on at <b><StopName st={bus.stops[o.board]} small={false} /></b>, get off at <b><StopName st={bus.stops[o.alight]} small={false} /></b></span>
-                        <small className="muted">{o.stops} {o.stops === 1 ? 'stop' : 'stops'}{ride ? ` · about ${ride} min on the bus` : ''}{o.fare?.adult != null ? ` · ¥${o.fare.adult} adult` : ' · fare depends on the stops'}{o.orderChecked ? ' · stop order checked with the operator' : ''}</small>
+                        <small className="muted">{o.stops} {o.stops === 1 ? 'stop' : 'stops'}{ride ? ` · about ${ride} min on the bus` : ''}{o.fare?.adult != null ? ` · ¥${o.fare.adult} adult` : ' · fare depends on the stops'}{busDays(o.days) ? ` · runs ${busDays(o.days)}` : ''}{o.orderChecked ? ' · stop order from the operator' : ''}</small>
                         {freq && <small className="muted">{freq}</small>}
                       </span>
                       {r && v && <button type="button" className={'btn ghost sm' + (active === v.id ? ' on' : '')} onClick={() => onStart(r, v, o.board)}>Show</button>}
@@ -225,8 +238,8 @@ export function BusesNear({ bus, timetable, place, byId, places, walkRow, active
       </ul>
       {found.stops.length > SHOW_STOPS && <button type="button" className="link xs" onClick={() => setMore(!more)}>{more ? 'Fewer stops' : `All ${found.stops.length} stops`}</button>}
       <WhereTo bus={bus} tt={tt} here={place} places={places} xy={xy} active={active} onStart={onStart} />
-      <p className="xs limit">Kyoto City Bus only. Stop order from OpenStreetMap; stops with the same name can be on opposite sides of the road, so check the direction at the stop.</p>
-      {tt && <p className="xs limit">{sourceLine(tt)} Questions about these figures: <a href={`mailto:${CONTACT}`}>{CONTACT}</a> (not the bus operator).</p>}
+      <p className="xs limit">Kyoto City Bus only. Stops with the same name can be on opposite sides of the road, so check the direction at the stop.</p>
+      <p className="xs limit">{busSource(bus)}{tt ? ` ${sampleNote(tt)}` : ''}{CONTACT && <> Questions about these figures: <a href={`mailto:${CONTACT}`}>{CONTACT}</a> (not the bus operator).</>}</p>
     </section>
   );
 }

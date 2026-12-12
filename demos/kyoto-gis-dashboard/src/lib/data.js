@@ -41,6 +41,7 @@ const FILES = {
   tourism: 'tourism_stats.json',
   explore: 'explore_places.json',
   bus: 'bus/index.json',
+  busFares: 'bus/fares.json',        // adult fare per pair of stops where the fare depends on them (scripts/prepare_bus_odpt.py)
   busTimes: 'bus/timetable.json',     // Kyoto City Bus timetable figures from ODPT, summary only (scripts/prepare_bus_timetable.py)
   regionalBus: 'bus/regional.json',   // local buses outside Kyoto City, from official sources (README 7z)
   context: 'attraction_context.json',
@@ -70,6 +71,7 @@ export async function loadAll(base = import.meta.env.BASE_URL) {
       }
     }),
   );
+  if (out.bus && out.busFares) out.bus.pairFares = out.busFares.routes;
   applyEnglishNames(out);
   applyContext(out);
   applyLabels(out);

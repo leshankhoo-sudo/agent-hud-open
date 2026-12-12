@@ -5,9 +5,10 @@
 // Data rules (README 1.1): nothing here invents a value.
 // - Walking, cycling and driving legs come from the routing service (lib/route.js); a leg that has not
 //   been routed has no duration.
-// - Bus legs come from the bus data in this project: the route variants' stop order (from OpenStreetMap)
-//   and the official fare. There is no timetable, so the ride itself has no duration; the times after a
-//   bus ride are only known when the visitor sets an arrival time.
+// - Bus legs come from the bus data in this project: the operator's timetable file (ODPT GTFS-JP, README 7zg)
+//   gives each way a route runs, its stop order, the days it runs and the fare, per pair of stops where the
+//   fare depends on them. The planner does not use ride times; the times after a bus ride are only known
+//   when the visitor sets an arrival time.
 // - Stay lengths and arrival times are the visitor's own planning values.
 // - The search radius for bus stops near a place is a straight-line search radius only; the walk to the
 //   stop is routed by the service, never drawn or timed as a straight line.
@@ -143,6 +144,7 @@ export function stopsNear(index, pointXY, at, radius = BUS_RADIUS_M) {
   for (const [key, s] of Object.entries(index?.stops || {})) {
     let best = Infinity;
     for (const pid of s.points || []) { const xy = pointXY(pid); if (xy) best = Math.min(best, distM(at, xy)); }
+    if (!s.points?.length && s.xy) best = distM(at, s.xy);   // a stop with no map stop point: the middle of its poles
     if (best <= radius) out.push({ key, d: best });
   }
   return out.sort((a, b) => a.d - b.d);
@@ -164,11 +166,12 @@ export function busOptions(index, pointXY, a, b, { radii = BUS_RADII, limit = 6 
   for (const route of index.routes || []) {
     for (const v of route.variants || []) {
       const ord = v.order || [];
+      const noOn = new Set(v.no_on || []), noOff = new Set(v.no_off || []);   // the operator's get-off-only / get-on-only calls
       let best = null;
       for (let i = 0; i < ord.length; i++) {
-        if (!nearA.has(ord[i])) continue;
+        if (!nearA.has(ord[i]) || noOn.has(i)) continue;
         for (let j = i + 1; j < ord.length; j++) {
-          if (!nearB.has(ord[j]) || ord[j] === ord[i]) continue;
+          if (!nearB.has(ord[j]) || ord[j] === ord[i] || noOff.has(j)) continue;
           const c = { stops: j - i, walk: nearA.get(ord[i]) + nearB.get(ord[j]), i, j };
           if (!best || c.stops < best.stops || (c.stops === best.stops && c.walk < best.walk)) best = c;
           break;   // the first later call at a stop near B is the one to get off at
@@ -178,18 +181,32 @@ export function busOptions(index, pointXY, a, b, { radii = BUS_RADII, limit = 6 
         const board = ord[best.i], alight = ord[best.j];
         opts.push({ route: route.key, number: route.number, variant: v.id, board, alight, boardSeq: best.i, alightSeq: best.j, stops: best.stops,
           boardName: index.stops[board]?.en || index.stops[board]?.ja, alightName: index.stops[alight]?.en || index.stops[alight]?.ja,
-          boardJa: index.stops[board]?.ja, alightJa: index.stops[alight]?.ja, fare: route.fare || null, orderChecked: !!v.official_order_checked, walkSearch: best.walk });
+          boardJa: index.stops[board]?.ja, alightJa: index.stops[alight]?.ja, fare: fareFor(index, route, board, alight), orderChecked: !!v.official_order_checked,
+          walkSearch: best.walk, days: v.days || null, trips: v.trips || null });
       }
     }
   }
   // the same route number in the same direction can appear on two variants: keep the better one
   const seen = new Map();
-  for (const o of opts.sort((x, y) => x.stops - y.stops || x.walkSearch - y.walkSearch)) {
+  const busy = (o) => (o.trips ? o.trips.wd + o.trips.sa + o.trips.su : 0);
+  for (const o of opts.sort((x, y) => x.stops - y.stops || x.walkSearch - y.walkSearch || busy(y) - busy(x))) {
     const k = `${o.number}|${o.board}|${o.alight}`;
     if (!seen.has(k)) seen.set(k, o);
   }
   return { options: [...seen.values()].slice(0, limit), ...meta };
 }
+// The fare for one ride: the route's flat fare, or, where the fare depends on the stops, the adult fare for this
+// pair from the operator's fare rules (bus/fares.json, joined to the index as pairFares by lib/data.js) and the
+// child fare the fare guide gives for it: half, rounded up to 10 yen.
+export const childFare = (adult) => Math.ceil(adult / 20) * 10;
+export function fareFor(index, route, board, alight) {
+  const f = route?.fare;
+  if (!f || f.type !== 'stop_pair') return f || null;
+  const adult = index?.pairFares?.[route.key]?.[`${board}>${alight}`];
+  return adult != null ? { ...f, adult, child: childFare(adult), byStops: true } : f;
+}
+// Days a way of a route runs, when it is not every day: 'on weekdays (not holidays)', 'every day except 30 Dec–3 Jan'
+export const busDays = (days) => (days && days !== 'every day' ? days : '');
 // The ridden part of a variant's line: from the vertex nearest the boarding stop to the one nearest the
 // alighting stop (the variant's own stop positions), in travel order.
 export function rideLine(variant, boardSeq, alightSeq) {

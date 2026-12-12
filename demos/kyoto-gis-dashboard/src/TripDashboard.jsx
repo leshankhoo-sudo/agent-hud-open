@@ -898,7 +898,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
         <button type="button" onClick={findOrder}><Ic k="order" s={24} />Best order</button>
         <button type="button" onClick={exportIcs}><Ic k="ics" s={24} />Export .ics</button>
       </nav>
-      <p className="tp-foot">Your plan stays in this browser. Routes: {ROUTE_SERVICE.name}. Bus: Kyoto City Bus data in this project, no timetable. Weather: Open-Meteo. Photos: Wikimedia Commons.</p>
+      <p className="tp-foot">Your plan stays in this browser. Routes: {ROUTE_SERVICE.name}. Bus: Kyoto City Bus routes and fares from the operator's timetable file; the plan uses no timetable times. Weather: Open-Meteo. Photos: Wikimedia Commons.</p>
 
       {sheet === 'hours' && (
         <div className="tp-pop hours" role="dialog" aria-label={`Day ${di + 1} hours`}>
@@ -1048,7 +1048,7 @@ function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocu
                         })}
                       </ul>
                     )}
-                    {leg?.mode === 'bus' && leg.option && <p className="xs muted">Stops searched within {leg.found.radiusA} m and {leg.found.radiusB} m. Stop order from OpenStreetMap{leg.option.orderChecked ? '' : ', not yet checked against the official list'}. No timetable: set an arrival time for the next place.</p>}
+                    {leg?.mode === 'bus' && leg.option && <p className="xs muted">Stops searched within {leg.found.radiusA} m and {leg.found.radiusB} m. Route, stop order and fare from the operator's timetable file{TP.busDays(leg.option.days) ? `; this bus runs ${TP.busDays(leg.option.days)}` : ''}. The plan has no ride time: set an arrival time for the next place.</p>}
                   </div>
                 )}
               </li>
@@ -1296,7 +1296,7 @@ function Help({ onClose, onReset, onAsk }) {
         <h5>Where the numbers come from</h5>
         <ul>
           <li>Walking, cycling and driving routes and times: {ROUTE_SERVICE.name} ({ROUTE_SERVICE.host}), OpenStreetMap data.</li>
-          <li>Bus: the Kyoto City Bus routes in this project, their stop order (OpenStreetMap) and official fares. There is no timetable, so a bus ride has no time: set an arrival time after it. Other operators are not included.</li>
+          <li>Bus: Kyoto City Bus routes, stop order, days and fares from the operator's timetable file (Public Transportation Open Data Center). The plan does not time a bus ride: set an arrival time after it. Other operators are not included.</li>
           <li>Bus stops are searched within 500 m of a place, widened to 800 m and 1 km when none is found. The walk to the stop is routed.</li>
           <li>Weather: Open-Meteo forecast at the hour you plan to arrive, 7 days ahead.</li>
           <li>Photos: Wikimedia Commons, with author and licence. The scene with the notice board is an AI-generated illustration, not a photo.</li>

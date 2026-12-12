@@ -1,0 +1,2850 @@
+{
+ "removed_routes": [
+  {
+   "number": "立命館",
+   "key": "ktoKR001",
+   "why": "no bus with this route number in the operator's timetable Kyoto_City_Bus_GTFS_2026_0013_01"
+  }
+ ],
+ "added_routes": [
+  {
+   "number": "特4",
+   "key": "odpt00403",
+   "official_name": "市バス特4号系統",
+   "trips": 161
+  },
+  {
+   "number": "かわらまち・よるバス",
+   "key": "odpt00404",
+   "official_name": "市バス臨4号系統",
+   "trips": 18
+  },
+  {
+   "number": "特5",
+   "key": "odpt00503",
+   "official_name": "市バス特5号系統",
+   "trips": 267
+  },
+  {
+   "number": "臨18",
+   "key": "odpt01804",
+   "official_name": "市バス臨18号系統",
+   "trips": 14
+  },
+  {
+   "number": "特46",
+   "key": "odpt04603",
+   "official_name": "市バス特46号系統",
+   "trips": 38
+  },
+  {
+   "number": "特53",
+   "key": "odpt05303",
+   "official_name": "市バス特53号系統",
+   "trips": 49
+  },
+  {
+   "number": "ぎおん・よるバス",
+   "key": "odpt08603",
+   "official_name": "市バス86号系統(ぎおんよるバス)",
+   "trips": 30
+  },
+  {
+   "number": "特南8",
+   "key": "odptS0883",
+   "official_name": "市バス特南8号系統(往路)",
+   "trips": 37
+  },
+  {
+   "number": "西2(→西4)",
+   "key": "odptW029D",
+   "official_name": "市バス西2D復路・西2B入→西4D往路号系統",
+   "trips": 31
+  },
+  {
+   "number": "西3(→特西4)",
+   "key": "odptW039D",
+   "official_name": "市バス西3D復路~特西4D往路号系統",
+   "trips": 81
+  },
+  {
+   "number": "西4(→西2)",
+   "key": "odptW049D",
+   "official_name": "市バス西4D復路→西2D往路号系統",
+   "trips": 30
+  },
+  {
+   "number": "特西4(→西3)",
+   "key": "odptW049E",
+   "official_name": "市バス特西4D復路→西3D往路号系統",
+   "trips": 84
+  },
+  {
+   "number": "特西5(→西6)",
+   "key": "odptW0593",
+   "official_name": "市バス特西5復路→特西6往路号系統",
+   "trips": 21
+  },
+  {
+   "number": "西6(→特西5)",
+   "key": "odptW0693",
+   "official_name": "市バス特西6復路→特西5往路号系統",
+   "trips": 21
+  },
+  {
+   "number": "特202",
+   "key": "odpt202A2",
+   "official_name": "市バス特202号系統(復路)",
+   "trips": 42
+  },
+  {
+   "number": "特207",
+   "key": "odpt207A2",
+   "official_name": "市バス特207号系統",
+   "trips": 42
+  },
+  {
+   "number": "臨時快速50",
+   "key": "odpt05045",
+   "official_name": "市バス臨時快速50号系統",
+   "trips": 2
+  }
+ ],
+ "routes": {
+  "1": {
+   "variants_before": 1,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "3": {
+   "variants_before": 5,
+   "variants_now": 10,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "4": {
+   "variants_before": 4,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": [
+    "bs241",
+    "bs242",
+    "bs704",
+    "bs745"
+   ]
+  },
+  "5": {
+   "variants_before": 4,
+   "variants_now": 5,
+   "stops_added": [],
+   "stops_removed": [
+    "bs495",
+    "bs496",
+    "bs538"
+   ]
+  },
+  "快速5": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs061"
+   ],
+   "stops_removed": []
+  },
+  "6": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "快速6": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs026"
+   ],
+   "stops_removed": []
+  },
+  "7": {
+   "variants_before": 1,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "8": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特8": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "9": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "快速9": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs061"
+   ],
+   "stops_removed": []
+  },
+  "10": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "11": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "12": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "13": {
+   "variants_before": 0,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特13": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "15": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "快速15": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs327"
+   ],
+   "stops_removed": []
+  },
+  "16": {
+   "variants_before": 0,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "18": {
+   "variants_before": 3,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": [
+    "bs143",
+    "bs146",
+    "bs310",
+    "bs311",
+    "bs385",
+    "bs390"
+   ]
+  },
+  "特18": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "19": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "20": {
+   "variants_before": 4,
+   "variants_now": 9,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "22": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "23": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "25": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "26": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "27": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特27": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "28": {
+   "variants_before": 2,
+   "variants_now": 5,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "29": {
+   "variants_before": 1,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "31": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "65": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "32": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "33": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特33": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "37": {
+   "variants_before": 1,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特37": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "42": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "43": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "46": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": [
+    "bs114"
+   ]
+  },
+  "50": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "51": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "52": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "53": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": [
+    "bs158",
+    "bs245",
+    "bs246",
+    "bs247"
+   ]
+  },
+  "55": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "58": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "59": {
+   "variants_before": 2,
+   "variants_now": 5,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "67": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "69": {
+   "variants_before": 0,
+   "variants_now": 6,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "70": {
+   "variants_before": 1,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "71": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特71": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "75": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "78": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "80": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特80": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [
+    "bs344",
+    "bs345",
+    "bs346"
+   ],
+   "stops_removed": []
+  },
+  "81": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "84": {
+   "variants_before": 1,
+   "variants_now": 5,
+   "stops_added": [
+    "bs233"
+   ],
+   "stops_removed": []
+  },
+  "85": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "86": {
+   "variants_before": 2,
+   "variants_now": 9,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "91": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "93": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "快速93": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs105"
+   ],
+   "stops_removed": []
+  },
+  "EX100": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "EX101": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "102": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "105": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "201": {
+   "variants_before": 2,
+   "variants_now": 5,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "202": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": [
+    "bs350",
+    "bs532"
+   ]
+  },
+  "快速202・立命館": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [
+    "bs327"
+   ],
+   "stops_removed": []
+  },
+  "203": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "204": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "205": {
+   "variants_before": 2,
+   "variants_now": 14,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "立命館ダイレクト": {
+   "variants_before": 0,
+   "variants_now": 1,
+   "stops_added": [
+    "bs327"
+   ],
+   "stops_removed": []
+  },
+  "快速205・立命館": {
+   "variants_before": 2,
+   "variants_now": 7,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "206": {
+   "variants_before": 2,
+   "variants_now": 8,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "207": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": [
+    "bs350",
+    "bs532"
+   ]
+  },
+  "208": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "四条烏丸→みぶ": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [
+    "bs148"
+   ],
+   "stops_removed": []
+  },
+  "北3": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "M1": {
+   "variants_before": 4,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "北1": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "北8": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南1": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特南1": {
+   "variants_before": 1,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南2": {
+   "variants_before": 2,
+   "variants_now": 8,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南3": {
+   "variants_before": 2,
+   "variants_now": 7,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南5": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南6": {
+   "variants_before": 1,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "南8": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西1": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西2": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西4": {
+   "variants_before": 2,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西3": {
+   "variants_before": 2,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "特西3": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [
+    "bs799",
+    "bs801"
+   ],
+   "stops_removed": []
+  },
+  "特西4": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西5": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [
+    "bs952",
+    "bs953",
+    "bs954",
+    "bs955",
+    "bs956"
+   ],
+   "stops_removed": []
+  },
+  "西6": {
+   "variants_before": 2,
+   "variants_now": 4,
+   "stops_added": [
+    "bs952",
+    "bs953",
+    "bs954",
+    "bs955",
+    "bs956"
+   ],
+   "stops_removed": []
+  },
+  "特西5": {
+   "variants_before": 1,
+   "variants_now": 1,
+   "stops_added": [],
+   "stops_removed": [
+    "bs846"
+   ]
+  },
+  "西8": {
+   "variants_before": 1,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "西9": {
+   "variants_before": 0,
+   "variants_now": 2,
+   "stops_added": [],
+   "stops_removed": []
+  },
+  "106": {
+   "variants_before": 2,
+   "variants_now": 3,
+   "stops_added": [],
+   "stops_removed": []
+  }
+ },
+ "stops": {
+  "english": [
+   {
+    "key": "bs006",
+    "ja": "府立医大病院前",
+    "was": "Furitsu Idaibyoin-mae (Univ. Hospital / Kyoto Prefectural Univ. of Medicine)",
+    "now": "Furitsu Idaibyoin-mae (University Hospital / Kyoto Prefectural University of Medicine)"
+   },
+   {
+    "key": "bs015",
+    "ja": "府立大学前",
+    "was": "Furitsu Daigaku-mae (Kyoto Prefectural Univ.)",
+    "now": "Furitsu Daigaku-mae (Kyoto Prefectural University)"
+   },
+   {
+    "key": "bs026",
+    "ja": "佛教大学前",
+    "was": "Bukkyo Daigaku-mae (Bukkyo Univ.)",
+    "now": "Bukkyo Daigaku-mae (Bukkyo University)"
+   },
+   {
+    "key": "bs051",
+    "ja": "烏丸丸太町（地下鉄丸太町駅）",
+    "was": "Karasuma Marutamachi",
+    "now": "Karasuma Marutamachi (Subway Marutamachi Station)"
+   },
+   {
+    "key": "bs146",
+    "ja": "竹田駅西口",
+    "was": "Subway Takeda Station (Nishiguchi)",
+    "now": "Takeda Station (Nishiguchi)"
+   },
+   {
+    "key": "bs147",
+    "ja": "竹田駅東口",
+    "was": "Subway Takeda Station (Higashiguchi)",
+    "now": "Takeda Station (Higashiguchi)"
+   },
+   {
+    "key": "bs218",
+    "ja": "立命館大学前",
+    "was": "Ritsumeikan Daigaku-mae (Ritsumeikan Univ.)",
+    "now": "Ritsumeikan Daigaku-mae (Ritsumeikan University)"
+   },
+   {
+    "key": "bs263",
+    "ja": "龍谷大学前",
+    "was": "Ryukoku Daigaku-mae (Ryukoku Univ.)",
+    "now": "Ryukoku Daigaku-mae (Ryukoku University)"
+   },
+   {
+    "key": "bs271",
+    "ja": "教育大学前",
+    "was": "Kyoiku Daigaku-mae (Kyoto Univ. of Education)",
+    "now": "Kyoiku Daigaku-mae (Kyoto University of Education)"
+   },
+   {
+    "key": "bs405",
+    "ja": "京都先端科学大学前",
+    "was": "Kyoto Sentankagaku Daigaku-mae (Kyoto Univ. of Advanced Science)",
+    "now": "Kyoto Sentankagaku Daigaku-mae (Kyoto University of Advanced Science)"
+   },
+   {
+    "key": "bs428",
+    "ja": "大覚寺",
+    "was": "Daikakuji Temple",
+    "now": "Daikakuji (Daikakuji Temple)"
+   },
+   {
+    "key": "bs430",
+    "ja": "西京極運動公園前",
+    "was": "Nishikyogoku Undokoen-mae (Nishikyogoku Athletic Park)",
+    "now": "Nishikyogoku Undokoen-mae (Nishikyogoku Athletic and Sports Park)"
+   },
+   {
+    "key": "bs453",
+    "ja": "京大正門前",
+    "was": "Kyodai Seimon-mae (Kyoto Univ.)",
+    "now": "Kyodai Seimon-mae (Kyoto University)"
+   },
+   {
+    "key": "bs561",
+    "ja": "ＪＲ長岡京駅（東口）",
+    "was": "JR Nagaokakyo Station",
+    "now": "JR Nagaokakyo Station (Higashiguchi)"
+   },
+   {
+    "key": "bs629",
+    "ja": "同志社前",
+    "was": "Doshisha-mae (Doshisha Univ.)",
+    "now": "Doshisha-mae (Doshisha University)"
+   },
+   {
+    "key": "bs699",
+    "ja": "京大病院前",
+    "was": "Kyodai Byoin-mae (Kyoto Univ. Hospital)",
+    "now": "Kyodai Byoin-mae (Kyoto University Hospital)"
+   },
+   {
+    "key": "bs707",
+    "ja": "北大路バスターミナル（地下鉄北大路駅）",
+    "was": "Kitaoji BusTerminal (Subway Kitaoji Station)",
+    "now": "Kitaoji Bus Terminal (Subway Kitaoji Station)"
+   },
+   {
+    "key": "bs751",
+    "ja": "南横大路（さすてな京都前）",
+    "was": "Minami-Yokooji (SUSTAINA KYOTO)",
+    "now": "Minami-Yokooji (Sustaina Kyoto-mae)"
+   },
+   {
+    "key": "bs802",
+    "ja": "東竹の里橋",
+    "was": "Higashi Takenosatohashi",
+    "now": "Higashitakenosatohashi"
+   },
+   {
+    "key": "bs885",
+    "ja": "京大桂キャンパス前",
+    "was": "Kyodai Katsura Campus-mae (Kyoto Univ. Katsura Campus)",
+    "now": "Kyodai Katsura Campus-mae (Kyoto University Katsura Campus)"
+   }
+  ],
+  "added": [
+   {
+    "key": "bs344",
+    "ja": "川田道",
+    "en": "Kawatamichi"
+   },
+   {
+    "key": "bs345",
+    "ja": "山科西野",
+    "en": "Yamashina Nishino"
+   },
+   {
+    "key": "bs346",
+    "ja": "山科団地",
+    "en": "Yamashina Danchi"
+   },
+   {
+    "key": "bs952",
+    "ja": "星の坂２番",
+    "en": "Hoshinosaka 2 (Get off only at night)"
+   },
+   {
+    "key": "bs953",
+    "ja": "星の坂３番",
+    "en": "Hoshinosaka 3 (Get off only at night)"
+   },
+   {
+    "key": "bs954",
+    "ja": "星の坂４番",
+    "en": "Hoshinosaka 4 (Get off only at night)"
+   },
+   {
+    "key": "bs955",
+    "ja": "星の坂５番",
+    "en": "Hoshinosaka 5 (Get off only at night)"
+   },
+   {
+    "key": "bs956",
+    "ja": "星の坂６番",
+    "en": "Hoshinosaka 6 (Get off only at night)"
+   }
+  ]
+ },
+ "fares": {
+  "19": {
+   "was": {
+    "type": "stop_pair",
+    "adult": null
+   },
+   "now": {
+    "type": "standard_flat",
+    "adult": 230
+   }
+  },
+  "20": {
+   "was": {
+    "type": "stop_pair",
+    "adult": null
+   },
+   "now": {
+    "type": "standard_flat",
+    "adult": 230
+   }
+  },
+  "22": {
+   "was": {
+    "type": "stop_pair",
+    "adult": null
+   },
+   "now": {
+    "type": "standard_flat",
+    "adult": 230
+   }
+  },
+  "南3": {
+   "was": {
+    "type": "stop_pair",
+    "adult": null
+   },
+   "now": {
+    "type": "standard_flat",
+    "adult": 230
+   }
+  },
+  "南8": {
+   "was": {
+    "type": "stop_pair",
+    "adult": null
+   },
+   "now": {
+    "type": "standard_flat",
+    "adult": 230
+   }
+  }
+ },
+ "order": [
+  {
+   "route": "1",
+   "was": "西賀茂車庫前 → 出町柳駅前",
+   "stops_before": 26,
+   "now": "西賀茂車庫前 → 西賀茂車庫前",
+   "stops_now": 49,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "3",
+   "was": "上終町・瓜生山学園 京都芸術大学前 → 松尾橋",
+   "stops_before": 35,
+   "now": "上終町・瓜生山学園 京都芸術大学前 → 松尾橋",
+   "stops_now": 34,
+   "result": "same, poles"
+  },
+  {
+   "route": "3",
+   "was": "京都外大前 → 松尾橋",
+   "stops_before": 9,
+   "now": "北白川仕伏町 → 松尾橋",
+   "stops_now": 35,
+   "result": "same, poles"
+  },
+  {
+   "route": "3",
+   "was": "北白川仕伏町 → 松尾橋",
+   "stops_before": 35,
+   "now": "北白川仕伏町 → 松尾橋",
+   "stops_now": 35,
+   "result": "same"
+  },
+  {
+   "route": "3",
+   "was": "松尾橋 → 上終町・瓜生山学園 京都芸術大学前",
+   "stops_before": 35,
+   "now": "松尾橋 → 上終町・瓜生山学園 京都芸術大学前",
+   "stops_now": 35,
+   "result": "same"
+  },
+  {
+   "route": "3",
+   "was": "松尾橋 → 北白川仕伏町",
+   "stops_before": 35,
+   "now": "松尾橋 → 北白川仕伏町",
+   "stops_now": 35,
+   "result": "same"
+  },
+  {
+   "route": "4",
+   "was": "京都駅前 → 西賀茂車庫前",
+   "stops_before": 40,
+   "now": "京都駅前 → 西賀茂車庫前",
+   "stops_now": 38,
+   "result": "stops differ",
+   "added": [
+    "神殿町",
+    "上賀茂松本町"
+   ],
+   "removed": [
+    "東北園町",
+    "左京区総合庁舎前",
+    "松ヶ崎駅前",
+    "上賀茂小学校前"
+   ],
+   "other_pole": [],
+   "before": [
+    "北園町",
+    "東北園町",
+    "左京区総合庁舎前",
+    "松ヶ崎駅前",
+    "野々神町",
+    "北山駅前",
+    "上賀茂榊田町",
+    "深泥池",
+    "上賀茂豊田町",
+    "上賀茂小学校前",
+    "上賀茂石計町"
+   ],
+   "after": [
+    "北園町",
+    "神殿町",
+    "野々神町",
+    "北山駅前",
+    "上賀茂榊田町",
+    "深泥池",
+    "上賀茂豊田町",
+    "上賀茂松本町",
+    "上賀茂石計町"
+   ]
+  },
+  {
+   "route": "4",
+   "was": "京都駅前 → 西賀茂車庫前",
+   "stops_before": 38,
+   "now": "京都駅前 → 西賀茂車庫前",
+   "stops_now": 38,
+   "result": "same"
+  },
+  {
+   "route": "4",
+   "was": "西賀茂車庫前 → 京都駅前",
+   "stops_before": 37,
+   "now": "西賀茂車庫前 → 京都駅前",
+   "stops_now": 37,
+   "result": "same"
+  },
+  {
+   "route": "4",
+   "was": "西賀茂車庫前 → 京都駅前",
+   "stops_before": 38,
+   "now": "西賀茂車庫前 → 京都駅前",
+   "stops_now": 37,
+   "result": "stops differ",
+   "added": [
+    "上賀茂松本町",
+    "神殿町"
+   ],
+   "removed": [
+    "上賀茂小学校前",
+    "松ヶ崎駅前",
+    "左京区総合庁舎前"
+   ],
+   "other_pole": [],
+   "before": [
+    "上賀茂石計町",
+    "上賀茂小学校前",
+    "上賀茂豊田町",
+    "深泥池",
+    "上賀茂榊田町",
+    "北山駅前",
+    "野々神町",
+    "松ヶ崎駅前",
+    "左京区総合庁舎前",
+    "北園町"
+   ],
+   "after": [
+    "上賀茂石計町",
+    "上賀茂松本町",
+    "上賀茂豊田町",
+    "深泥池",
+    "上賀茂榊田町",
+    "北山駅前",
+    "野々神町",
+    "神殿町",
+    "北園町"
+   ]
+  },
+  {
+   "route": "5",
+   "was": "京都駅前 → 岩倉操車場前",
+   "stops_before": 36,
+   "now": "京都駅前 → 岩倉操車場前",
+   "stops_now": 36,
+   "result": "stops differ",
+   "added": [
+    "烏丸松原",
+    "四条烏丸（地下鉄四条駅）",
+    "四条高倉"
+   ],
+   "removed": [
+    "五条高倉",
+    "河原町五条",
+    "河原町松原"
+   ],
+   "other_pole": [],
+   "before": [
+    "烏丸五条（地下鉄五条駅）",
+    "五条高倉",
+    "河原町五条",
+    "河原町松原",
+    "四条河原町"
+   ],
+   "after": [
+    "烏丸五条（地下鉄五条駅）",
+    "烏丸松原",
+    "四条烏丸（地下鉄四条駅）",
+    "四条高倉",
+    "四条河原町"
+   ]
+  },
+  {
+   "route": "5",
+   "was": "京都駅前 → 岩倉操車場前",
+   "stops_before": 36,
+   "now": "京都駅前 → 岩倉操車場前",
+   "stops_now": 36,
+   "result": "same"
+  },
+  {
+   "route": "5",
+   "was": "岩倉操車場前 → 京都駅前",
+   "stops_before": 35,
+   "now": "岩倉操車場前 → 京都駅前",
+   "stops_now": 35,
+   "result": "same"
+  },
+  {
+   "route": "5",
+   "was": "岩倉操車場前 → 京都駅前",
+   "stops_before": 35,
+   "now": "岩倉操車場前 → 京都駅前",
+   "stops_now": 35,
+   "result": "stops differ",
+   "added": [
+    "四条高倉",
+    "四条烏丸（地下鉄四条駅）",
+    "烏丸松原"
+   ],
+   "removed": [
+    "河原町松原",
+    "河原町五条",
+    "五条高倉"
+   ],
+   "other_pole": [],
+   "before": [
+    "四条河原町",
+    "河原町松原",
+    "河原町五条",
+    "五条高倉",
+    "烏丸五条（地下鉄五条駅）"
+   ],
+   "after": [
+    "四条河原町",
+    "四条高倉",
+    "四条烏丸（地下鉄四条駅）",
+    "烏丸松原",
+    "烏丸五条（地下鉄五条駅）"
+   ]
+  },
+  {
+   "route": "6",
+   "was": "京都駅前 → 玄琢",
+   "stops_before": 28,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 52,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "6",
+   "was": "玄琢 → 京都駅前",
+   "stops_before": 25,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 52,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "7",
+   "was": "錦林車庫前 → 京都駅前",
+   "stops_before": 20,
+   "now": "錦林車庫前 → 京都駅前",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "8",
+   "was": "四条烏丸（地下鉄四条駅） → 栂ノ尾",
+   "stops_before": 34,
+   "now": "四条烏丸（地下鉄四条駅） → 栂ノ尾",
+   "stops_now": 34,
+   "result": "same"
+  },
+  {
+   "route": "8",
+   "was": "栂ノ尾 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 34,
+   "now": "栂ノ尾 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 34,
+   "result": "same"
+  },
+  {
+   "route": "9",
+   "was": "西賀茂車庫前 → 京都駅前",
+   "stops_before": 32,
+   "now": "西賀茂車庫前 → 京都駅前",
+   "stops_now": 32,
+   "result": "same"
+  },
+  {
+   "route": "10",
+   "was": "三条京阪前 → 山越中町",
+   "stops_before": 27,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 56,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "10",
+   "was": "山越中町 → 三条京阪前",
+   "stops_before": 30,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 56,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "11",
+   "was": "三条京阪前 → 山越中町",
+   "stops_before": 39,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 75,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "11",
+   "was": "山越中町 → 三条京阪前",
+   "stops_before": 41,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 79,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "12",
+   "was": "三条京阪前 → 立命館大学前",
+   "stops_before": 33,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 62,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "12",
+   "was": "立命館大学前 → 三条京阪前",
+   "stops_before": 30,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 62,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "15",
+   "was": "三条京阪前 → 立命館大学前",
+   "stops_before": 21,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 43,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "15",
+   "was": "立命館大学前 → 三条京阪前",
+   "stops_before": 23,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 43,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "18",
+   "was": "パルスプラザ前 → 二条駅西口",
+   "stops_before": 29,
+   "now": "久我石原町 → 二条駅西口",
+   "stops_now": 28,
+   "result": "stops differ",
+   "added": [
+    "久我石原町",
+    "菱妻神社前",
+    "久我",
+    "上鳥羽塔ノ森"
+   ],
+   "removed": [
+    "パルスプラザ前",
+    "城南宮東口",
+    "竹田内畑町",
+    "竹田駅西口",
+    "城南宮"
+   ],
+   "other_pole": [],
+   "before": [
+    "パルスプラザ前",
+    "城南宮東口",
+    "竹田内畑町",
+    "竹田駅西口",
+    "城南宮",
+    "小枝橋"
+   ],
+   "after": [
+    "久我石原町",
+    "菱妻神社前",
+    "久我",
+    "上鳥羽塔ノ森",
+    "小枝橋"
+   ]
+  },
+  {
+   "route": "18",
+   "was": "久我石原町 → 二条駅西口",
+   "stops_before": 28,
+   "now": "久我石原町 → 二条駅西口",
+   "stops_now": 28,
+   "result": "same"
+  },
+  {
+   "route": "18",
+   "was": "二条駅西口 → 久我石原町",
+   "stops_before": 34,
+   "now": "二条駅西口 → 久我石原町",
+   "stops_now": 29,
+   "result": "stops differ",
+   "added": [
+    "城南宮道"
+   ],
+   "removed": [
+    "城南宮",
+    "竹田駅西口",
+    "竹田内畑町",
+    "城南宮東口",
+    "パルスプラザ前",
+    "国道赤池"
+   ],
+   "other_pole": [],
+   "before": [
+    "小枝橋",
+    "城南宮",
+    "竹田駅西口",
+    "竹田内畑町",
+    "城南宮東口",
+    "パルスプラザ前",
+    "国道赤池",
+    "赤池"
+   ],
+   "after": [
+    "小枝橋",
+    "城南宮道",
+    "赤池"
+   ]
+  },
+  {
+   "route": "19",
+   "was": "京都駅前 → 横大路車庫前",
+   "stops_before": 25,
+   "now": "京都駅前 → 横大路車庫前",
+   "stops_now": 25,
+   "result": "same"
+  },
+  {
+   "route": "19",
+   "was": "横大路車庫前 → 京都駅前",
+   "stops_before": 25,
+   "now": "横大路車庫前 → 京都駅前",
+   "stops_now": 25,
+   "result": "same"
+  },
+  {
+   "route": "20",
+   "was": "京阪淀駅 → 横大路車庫前",
+   "stops_before": 19,
+   "now": "京阪中書島・伏見港公園 → 横大路車庫前",
+   "stops_now": 34,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "20",
+   "was": "京阪淀駅 → 横大路車庫前",
+   "stops_before": 17,
+   "now": "京阪中書島・伏見港公園 → 横大路車庫前",
+   "stops_now": 34,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "20",
+   "was": "横大路車庫前 → 京阪淀駅",
+   "stops_before": 19,
+   "now": "横大路車庫前 → 京阪中書島・伏見港公園",
+   "stops_now": 34,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "20",
+   "was": "横大路車庫前 → 京阪淀駅",
+   "stops_before": 17,
+   "now": "横大路車庫前 → 京阪中書島・伏見港公園",
+   "stops_now": 34,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "22",
+   "was": "南工業団地前 → 横大路車庫前",
+   "stops_before": 21,
+   "now": "南工業団地前 → 横大路車庫前",
+   "stops_now": 21,
+   "result": "same"
+  },
+  {
+   "route": "22",
+   "was": "横大路車庫前 → 南工業団地前",
+   "stops_before": 20,
+   "now": "横大路車庫前 → 南工業団地前",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "23",
+   "was": "京都駅前 → 洛西バスターミナル",
+   "stops_before": 29,
+   "now": "京都駅前 → 洛西バスターミナル",
+   "stops_now": 29,
+   "result": "same"
+  },
+  {
+   "route": "25",
+   "was": "京都外大前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 22,
+   "now": "京都外大前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 22,
+   "result": "same"
+  },
+  {
+   "route": "25",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 京都外大前",
+   "stops_before": 22,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 京都外大前",
+   "stops_now": 22,
+   "result": "same"
+  },
+  {
+   "route": "26",
+   "was": "京都駅前 → 山越中町",
+   "stops_before": 31,
+   "now": "京都駅前 → 山越中町",
+   "stops_now": 31,
+   "result": "same"
+  },
+  {
+   "route": "26",
+   "was": "山越中町 → 京都駅前",
+   "stops_before": 30,
+   "now": "山越中町 → 京都駅前",
+   "stops_now": 30,
+   "result": "same"
+  },
+  {
+   "route": "27",
+   "was": "京都外大前 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 21,
+   "now": "京都外大前 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 21,
+   "result": "same"
+  },
+  {
+   "route": "27",
+   "was": "四条烏丸（地下鉄四条駅） → 京都外大前",
+   "stops_before": 21,
+   "now": "四条烏丸（地下鉄四条駅） → 京都外大前",
+   "stops_now": 21,
+   "result": "same"
+  },
+  {
+   "route": "28",
+   "was": "京都駅前 → 大覚寺",
+   "stops_before": 34,
+   "now": "京都駅前 → 大覚寺",
+   "stops_now": 34,
+   "result": "same"
+  },
+  {
+   "route": "28",
+   "was": "大覚寺 → 京都駅前",
+   "stops_before": 33,
+   "now": "大覚寺 → 京都駅前",
+   "stops_now": 33,
+   "result": "same"
+  },
+  {
+   "route": "29",
+   "was": "洛西バスターミナル → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 37,
+   "now": "洛西バスターミナル → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 37,
+   "result": "same"
+  },
+  {
+   "route": "31",
+   "was": "四条烏丸（地下鉄四条駅） → 岩倉操車場前",
+   "stops_before": 31,
+   "now": "四条烏丸（地下鉄四条駅） → 岩倉操車場前",
+   "stops_now": 31,
+   "result": "same"
+  },
+  {
+   "route": "31",
+   "was": "岩倉操車場前 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 30,
+   "now": "岩倉操車場前 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 30,
+   "result": "stops differ",
+   "added": [
+    "東山仁王門"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "東山二条・岡崎公園口",
+    "東山三条（地下鉄東山駅）",
+    "東山三条（地下鉄東山駅）"
+   ],
+   "after": [
+    "東山二条・岡崎公園口",
+    "東山仁王門",
+    "東山三条（地下鉄東山駅）"
+   ]
+  },
+  {
+   "route": "32",
+   "was": "京都外大前 → 銀閣寺前",
+   "stops_before": 34,
+   "now": "京都外大前 → 京都外大前",
+   "stops_now": 67,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "32",
+   "was": "銀閣寺前 → 京都外大前",
+   "stops_before": 34,
+   "now": "京都外大前 → 京都外大前",
+   "stops_now": 67,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "33",
+   "was": "京都駅前 → 洛西バスターミナル",
+   "stops_before": 32,
+   "now": "京都駅前 → 洛西バスターミナル",
+   "stops_now": 32,
+   "result": "same"
+  },
+  {
+   "route": "33",
+   "was": "洛西バスターミナル → 京都駅前",
+   "stops_before": 32,
+   "now": "洛西バスターミナル → 京都駅前",
+   "stops_now": 32,
+   "result": "same"
+  },
+  {
+   "route": "37",
+   "was": "西賀茂車庫前 → 三条京阪前",
+   "stops_before": 29,
+   "now": "西賀茂車庫前 → 西賀茂車庫前",
+   "stops_now": 55,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "43",
+   "was": "久世橋東詰 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 22,
+   "now": "四条烏丸（地下鉄四条駅） → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "43",
+   "was": "四条烏丸（地下鉄四条駅） → 久世橋東詰",
+   "stops_before": 24,
+   "now": "四条烏丸（地下鉄四条駅） → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "46",
+   "was": "岡崎公園 美術館・平安神宮前 → 西賀茂車庫前",
+   "stops_before": 39,
+   "now": "西賀茂車庫前 → 西賀茂車庫前",
+   "stops_now": 78,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "46",
+   "was": "西賀茂車庫前 → 岡崎公園 美術館・平安神宮前",
+   "stops_before": 40,
+   "now": "西賀茂車庫前 → 西賀茂車庫前",
+   "stops_now": 78,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "50",
+   "was": "京都駅前 → 立命館大学前",
+   "stops_before": 28,
+   "now": "京都駅前 → 立命館大学前",
+   "stops_now": 28,
+   "result": "same"
+  },
+  {
+   "route": "50",
+   "was": "立命館大学前 → 京都駅前",
+   "stops_before": 28,
+   "now": "立命館大学前 → 京都駅前",
+   "stops_now": 28,
+   "result": "same"
+  },
+  {
+   "route": "51",
+   "was": "三条京阪前 → 立命館大学前",
+   "stops_before": 22,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "51",
+   "was": "立命館大学前 → 三条京阪前",
+   "stops_before": 24,
+   "now": "立命館大学前 → 立命館大学前",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "52",
+   "was": "四条烏丸（地下鉄四条駅） → 立命館大学前",
+   "stops_before": 19,
+   "now": "四条烏丸（地下鉄四条駅） → 立命館大学前",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "52",
+   "was": "立命館大学前 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 19,
+   "now": "立命館大学前 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "53",
+   "was": "京都外大前 → 立命館大学前",
+   "stops_before": 15,
+   "now": "京都外大前 → 立命館大学前",
+   "stops_now": 15,
+   "result": "same"
+  },
+  {
+   "route": "53",
+   "was": "立命館大学前 → 京都外大前",
+   "stops_before": 14,
+   "now": "立命館大学前 → 京都外大前",
+   "stops_now": 14,
+   "result": "same"
+  },
+  {
+   "route": "55",
+   "was": "四条烏丸（地下鉄四条駅） → 立命館大学前",
+   "stops_before": 19,
+   "now": "四条烏丸（地下鉄四条駅） → 立命館大学前",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "55",
+   "was": "立命館大学前 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 19,
+   "now": "立命館大学前 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "58",
+   "was": "九条車庫前 → 京都駅前",
+   "stops_before": 24,
+   "now": "九条車庫前 → 京都駅前",
+   "stops_now": 24,
+   "result": "same, poles"
+  },
+  {
+   "route": "58",
+   "was": "京都駅前 → 九条車庫前",
+   "stops_before": 24,
+   "now": "京都駅前 → 九条車庫前",
+   "stops_now": 24,
+   "result": "same, poles"
+  },
+  {
+   "route": "59",
+   "was": "三条京阪前 → 山越中町",
+   "stops_before": 33,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 66,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "59",
+   "was": "山越中町 → 三条京阪前",
+   "stops_before": 35,
+   "now": "山越中町 → 山越中町",
+   "stops_now": 67,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "65",
+   "was": "四条烏丸（地下鉄四条駅） → 岩倉操車場前",
+   "stops_before": 31,
+   "now": "四条烏丸（地下鉄四条駅） → 岩倉操車場前",
+   "stops_now": 31,
+   "result": "same"
+  },
+  {
+   "route": "65",
+   "was": "岩倉操車場前 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 32,
+   "now": "岩倉操車場前 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 32,
+   "result": "same"
+  },
+  {
+   "route": "67",
+   "was": "松尾橋 → 西賀茂車庫前",
+   "stops_before": 42,
+   "now": "松尾橋 → 西賀茂車庫前",
+   "stops_now": 42,
+   "result": "same"
+  },
+  {
+   "route": "67",
+   "was": "西賀茂車庫前 → 松尾橋",
+   "stops_before": 41,
+   "now": "西賀茂車庫前 → 松尾橋",
+   "stops_now": 41,
+   "result": "same"
+  },
+  {
+   "route": "70",
+   "was": "太秦天神川駅前 → 小畑川公園北口",
+   "stops_before": 28,
+   "now": "太秦天神川駅前 → 小畑川公園北口",
+   "stops_now": 29,
+   "result": "same, poles"
+  },
+  {
+   "route": "71",
+   "was": "九条車庫前 → 松尾橋",
+   "stops_before": 29,
+   "now": "九条車庫前 → 松尾橋",
+   "stops_now": 29,
+   "result": "same"
+  },
+  {
+   "route": "71",
+   "was": "松尾橋 → 九条車庫前",
+   "stops_before": 29,
+   "now": "松尾橋 → 九条車庫前",
+   "stops_now": 29,
+   "result": "same"
+  },
+  {
+   "route": "75",
+   "was": "京都駅前 → 山越中町",
+   "stops_before": 27,
+   "now": "京都駅前 → 山越中町",
+   "stops_now": 27,
+   "result": "same"
+  },
+  {
+   "route": "75",
+   "was": "山越中町 → 京都駅前",
+   "stops_before": 27,
+   "now": "山越中町 → 京都駅前",
+   "stops_now": 27,
+   "result": "same"
+  },
+  {
+   "route": "78",
+   "was": "久世工業団地前 → 京都駅前",
+   "stops_before": 24,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 44,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "78",
+   "was": "京都駅前 → 久世工業団地前",
+   "stops_before": 21,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 44,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "80",
+   "was": "四条河原町 → 太秦天神川駅前",
+   "stops_before": 23,
+   "now": "太秦天神川駅前 → 太秦天神川駅前",
+   "stops_now": 51,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "80",
+   "was": "太秦天神川駅前 → 四条河原町",
+   "stops_before": 29,
+   "now": "太秦天神川駅前 → 太秦天神川駅前",
+   "stops_now": 51,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "81",
+   "was": "京都駅前 → 横大路車庫前",
+   "stops_before": 24,
+   "now": "京都駅前 → 横大路車庫前",
+   "stops_now": 24,
+   "result": "same"
+  },
+  {
+   "route": "81",
+   "was": "横大路車庫前 → 京都駅前",
+   "stops_before": 25,
+   "now": "横大路車庫前 → 京都駅前",
+   "stops_now": 25,
+   "result": "same"
+  },
+  {
+   "route": "84",
+   "was": "九条車庫前 → 太秦天神川駅前",
+   "stops_before": 36,
+   "now": "九条車庫前 → 太秦天神川駅前",
+   "stops_now": 36,
+   "result": "same"
+  },
+  {
+   "route": "85",
+   "was": "京都駅前 → 嵐山（渡月橋北詰）",
+   "stops_before": 31,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 64,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "85",
+   "was": "嵐山（渡月橋北詰） → 京都駅前",
+   "stops_before": 34,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 64,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "86",
+   "was": "三条京阪前 → 梅小路公園・京都鉄道博物館前",
+   "stops_before": 19,
+   "now": "梅小路公園・京都鉄道博物館前 → 梅小路公園・京都鉄道博物館前",
+   "stops_now": 40,
+   "result": "same, poles"
+  },
+  {
+   "route": "86",
+   "was": "梅小路公園・京都鉄道博物館前 → 三条京阪前",
+   "stops_before": 21,
+   "now": "梅小路公園・京都鉄道博物館前 → 梅小路公園・京都鉄道博物館前",
+   "stops_now": 40,
+   "result": "same, poles"
+  },
+  {
+   "route": "91",
+   "was": "四条烏丸（地下鉄四条駅） → 大覚寺",
+   "stops_before": 30,
+   "now": "四条烏丸（地下鉄四条駅） → 大覚寺",
+   "stops_now": 30,
+   "result": "same"
+  },
+  {
+   "route": "91",
+   "was": "大覚寺 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 30,
+   "now": "大覚寺 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 30,
+   "result": "same"
+  },
+  {
+   "route": "93",
+   "was": "嵐山（渡月橋北詰） → 錦林車庫前",
+   "stops_before": 36,
+   "now": "錦林車庫前 → 錦林車庫前",
+   "stops_now": 68,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "93",
+   "was": "錦林車庫前 → 嵐山（渡月橋北詰）",
+   "stops_before": 33,
+   "now": "錦林車庫前 → 錦林車庫前",
+   "stops_now": 68,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "102",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 錦林車庫前",
+   "stops_before": 28,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 錦林車庫前",
+   "stops_now": 28,
+   "result": "same"
+  },
+  {
+   "route": "102",
+   "was": "錦林車庫前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 29,
+   "now": "錦林車庫前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 29,
+   "result": "same"
+  },
+  {
+   "route": "105",
+   "was": "京都駅前 → 銀閣寺前",
+   "stops_before": 23,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 44,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "105",
+   "was": "銀閣寺前 → 京都駅前",
+   "stops_before": 22,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 44,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "106",
+   "was": "三条京阪前 → 京都駅前",
+   "stops_before": 13,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 26,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "106",
+   "was": "京都駅前 → 三条京阪前",
+   "stops_before": 14,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 26,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "201",
+   "was": "みぶ操車場前 → みぶ操車場前",
+   "stops_before": 33,
+   "now": "みぶ操車場前 → みぶ操車場前",
+   "stops_now": 33,
+   "result": "stops differ",
+   "added": [
+    "東山仁王門"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "東山二条・岡崎公園口",
+    "東山三条（地下鉄東山駅）",
+    "東山三条（地下鉄東山駅）"
+   ],
+   "after": [
+    "東山二条・岡崎公園口",
+    "東山仁王門",
+    "東山三条（地下鉄東山駅）"
+   ]
+  },
+  {
+   "route": "201",
+   "was": "みぶ操車場前 → みぶ操車場前",
+   "stops_before": 34,
+   "now": "みぶ操車場前 → みぶ操車場前",
+   "stops_now": 34,
+   "result": "same"
+  },
+  {
+   "route": "202",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 47,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 46,
+   "result": "stops differ",
+   "added": [
+    "東山仁王門"
+   ],
+   "removed": [],
+   "other_pole": [
+    "地下鉄九条駅前（大石橋）"
+   ],
+   "before": [
+    "東山二条・岡崎公園口",
+    "東山三条（地下鉄東山駅）",
+    "東山三条（地下鉄東山駅）",
+    "知恩院前",
+    "祇園",
+    "東山安井",
+    "清水道",
+    "清水道",
+    "五条坂",
+    "馬町",
+    "東山七条",
+    "今熊野",
+    "泉涌寺道",
+    "東福寺",
+    "九条河原町",
+    "地下鉄九条駅前（大石橋）",
+    "九条車庫前"
+   ],
+   "after": [
+    "東山二条・岡崎公園口",
+    "東山仁王門",
+    "東山三条（地下鉄東山駅）",
+    "知恩院前",
+    "祇園",
+    "東山安井",
+    "清水道",
+    "五条坂",
+    "馬町",
+    "東山七条",
+    "今熊野",
+    "泉涌寺道",
+    "東福寺",
+    "九条河原町",
+    "地下鉄九条駅前（大石橋）",
+    "九条車庫前"
+   ]
+  },
+  {
+   "route": "202",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 46,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 46,
+   "result": "same, poles"
+  },
+  {
+   "route": "203",
+   "was": "錦林車庫前 → 錦林車庫前",
+   "stops_before": 46,
+   "now": "錦林車庫前 → 錦林車庫前",
+   "stops_now": 46,
+   "result": "same"
+  },
+  {
+   "route": "203",
+   "was": "錦林車庫前 → 錦林車庫前",
+   "stops_before": 46,
+   "now": "錦林車庫前 → 錦林車庫前",
+   "stops_now": 46,
+   "result": "stops differ",
+   "added": [
+    "東山仁王門"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "東山二条・岡崎公園口",
+    "東山三条（地下鉄東山駅）",
+    "東山三条（地下鉄東山駅）"
+   ],
+   "after": [
+    "東山二条・岡崎公園口",
+    "東山仁王門",
+    "東山三条（地下鉄東山駅）"
+   ]
+  },
+  {
+   "route": "204",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 48,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 47,
+   "result": "same, poles"
+  },
+  {
+   "route": "204",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 48,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 47,
+   "result": "same, poles"
+  },
+  {
+   "route": "205",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 59,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 60,
+   "result": "same, poles"
+  },
+  {
+   "route": "205",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 59,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 60,
+   "result": "same, poles"
+  },
+  {
+   "route": "206",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 58,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 58,
+   "result": "stops differ",
+   "added": [
+    "東山仁王門"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "東山二条・岡崎公園口",
+    "東山三条（地下鉄東山駅）",
+    "東山三条（地下鉄東山駅）",
+    "知恩院前",
+    "祇園",
+    "東山安井",
+    "清水道",
+    "五条坂",
+    "馬町",
+    "東山七条",
+    "博物館三十三間堂前",
+    "七条京阪前",
+    "七条河原町",
+    "烏丸七条",
+    "京都駅前",
+    "下京区総合庁舎前",
+    "七条堀川",
+    "七条大宮・京都水族館前",
+    "島原口",
+    "大宮五条",
+    "大宮松原",
+    "四条大宮",
+    "みぶ操車場前",
+    "千本三条・朱雀立命館前",
+    "二条駅前",
+    "千本旧二条",
+    "千本丸太町",
+    "千本出水",
+    "千本中立売",
+    "千本今出川",
+    "千本上立売",
+    "乾隆校前",
+    "千本鞍馬口",
+    "ライトハウス前",
+    "千本北大路",
+    "船岡山",
+    "建勲神社前",
+    "大徳寺前",
+    "北大路堀川",
+    "北大路新町",
+    "北大路バスターミナル（地下鉄北大路駅）",
+    "北大路バスターミナル（地下鉄北大路駅）"
+   ],
+   "after": [
+    "東山二条・岡崎公園口",
+    "東山仁王門",
+    "東山三条（地下鉄東山駅）",
+    "知恩院前",
+    "祇園",
+    "東山安井",
+    "清水道",
+    "五条坂",
+    "馬町",
+    "東山七条",
+    "博物館三十三間堂前",
+    "七条京阪前",
+    "七条河原町",
+    "烏丸七条",
+    "京都駅前",
+    "京都駅前",
+    "下京区総合庁舎前",
+    "七条堀川",
+    "七条大宮・京都水族館前",
+    "島原口",
+    "大宮五条",
+    "大宮松原",
+    "四条大宮",
+    "みぶ操車場前",
+    "千本三条・朱雀立命館前",
+    "二条駅前",
+    "千本旧二条",
+    "千本丸太町",
+    "千本出水",
+    "千本中立売",
+    "千本今出川",
+    "千本上立売",
+    "乾隆校前",
+    "千本鞍馬口",
+    "ライトハウス前",
+    "千本北大路",
+    "船岡山",
+    "建勲神社前",
+    "大徳寺前",
+    "北大路堀川",
+    "北大路新町",
+    "北大路バスターミナル（地下鉄北大路駅）"
+   ]
+  },
+  {
+   "route": "206",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 58,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 58,
+   "result": "same, poles"
+  },
+  {
+   "route": "207",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 28,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 27,
+   "result": "same, poles"
+  },
+  {
+   "route": "207",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 27,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 27,
+   "result": "same, poles"
+  },
+  {
+   "route": "208",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 30,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 31,
+   "result": "same, poles"
+  },
+  {
+   "route": "208",
+   "was": "九条車庫前 → 九条車庫前",
+   "stops_before": 30,
+   "now": "九条車庫前 → 九条車庫前",
+   "stops_now": 31,
+   "result": "same, poles"
+  },
+  {
+   "route": "M1",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 原谷",
+   "stops_before": 13,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 原谷",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "M1",
+   "was": "原谷 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 13,
+   "now": "原谷 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "M1",
+   "was": "原谷 → 立命館大学前",
+   "stops_before": 8,
+   "now": "原谷 → 立命館大学前",
+   "stops_now": 8,
+   "result": "same"
+  },
+  {
+   "route": "M1",
+   "was": "立命館大学前 → 原谷",
+   "stops_before": 8,
+   "now": "立命館大学前 → 原谷",
+   "stops_now": 8,
+   "result": "same"
+  },
+  {
+   "route": "北1",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 玄琢",
+   "stops_before": 17,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 27,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "北1",
+   "was": "玄琢 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 11,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 27,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特南1",
+   "was": "久世工業団地前 → 桂高校前",
+   "stops_before": 20,
+   "now": "久世工業団地前 → 桂高校前",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "南2",
+   "was": "竹田駅西口 → ＪＲ長岡京駅（東口）",
+   "stops_before": 20,
+   "now": "竹田駅西口 → ＪＲ長岡京駅（東口）",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "南2",
+   "was": "ＪＲ長岡京駅（東口） → 竹田駅西口",
+   "stops_before": 20,
+   "now": "ＪＲ長岡京駅（東口） → 竹田駅西口",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "西2",
+   "was": "桂駅西口 → 洛西バスターミナル",
+   "stops_before": 17,
+   "now": "桂駅西口 → 洛西バスターミナル",
+   "stops_now": 17,
+   "result": "same"
+  },
+  {
+   "route": "西2",
+   "was": "洛西バスターミナル → 桂駅西口",
+   "stops_before": 17,
+   "now": "洛西バスターミナル → 桂駅西口",
+   "stops_now": 17,
+   "result": "same"
+  },
+  {
+   "route": "北3",
+   "was": "京都産大前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 10,
+   "now": "京都産大前 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 10,
+   "result": "same"
+  },
+  {
+   "route": "北3",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 京都産大前",
+   "stops_before": 10,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 京都産大前",
+   "stops_now": 10,
+   "result": "same"
+  },
+  {
+   "route": "南3",
+   "was": "横大路車庫前 → 竹田駅西口",
+   "stops_before": 13,
+   "now": "横大路車庫前 → 竹田駅西口",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "南3",
+   "was": "竹田駅西口 → 横大路車庫前",
+   "stops_before": 13,
+   "now": "竹田駅西口 → 横大路車庫前",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "西3",
+   "was": "桂駅西口 → 洛西バスターミナル",
+   "stops_before": 18,
+   "now": "桂駅西口 → 洛西バスターミナル",
+   "stops_now": 18,
+   "result": "same"
+  },
+  {
+   "route": "西3",
+   "was": "洛西バスターミナル → 桂駅西口",
+   "stops_before": 18,
+   "now": "洛西バスターミナル → 桂駅西口",
+   "stops_now": 18,
+   "result": "same"
+  },
+  {
+   "route": "特西4",
+   "was": "洛西バスターミナル → ＪＲ桂川駅前",
+   "stops_before": 19,
+   "now": "洛西バスターミナル → ＪＲ桂川駅前",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "西4",
+   "was": "洛西バスターミナル → ＪＲ桂川駅前",
+   "stops_before": 8,
+   "now": "新林公団住宅前 → ＪＲ桂川駅前",
+   "stops_now": 15,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "西4",
+   "was": "ＪＲ桂川駅前 → 洛西バスターミナル",
+   "stops_before": 8,
+   "now": "新林公団住宅前 → ＪＲ桂川駅前",
+   "stops_now": 15,
+   "result": "stops differ",
+   "added": [
+    "新林公団住宅前",
+    "洛西高校前",
+    "境谷センター前",
+    "西竹の里町",
+    "東竹の里町",
+    "東竹の里橋"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "ＪＲ桂川駅前",
+    "高田町",
+    "洛西口駅前",
+    "物集女",
+    "向日回生病院前",
+    "北福西町一丁目",
+    "境谷大橋",
+    "洛西バスターミナル"
+   ],
+   "after": [
+    "新林公団住宅前",
+    "洛西高校前",
+    "境谷センター前",
+    "西竹の里町",
+    "東竹の里町",
+    "東竹の里橋",
+    "洛西バスターミナル",
+    "洛西バスターミナル",
+    "境谷大橋",
+    "北福西町一丁目",
+    "向日回生病院前",
+    "物集女",
+    "洛西口駅前",
+    "高田町",
+    "ＪＲ桂川駅前"
+   ]
+  },
+  {
+   "route": "南5",
+   "was": "京都駅前 → 竹田駅東口",
+   "stops_before": 14,
+   "now": "京都駅前 → 竹田駅東口",
+   "stops_now": 14,
+   "result": "same"
+  },
+  {
+   "route": "南5",
+   "was": "横大路車庫前 → 京都駅前",
+   "stops_before": 28,
+   "now": "横大路車庫前 → 京都駅前",
+   "stops_now": 28,
+   "result": "same"
+  },
+  {
+   "route": "特西5",
+   "was": "桂坂小学校前 → 洛西バスターミナル",
+   "stops_before": 12,
+   "now": "桂坂センター前 → 洛西バスターミナル",
+   "stops_now": 18,
+   "result": "same, poles"
+  },
+  {
+   "route": "西5",
+   "was": "桂坂中央 → 桂駅西口",
+   "stops_before": 26,
+   "now": "桂坂中央 → 桂駅西口",
+   "stops_now": 26,
+   "result": "same"
+  },
+  {
+   "route": "西5",
+   "was": "桂駅西口 → 桂坂中央",
+   "stops_before": 27,
+   "now": "桂駅西口 → 桂坂中央",
+   "stops_now": 27,
+   "result": "same"
+  },
+  {
+   "route": "南6",
+   "was": "竹田駅東口 → 竹田駅東口",
+   "stops_before": 19,
+   "now": "竹田駅東口 → 竹田駅東口",
+   "stops_now": 19,
+   "result": "same"
+  },
+  {
+   "route": "西6",
+   "was": "桂坂中央 → 桂駅西口",
+   "stops_before": 20,
+   "now": "桂坂中央 → 桂駅西口",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "西6",
+   "was": "桂駅西口 → 桂坂中央",
+   "stops_before": 20,
+   "now": "桂駅西口 → 桂坂中央",
+   "stops_now": 20,
+   "result": "same"
+  },
+  {
+   "route": "北8",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 39,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 39,
+   "result": "same"
+  },
+  {
+   "route": "北8",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 39,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 39,
+   "result": "same"
+  },
+  {
+   "route": "南8",
+   "was": "横大路車庫前 → 竹田駅東口",
+   "stops_before": 26,
+   "now": "横大路車庫前 → 竹田駅東口",
+   "stops_now": 26,
+   "result": "same"
+  },
+  {
+   "route": "南8",
+   "was": "竹田駅東口 → 横大路車庫前",
+   "stops_before": 25,
+   "now": "竹田駅東口 → 横大路車庫前",
+   "stops_now": 25,
+   "result": "same"
+  },
+  {
+   "route": "特8",
+   "was": "太秦天神川駅前 → 山越中町",
+   "stops_before": 13,
+   "now": "太秦天神川駅前 → 山越中町",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "特8",
+   "was": "山越中町 → 太秦天神川駅前",
+   "stops_before": 13,
+   "now": "山越中町 → 太秦天神川駅前",
+   "stops_now": 13,
+   "result": "same"
+  },
+  {
+   "route": "西8",
+   "was": "洛西バスターミナル → 桂駅西口",
+   "stops_before": 23,
+   "now": "洛西バスターミナル → 桂駅西口",
+   "stops_now": 23,
+   "result": "same"
+  },
+  {
+   "route": "特13",
+   "was": "久我石原町 → 四条烏丸（地下鉄四条駅）",
+   "stops_before": 27,
+   "now": "久我石原町 → 四条烏丸（地下鉄四条駅）",
+   "stops_now": 27,
+   "result": "same"
+  },
+  {
+   "route": "特13",
+   "was": "四条烏丸（地下鉄四条駅） → 久我石原町",
+   "stops_before": 28,
+   "now": "四条烏丸（地下鉄四条駅） → 久我石原町",
+   "stops_now": 27,
+   "result": "same, poles"
+  },
+  {
+   "route": "特18",
+   "was": "久世橋東詰 → 二条駅西口",
+   "stops_before": 22,
+   "now": "二条駅西口 → 二条駅西口",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特18",
+   "was": "二条駅西口 → 久世橋東詰",
+   "stops_before": 24,
+   "now": "二条駅西口 → 二条駅西口",
+   "stops_now": 45,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特27",
+   "was": "京都外大前 → 西大路四条（阪急・嵐電西院駅）",
+   "stops_before": 25,
+   "now": "京都外大前 → 京都外大前",
+   "stops_now": 38,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特27",
+   "was": "西大路四条（阪急・嵐電西院駅） → 京都外大前",
+   "stops_before": 14,
+   "now": "京都外大前 → 京都外大前",
+   "stops_now": 38,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特33",
+   "was": "京都駅前 → 洛西バスターミナル",
+   "stops_before": 31,
+   "now": "京都駅前 → 洛西バスターミナル",
+   "stops_now": 31,
+   "result": "same"
+  },
+  {
+   "route": "特33",
+   "was": "洛西バスターミナル → 京都駅前",
+   "stops_before": 31,
+   "now": "洛西バスターミナル → 京都駅前",
+   "stops_now": 31,
+   "result": "same"
+  },
+  {
+   "route": "特37",
+   "was": "北大路バスターミナル（地下鉄北大路駅） → 柊野",
+   "stops_before": 18,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 38,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特37",
+   "was": "柊野 → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_before": 21,
+   "now": "北大路バスターミナル（地下鉄北大路駅） → 北大路バスターミナル（地下鉄北大路駅）",
+   "stops_now": 38,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "特71",
+   "was": "九条車庫前 → 松尾橋",
+   "stops_before": 34,
+   "now": "九条車庫前 → 松尾橋",
+   "stops_now": 33,
+   "result": "same, poles"
+  },
+  {
+   "route": "特71",
+   "was": "松尾橋 → 九条車庫前",
+   "stops_before": 33,
+   "now": "松尾橋 → 九条車庫前",
+   "stops_now": 33,
+   "result": "same"
+  },
+  {
+   "route": "特80",
+   "was": "国道東野 → 河原町三条",
+   "stops_before": 3,
+   "now": "国道東野 → 河原町三条",
+   "stops_now": 3,
+   "result": "same"
+  },
+  {
+   "route": "EX100",
+   "was": "京都駅前 → 銀閣寺前",
+   "stops_before": 5,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 11,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "EX100",
+   "was": "銀閣寺前 → 京都駅前",
+   "stops_before": 7,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 11,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "EX101",
+   "was": "五条坂 → 京都駅前",
+   "stops_before": 2,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 3,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "EX101",
+   "was": "京都駅前 → 五条坂",
+   "stops_before": 2,
+   "now": "京都駅前 → 京都駅前",
+   "stops_now": 3,
+   "result": "same, within a longer way"
+  },
+  {
+   "route": "快速202・立命館",
+   "was": "立命館大学前 → 九条車庫前",
+   "stops_before": 15,
+   "now": "立命館大学前（キャンパス内） → 九条車庫前",
+   "stops_now": 15,
+   "result": "same, poles"
+  },
+  {
+   "route": "快速205・立命館",
+   "was": "立命館大学前（キャンパス内） → 九条車庫前",
+   "stops_before": 16,
+   "now": "立命館大学前（キャンパス内） → 九条車庫前",
+   "stops_now": 16,
+   "result": "stops differ",
+   "added": [
+    "立命館大学前"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "立命館大学前（キャンパス内）",
+    "立命館大学前（キャンパス内）",
+    "小松原児童公園前"
+   ],
+   "after": [
+    "立命館大学前（キャンパス内）",
+    "立命館大学前",
+    "小松原児童公園前"
+   ]
+  },
+  {
+   "route": "快速205・立命館",
+   "was": "立命館大学前（キャンパス内） → 京都駅前",
+   "stops_before": 15,
+   "now": "立命館大学前（キャンパス内） → 京都駅前",
+   "stops_now": 15,
+   "result": "stops differ",
+   "added": [
+    "立命館大学前"
+   ],
+   "removed": [],
+   "other_pole": [],
+   "before": [
+    "立命館大学前（キャンパス内）",
+    "立命館大学前（キャンパス内）",
+    "小松原児童公園前"
+   ],
+   "after": [
+    "立命館大学前（キャンパス内）",
+    "立命館大学前",
+    "小松原児童公園前"
+   ]
+  }
+ ]
+}

@@ -10,8 +10,8 @@ export const CONTACT = (import.meta.env?.VITE_CONTACT_EMAIL || '').trim();
 export const timesOn = (tt) => !!(tt && CONTACT);
 
 // figures for one route leaving one stop in the direction of a variant (its stop order). The timetable is keyed
-// by the next stop, which says which way the bus goes; the atlas's stop order (OpenStreetMap) can skip a stop
-// the timetable has, so the next three stops are tried.
+// by the next stop, which says which way the bus goes; the next three stops are tried, so a way of a route that
+// the summary did not count on its sample days still finds the figures of the main way.
 export function departures(tt, routeKey, order, stopKey) {
   const at = tt?.stops?.[stopKey];
   if (!at || !order) return null;
@@ -48,6 +48,21 @@ export function frequencyText(s) {
 }
 
 // the words that go with every figure: where it comes from, that it is not guaranteed, and the contact
+// where the bus routes, stops, lines and fares come from (bus/index.json, scripts/prepare_bus_odpt.py, README 7zg)
+export function busSource(bus) {
+  const s = bus?.sources;
+  if (!s?.valid_from) return '';
+  const d = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
+  return `Routes, stop order, stops, lines, days and fares: Kyoto City Bus (Kyoto Municipal Transportation Bureau) timetable file via the Public Transportation Open Data Center, `
+    + `valid ${d(s.valid_from)} to ${d(s.valid_to)}, obtained ${s.obtained.slice(0, 10)}. Not guaranteed to be accurate or complete.`;
+}
+// the timetable figures' own note, after busSource(): which day they were counted on
+export function sampleNote(tt) {
+  const s = tt?.source;
+  if (!s) return '';
+  const d = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
+  return `Ride minutes and how often a bus runs are counted on an ordinary weekday (${d(s.sample_days.wd)}); holidays and special days differ.`;
+}
 export function sourceLine(tt) {
   const s = tt?.source;
   if (!s) return '';

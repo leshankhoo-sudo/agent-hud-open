@@ -461,12 +461,14 @@ test('get_place: names, city, and the walking route to the nearest stop exactly 
   assert.ok(Array.isArray(bs.bus_routes_here) && bs.bus_routes_here.length > 0);
 });
 
-test('bus_between: route numbers, stops and fares from the bus data, and no ride time', () => {
+test('bus_between: route numbers, stops and fares from the bus data, the days a bus runs when not every day, and no ride time', () => {
   const r = tools.bus_between({ from_id: 'S00424', to_id: 'A00540' });
   assert.ok(r.options.length > 0);
   for (const o of r.options) {
-    assert.deepEqual(Object.keys(o).sort(), ['adult_fare_yen', 'alight', 'board', 'bus', 'stops']);
+    const keys = Object.keys(o).filter((k) => k !== 'runs').sort();
+    assert.deepEqual(keys, ['adult_fare_yen', 'alight', 'board', 'bus', 'stops']);
     assert.ok(o.stops > 0);
+    if ('runs' in o) assert.match(o.runs, /^(on |only on |every day except )/);
   }
   assert.match(r.note, /ride times are not known/);
 });

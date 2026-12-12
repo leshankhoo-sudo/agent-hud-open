@@ -290,34 +290,77 @@ test('English names: added as new fields, originals unchanged, shown as 日文 (
   assert.equal(muniLabel(data.pointMuni, '26105'), '京都市 東山区 (Higashiyama Ward, Kyoto City)');
 });
 
-test('bus routes: one operator, directions kept apart, stop order and positions consistent', () => {
+test('bus routes: the operator\'s timetable file decides routes, ways, stop order, stops, lines, days and fares', () => {
   const idx = J('bus/index.json');
   assert.match(idx.operator, /Kyoto Municipal Transportation Bureau/);
-  assert.equal(idx.routes.length, 105);
-  const withLine = idx.routes.filter((r) => r.variants.length);
-  assert.equal(withLine.length, 89);
-  assert.equal(withLine.reduce((n, r) => n + r.variants.length, 0), 175);
-  assert.equal(idx.coverage.route_numbers_without_animation.length, 16);
-  assert.equal(new Set(idx.routes.flatMap((r) => r.variants.map((v) => v.id))).size, 175); // no variant shared between routes
+  assert.match(idx.sources.timetable, /\(GTFS-JP\) Kyoto_City_Bus_GTFS_\d{4}_\d+_\d+, valid \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d, from the Public Transportation Open Data Center/);
+  assert.equal(idx.routes.length, idx.coverage.routes);
+  assert.ok(idx.routes.length >= 100);
+  const nos = new Set(idx.routes.map((r) => r.number));
+  for (const n of ['特4', '特5', '臨18', '特46', 'かわらまち・よるバス', 'ぎおん・よるバス', 'EX100', '205']) assert.ok(nos.has(n), n);
+  assert.ok(!nos.has('立命館'));                                       // a combined listing on the city's index, no bus of its own
+  const ids = idx.routes.flatMap((r) => r.variants.map((v) => v.id));
+  assert.equal(new Set(ids).size, ids.length);                         // no variant shared between routes
+  assert.equal(ids.length, idx.coverage.variants);
+  assert.deepEqual(idx.coverage.route_numbers_without_animation, []);
   let calls = 0;
-  for (const r of withLine) for (const v of r.variants) {
-    const d = J(`bus/variants/${v.id}.json`);
-    assert.equal(d.route_key, r.key);
-    assert.ok(d.line.length >= 2 && d.stops.length >= 2, v.id);
-    assert.deepEqual(d.stops.map((s) => s.key), v.order);
-    d.stops.forEach((s, i) => {
-      assert.equal(s.seq, i + 1, `${v.id} sequence`);
-      assert.ok(s.p >= 0 && s.p <= 1 && (i === 0 || s.p >= d.stops[i - 1].p - 1e-6), `${v.id} stop ${s.seq} position along the line`);
-      assert.ok(idx.stops[s.key], `${v.id} unknown stop key ${s.key}`);
-      assert.ok(r.stop_keys.includes(s.key), `${v.id}: ${s.key} is not in the operator's stop list of route ${r.number}`);
-    });
-    calls += d.stops.length;
+  for (const r of idx.routes) {
+    assert.ok(r.variants.length, `${r.number} runs at least one way`);
+    assert.ok(r.days, r.number);
+    for (const v of r.variants) {
+      const d = J(`bus/variants/${v.id}.json`);
+      assert.equal(d.route_key, r.key);
+      assert.ok(d.line.length >= 2 && d.stops.length >= 2, v.id);
+      assert.deepEqual(d.stops.map((s) => s.key), v.order);
+      assert.deepEqual(d.stops.flatMap((s, i) => (s.no_on ? [i] : [])), v.no_on);
+      assert.deepEqual(d.stops.flatMap((s, i) => (s.no_off ? [i] : [])), v.no_off);
+      assert.ok(v.trips && v.days, v.id);
+      d.stops.forEach((s, i) => {
+        assert.equal(s.seq, i + 1, `${v.id} sequence`);
+        assert.ok(s.p >= 0 && s.p <= 1 && (i === 0 || s.p >= d.stops[i - 1].p - 1e-6), `${v.id} stop ${s.seq} position along the line`);
+        assert.ok(s.off <= 60, `${v.id} stop ${s.seq} is ${s.off} m from the line`);
+        assert.ok(idx.stops[s.key], `${v.id} unknown stop key ${s.key}`);
+        assert.equal(idx.stops[s.key].ja.normalize('NFKC'), s.ja.normalize('NFKC'));
+        assert.ok(r.stop_keys.includes(s.key), `${v.id}: ${s.key} is not a stop of route ${r.number}`);
+        assert.ok(i === 0 || d.stops[i - 1].key !== s.key || String(d.stops[i - 1].xy) !== String(s.xy), `${v.id}: one call per pole`);
+      });
+      calls += d.stops.length;
+    }
   }
   assert.equal(calls, idx.coverage.stop_occurrences);
-  for (const r of idx.routes) assert.ok(r.fare && ['standard_flat', 'stop_pair', 'sightseeing_express_flat'].includes(r.fare.type), r.number);
+  for (const s of Object.values(idx.stops)) assert.ok(s.ja && s.xy?.length === 2 && s.routes.length, s.ja);
+  // fares: one fare, or a fare per pair of stops; the child fare is half the adult fare rounded up to 10 yen
+  for (const r of idx.routes) {
+    assert.ok(r.fare && ['standard_flat', 'stop_pair', 'sightseeing_express_flat'].includes(r.fare.type), r.number);
+    if (r.fare.type === 'stop_pair') assert.ok(r.fare.adult === null && r.fare.min < r.fare.max, r.number);
+    else assert.equal(r.fare.child, Math.ceil(r.fare.adult / 20) * 10, r.number);
+  }
   const ex = idx.routes.find((r) => r.number === 'EX100');
-  assert.equal(ex.fare.adult, 500);
-  assert.equal(idx.routes.find((r) => r.fare.type === 'stop_pair').fare.adult, null); // not filled in
+  assert.deepEqual([ex.fare.adult, ex.fare.child], [500, 250]);
+  assert.equal(ex.days, 'on Saturdays, Sundays and holidays');
+  // the sightseeing express waits at Ginkakuji-mae: one stop there, and nobody boards at the last stop
+  const loop = ex.variants[0];
+  assert.deepEqual([loop.order[0], loop.order.at(-1)], ['bs061', 'bs061']);
+  assert.equal(loop.order.filter((k) => k === 'bs464').length, 1);
+  assert.deepEqual([loop.no_on, loop.no_off], [[loop.order.length - 1], [0]]);
+  assert.deepEqual(idx.days.holidays.slice(0, 4), ['20261229', '20261230', '20261231', '20270101']);
+});
+
+test('bus fares by stop pair: every route whose fare depends on the stops has a fare for each ride it offers, as on the fare chart', () => {
+  const idx = J('bus/index.json'), fares = J('bus/fares.json');
+  const pairRoutes = idx.routes.filter((r) => r.fare.type === 'stop_pair');
+  assert.deepEqual(pairRoutes.map((r) => r.key).sort(), Object.keys(fares.routes).sort());
+  for (const r of pairRoutes) for (const v of r.variants) {
+    for (let i = 0; i < v.order.length; i++) for (let j = i + 1; j < v.order.length; j++) {
+      if (v.order[i] === v.order[j] || v.no_on.includes(i) || v.no_off.includes(j)) continue;   // not a ride anyone can take
+      const f = fares.routes[r.key][`${v.order[i]}>${v.order[j]}`];
+      assert.ok(f >= r.fare.min && f <= r.fare.max, `${r.number} ${v.order[i]}>${v.order[j]}: ${f}`);
+    }
+  }
+  // 南1 from Katsura Station (east exit) towards Takeda: ¥190, then ¥280, then ¥300 (fare chart, page 2)
+  const m1 = idx.routes.find((r) => r.number === '南1'), v = m1.variants.find((x) => x.order[0] === 'bs378');
+  const row = v.order.slice(1).map((k) => fares.routes[m1.key][`bs378>${k}`]);
+  assert.deepEqual([...new Set(row)], [190, 280, 300]);
 });
 
 test('context for unnamed records: same-record English names only, containing areas are locations', async () => {
@@ -757,16 +800,26 @@ test('trip: bus options come from the variants\' stop order and the official far
     assert.ok(o.alightSeq > o.boardSeq);
     assert.equal(o.stops, o.alightSeq - o.boardSeq);
     assert.deepEqual(o.fare, idx.routes.find((x) => x.key === o.route).fare);
+    assert.ok(!(v.no_on || []).includes(o.boardSeq) && !(v.no_off || []).includes(o.alightSeq));
   }
-  assert.ok(r.options.some((o) => o.number === 'EX100' && o.boardJa === '京都駅前' && o.alightJa === '五条坂'));
-  // the ridden line follows the variant's own line between its own stop positions
-  const v = J('bus/variants/13363356.json');
-  const seqA = v.stops.findIndex((s) => s.ja === '京都駅前'), seqB = v.stops.findIndex((s) => s.ja === '五条坂');
+  assert.ok(r.options.some((o) => o.number === 'EX100' && o.boardJa === '京都駅前' && o.alightJa === '五条坂' && o.days === 'on Saturdays, Sundays and holidays'));
+  assert.ok(r.options.some((o) => o.number === '206' && o.days === 'every day'));
+  // a fare that depends on the stops is looked up for the two stops once the pair fares are joined (lib/data.js)
+  const m1 = idx.routes.find((x) => x.number === '南1');
+  assert.equal(t.fareFor(idx, m1, 'bs378', 'bs146').adult, null);
+  const withPairs = { ...idx, pairFares: J('bus/fares.json').routes };
+  const f = t.fareFor(withPairs, m1, m1.variants[0].order[0], m1.variants[0].order.at(-1));
+  assert.ok(f.byStops && f.adult >= 190 && f.child === Math.ceil(f.adult / 20) * 10);
+  // the ridden line follows the variant's own line between its own stop positions (route 206, Kyoto Station -> Gojozaka)
+  const r206 = idx.routes.find((x) => x.number === '206');
+  const vi = r206.variants.find((x) => x.order.indexOf('bs061') >= 0 && x.order.indexOf('bs124') > x.order.indexOf('bs061'));
+  const v = J(`bus/variants/${vi.id}.json`);
+  const seqA = v.stops.findIndex((s) => s.key === 'bs061'), seqB = v.stops.findIndex((s, i) => i > seqA && s.key === 'bs124');
   const ride = t.rideLine(v, seqA, seqB);
   assert.ok(ride.coords.length > 10);
   assert.ok(t.distM(ride.coords[0], v.stops[seqA].xy) < 80);
   assert.ok(t.distM(ride.coords[ride.coords.length - 1], v.stops[seqB].xy) < 80);
-  assert.equal(seqB - seqA, 7);
+  assert.ok(seqB - seqA >= 5);
   assert.equal(t.rideLine(v, seqB, seqA), null);                        // never backwards
 });
 
