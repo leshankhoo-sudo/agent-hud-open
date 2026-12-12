@@ -397,9 +397,9 @@ test('loop: only the last questions are sent again, cut at a question the user t
   assert.equal(trimHistory(h, 5).length, h.length);
 });
 
-test('the rules tell Gemini to answer only from the data, never to give a bus ride time, and not to repeat calls', () => {
+test('the rules tell Gemini to answer only from the data, to give a bus ride time only from the timetable figures, and not to repeat calls', () => {
   assert.match(SYSTEM, /Answer only from what the tools return/);
-  assert.match(SYSTEM, /never state a bus ride time/);
+  assert.match(SYSTEM, /only when bus_between returns ride_min or how_often[^]*otherwise never state one/);
   assert.match(SYSTEM, /Never guess or invent/);
   assert.match(SYSTEM, /never repeat a call/);
 });

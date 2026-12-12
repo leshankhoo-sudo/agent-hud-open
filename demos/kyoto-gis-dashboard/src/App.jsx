@@ -30,6 +30,7 @@ import { SeasonBadge } from './Season.jsx';
 import { seasonFor, initialSeasonMode, rememberSeasonMode } from './lib/season.js';
 import { loadAll, ATTRACTION_CATS, TRANSPORT_TYPES, CATEGORY_LABEL, countBy, filterAttractions, filterTransport, recordLabel, shownName, labelText, LABEL_NOTE, muniLabel, englishPart, muniTourism, setEnglishFirst, isEnglishFirst } from './lib/data.js';
 import { nameTerms } from './lib/terms.js';
+import { timesOn, sourceLine, CONTACT } from './lib/busTimes.js';
 import { themeOf, pointColor, initialTheme, rememberTheme } from './lib/theme.js';
 import { CLASSES, classLabel } from './lib/muniChoropleth.js';
 import { walkingAvailability, indexWalking, walkingCoverage, IDENTITIES, CUTOFF_M } from './lib/walking.js';
@@ -1026,7 +1027,7 @@ export default function App() {
               onMode={setRouteMode} onPick={() => setPicking(!picking)} onHere={() => setOrigin({ key: sel.id, id: sel.id, coords: sel.coords, label: sel.label, kind: sel.layer })}
               onLocate={useMyLocation} onClear={() => { setOrigin(null); setPicking(false); }} onRetry={() => setRouteTry((n) => n + 1)} />
             {selHit.layer === 'attraction' && d.bus && (
-              <BusesNear key={sel.id} bus={d.bus} place={sel} byId={byId} places={placesWhere} walkRow={walkIndex?.byAttraction.get(sel.id)?.bus}
+              <BusesNear key={sel.id} bus={d.bus} timetable={d.busTimes} place={sel} byId={byId} places={placesWhere} walkRow={walkIndex?.byAttraction.get(sel.id)?.bus}
                 active={busRun?.variant.id} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus}
                 inKyotoCity={String(d.pointMuni?.points?.[sel.id] || '').startsWith('261')} />
             )}
@@ -1823,10 +1824,22 @@ function Sources({ d, busTexts, status, walk, failed, onClose, onRecords }) {
             <h3>Bus routes (Kyoto City Bus)</h3>
             <p className="xs">Operator: {d.bus.operator}. {d.bus.coverage.routes} route entries in the catalogue; {d.bus.coverage.routes_with_animation} have at least one mapped direction ({d.bus.coverage.variants} directions or service patterns, {d.bus.coverage.stop_occurrences.toLocaleString('en-US')} stop calls).</p>
             <p className="xs">{d.bus.sources.animation} Stop order cross-checked with the operator only for {d.bus.coverage.official_order_checked.join(', ')}. {d.bus.sources.catalogue}. {d.bus.sources.fares}.</p>
-            <p className="xs">English route descriptions: each part of the operator's Japanese description is given the operator's English name of the stop with that name; {busTexts ? [...busTexts.values()].filter((t) => t.parts.length && !t.complete).length : 0} routes keep an area name that is not a stop in Japanese. Buses near here and Where to? use stops within 500 m (then 800 m) of a place as a search area, not a walk, and look for one bus with no change. No timetable is used, so no ride or departure times.</p>
+            <p className="xs">English route descriptions: each part of the operator's Japanese description is given the operator's English name of the stop with that name; {busTexts ? [...busTexts.values()].filter((t) => t.parts.length && !t.complete).length : 0} routes keep an area name that is not a stop in Japanese. Buses near here and Where to? use stops within 500 m (then 800 m) of a place as a search area, not a walk, and look for one bus with no change. {timesOn(d.busTimes) ? 'Ride minutes and how often a bus runs come from the timetable figures in the next section; the trip planner does not use them yet.' : 'No timetable is used, so no ride or departure times.'}</p>
             <p className="xs limit">Without a usable line ({d.bus.coverage.route_numbers_without_animation.length}): {d.bus.coverage.route_numbers_without_animation.join(', ')}. Records flagged for review: {d.bus.review.length}. The moving line is a presentation, not a live bus position or travel speed. Dashboard stop points are linked to operator stops by name and are not verified as the same platform.</p>
           </section>
         )}
+        {timesOn(d.busTimes) && (() => {
+          const s = d.busTimes.source, day = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
+          return (
+            <section>
+              <h3>Bus timetable figures (Kyoto City Bus)</h3>
+              <p className="xs">{sourceLine(d.busTimes)}</p>
+              <p className="xs">Source: <a href={s.dataset_url} target="_blank" rel="noreferrer">{s.dataset}</a> from the {s.name}, provided by {s.provider} under the <a href={s.licence_url} target="_blank" rel="noreferrer">{s.licence}</a>. File {s.version}; the data was obtained on {s.obtained.replace('T', ' ').slice(0, 16)} (Japan time).</p>
+              <p className="xs">Only summary figures are kept: the typical minutes on the bus between two stops, how many buses leave a stop on a weekday, Saturday and Sunday, the first and last weekday bus, and the usual gap between buses from 10:00 to 16:00. They are counted on {day(s.sample_days.wd)} (weekday), {day(s.sample_days.sa)} (Saturday) and {day(s.sample_days.su)} (Sunday), days with no special service; holidays, school terms and events change the service. The timetable itself is not in the atlas.</p>
+              <p className="xs limit">The accuracy and completeness of the data are not guaranteed. Please do not contact the bus operator or the Open Data Center about this atlas; questions to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. Linked to the atlas's stops by stop number and name ({Object.keys(d.busTimes.stops).length} stops); {d.busTimes.unmatched.stops.length} timetable stops and {Object.keys(d.busTimes.unmatched.routes).length} special or extra route names have no match and are left out.</p>
+            </section>
+          );
+        })()}
         {d.regionalBus && (() => {
           const rb = d.regionalBus, areas = Object.values(rb.areas), src = Object.values(rb.sources);
           return (

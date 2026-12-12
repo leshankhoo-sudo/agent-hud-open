@@ -41,6 +41,7 @@ const FILES = {
   tourism: 'tourism_stats.json',
   explore: 'explore_places.json',
   bus: 'bus/index.json',
+  busTimes: 'bus/timetable.json',     // Kyoto City Bus timetable figures from ODPT, summary only (scripts/prepare_bus_timetable.py)
   regionalBus: 'bus/regional.json',   // local buses outside Kyoto City, from official sources (README 7z)
   context: 'attraction_context.json',
   labels: 'attraction_labels.json',      // labels for records with no OSM name (scripts/label_unnamed.py)

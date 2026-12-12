@@ -4,11 +4,14 @@
 //
 // Data rules: stop names and their English come from the bus package (the operator's stop list); stop order
 // from OpenStreetMap (README 6a). The 500 m (then 800 m) circle is only a search area for stops: no walking
-// distance is shown from it. There is no timetable, so no ride time, no departure time and no frequency.
+// distance is shown from it. Ride minutes and how often a route runs come from the operator's timetable on the
+// Public Transportation Open Data Center (lib/busTimes.js), as summary figures only, and are shown only when the
+// build gives the contact address that ODPT's rules ask for; without it there is no ride time and no frequency.
 import { useMemo, useState } from 'react';
 import { routeTexts, routeSearchText, searchRoutes } from './lib/busText.js';
 import { stopsNear, busOptions } from './lib/trip.js';
 import { recordLabel } from './lib/data.js';
+import { timesOn, departures, rideMinutes, frequencyText, sourceLine, CONTACT } from './lib/busTimes.js';
 
 export function useBusTexts(bus) {
   return useMemo(() => {
@@ -70,7 +73,7 @@ export function BusRoutePicker({ bus, texts, value, onPick }) {
 const fromHere = (route, key) => route.variants.filter((v) => v.order.slice(0, -1).includes(key));
 const SHOW_STOPS = 3, SHOW_CHIPS = 6, WIDE = 800;
 
-function StopRow({ bus, near, routeByKey, walk, active, onStart, onHighlight }) {
+function StopRow({ bus, tt, near, routeByKey, walk, active, onStart, onHighlight }) {
   const [all, setAll] = useState(false);
   const st = bus.stops[near.key];
   const chips = [];
@@ -93,10 +96,13 @@ function StopRow({ bus, near, routeByKey, walk, active, onStart, onHighlight }) 
       </div>
       <div className="bn-chips">
         {shown.map(({ r, v }) => {
+          const dep = v && tt ? departures(tt, r.key, v.order, near.key) : null;
+          const freq = frequencyText(dep);
           return v ? (
             <button key={r.key + v.id} type="button" className={'bn-chip' + (active === v.id ? ' on' : '')} aria-pressed={active === v.id}
-              title={`Route ${r.number} towards ${v.terminal_en ? v.terminal_en + ' (' + v.terminal_ja + ')' : v.terminal_ja}${v.loop ? ', a loop' : ''}: play it on the map from this stop`} onClick={() => onStart(r, v, near.key)}>
+              title={`Route ${r.number} towards ${v.terminal_en ? v.terminal_en + ' (' + v.terminal_ja + ')' : v.terminal_ja}${v.loop ? ', a loop' : ''}${freq ? '. ' + freq : ''}: play it on the map from this stop`} onClick={() => onStart(r, v, near.key)}>
               <b>{r.number}</b> → {v.terminal_en || <span lang="ja">{v.terminal_ja}</span>}{v.loop ? <small className="muted"> (loop)</small> : null}
+              {dep && (dep.every ? <small className="bn-freq">every {dep.every} min</small> : !dep.wd ? <small className="bn-freq">weekends</small> : null)}
             </button>
           ) : (
             <button key={r.key} type="button" className="bn-chip na" title="No mapped line for this route: its stops are highlighted instead" onClick={() => onHighlight(r)}>
@@ -114,7 +120,7 @@ const fold = (t) => (t || '').normalize('NFKC').normalize('NFKD').replace(/[̀-�
 
 // "Where to?": one Kyoto City Bus from a stop near here to a stop near the other place, from the stop
 // order of each route (lib/trip.js busOptions, the same search the trip planner uses)
-function WhereTo({ bus, here, places, xy, active, onStart }) {
+function WhereTo({ bus, tt, here, places, xy, active, onStart }) {
   const [q, setQ] = useState('');
   const [to, setTo] = useState(null);
   const sugg = useMemo(() => {
@@ -162,19 +168,22 @@ function WhereTo({ bus, here, places, xy, active, onStart }) {
                 {res.options.map((o) => {
                   const r = routeByKey.get(o.route);
                   const v = r?.variants.find((x) => x.id === o.variant);
+                  const ride = tt ? rideMinutes(tt, o.route, o.board, o.alight) : null;
+                  const freq = tt && v ? frequencyText(departures(tt, o.route, v.order, o.board)) : '';
                   return (
                     <li key={o.route + o.variant + o.board}>
                       <span className="bus-no">{o.number}</span>
                       <span className="bn-ride">
                         <span>Get on at <b><StopName st={bus.stops[o.board]} small={false} /></b>, get off at <b><StopName st={bus.stops[o.alight]} small={false} /></b></span>
-                        <small className="muted">{o.stops} {o.stops === 1 ? 'stop' : 'stops'}{o.fare?.adult != null ? ` · ¥${o.fare.adult} adult` : ' · fare depends on the stops'}{o.orderChecked ? ' · stop order checked with the operator' : ''}</small>
+                        <small className="muted">{o.stops} {o.stops === 1 ? 'stop' : 'stops'}{ride ? ` · about ${ride} min on the bus` : ''}{o.fare?.adult != null ? ` · ¥${o.fare.adult} adult` : ' · fare depends on the stops'}{o.orderChecked ? ' · stop order checked with the operator' : ''}</small>
+                        {freq && <small className="muted">{freq}</small>}
                       </span>
                       {r && v && <button type="button" className={'btn ghost sm' + (active === v.id ? ' on' : '')} onClick={() => onStart(r, v, o.board)}>Show</button>}
                     </li>
                   );
                 })}
               </ul>
-              <p className="xs muted">One bus, no change. Stops within {res.radiusA} m here and {res.radiusB} m there (search area, not a walk). No ride time: there is no timetable here.</p>
+              <p className="xs muted">One bus, no change. Stops within {res.radiusA} m here and {res.radiusB} m there (search area, not a walk). {tt ? 'Minutes on the bus are the timetable’s typical time, not counting the wait; traffic can make the ride longer.' : 'No ride time: there is no timetable here.'}</p>
             </>
           ) : (
             <p className="xs">{!res.nearB ? `No Kyoto City Bus stop within ${res.radiusB} m of ${to.label}.` : `No single Kyoto City Bus goes from a stop near here to a stop near ${to.label}. You may need to change buses or take a train; changes are not planned here.`}</p>
@@ -186,7 +195,8 @@ function WhereTo({ bus, here, places, xy, active, onStart }) {
 }
 
 // "Buses near here" on a place's card. Shown when a Kyoto City Bus stop lies within 800 m.
-export function BusesNear({ bus, place, byId, places, walkRow, active, onStart, onHighlight, inKyotoCity }) {
+export function BusesNear({ bus, timetable, place, byId, places, walkRow, active, onStart, onHighlight, inKyotoCity }) {
+  const tt = timesOn(timetable) ? timetable : null;
   const [more, setMore] = useState(false);
   const xy = useMemo(() => (id) => byId.get(id)?.f.geometry.coordinates, [byId]);
   const found = useMemo(() => {
@@ -211,11 +221,12 @@ export function BusesNear({ bus, place, byId, places, walkRow, active, onStart, 
       <div className="card-h"><h3>Buses near here</h3><span className="xs muted">Kyoto City Bus</span></div>
       <p className="xs muted">Stops within {found.radius} m (search area; a walk is shown only where the road network gives one). Tap a route to see it on the map from that stop.</p>
       <ul className="bn-stops">
-        {shown.map((n) => <StopRow key={n.key} bus={bus} near={n} routeByKey={routeByKey} walk={walkKeys.has(n.key) ? walkRow : null} active={active} onStart={onStart} onHighlight={onHighlight} />)}
+        {shown.map((n) => <StopRow key={n.key} bus={bus} tt={tt} near={n} routeByKey={routeByKey} walk={walkKeys.has(n.key) ? walkRow : null} active={active} onStart={onStart} onHighlight={onHighlight} />)}
       </ul>
       {found.stops.length > SHOW_STOPS && <button type="button" className="link xs" onClick={() => setMore(!more)}>{more ? 'Fewer stops' : `All ${found.stops.length} stops`}</button>}
-      <WhereTo bus={bus} here={place} places={places} xy={xy} active={active} onStart={onStart} />
+      <WhereTo bus={bus} tt={tt} here={place} places={places} xy={xy} active={active} onStart={onStart} />
       <p className="xs limit">Kyoto City Bus only. Stop order from OpenStreetMap; stops with the same name can be on opposite sides of the road, so check the direction at the stop.</p>
+      {tt && <p className="xs limit">{sourceLine(tt)} Questions about these figures: <a href={`mailto:${CONTACT}`}>{CONTACT}</a> (not the bus operator).</p>}
     </section>
   );
 }

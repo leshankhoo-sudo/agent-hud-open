@@ -587,7 +587,7 @@ const bnSugg = await page.locator('.bn-sugg button').allInnerTexts();
 await page.locator('.bn-sugg button', { hasText: /^銀閣寺/ }).first().click();
 await page.waitForTimeout(300);
 const bn2 = await page.locator('.bn-res').innerText();
-check('where to: 金閣 → 銀閣寺 finds route 102 (Waratenjin-mae to Ginkakuji-michi), widening the search to 800 m and saying so', bnSugg[0].startsWith('銀閣寺') && /102\s+Get on at Waratenjin-mae/.test(bn2) && bn2.includes('get off at Ginkakuji-michi') && bn2.includes('800 m here and 800 m there') && bn2.includes('No ride time'), bn2.replace(/\n/g, ' / ').slice(0, 220));
+check('where to: 金閣 → 銀閣寺 finds route 102 (Waratenjin-mae to Ginkakuji-michi), widening the search to 800 m and saying so', bnSugg[0].startsWith('銀閣寺') && /102\s+Get on at Waratenjin-mae/.test(bn2) && bn2.includes('get off at Ginkakuji-michi') && bn2.includes('800 m here and 800 m there') && (bn2.includes('No ride time') || bn2.includes('Minutes on the bus are the timetable’s typical time')), bn2.replace(/\n/g, ' / ').slice(0, 220));
 await bnSet('kiyomizu');
 const bnSugg2 = await page.locator('.bn-sugg button').allInnerTexts();
 await page.locator('.bn-sugg button', { hasText: /^清水寺/ }).first().click();
@@ -601,7 +601,16 @@ await bnSet('清水');
 await page.locator('.bn-sugg button', { hasText: /^清水寺/ }).first().click();
 await page.waitForTimeout(300);
 const bn4 = await page.locator('.bn-res').innerText();
-check('where to: 銀閣寺 → 清水寺 is EX100 from Ginkakuji-mae to Kiyomizu-michi, 4 stops, ¥500, stop order checked with the operator', /EX100\s+Get on at Ginkakuji-mae/.test(bn4) && bn4.includes('get off at Kiyomizu-michi') && bn4.includes('4 stops · ¥500 adult · stop order checked with the operator'), bn4.replace(/\n/g, ' / ').slice(0, 200));
+check('where to: 銀閣寺 → 清水寺 is EX100 from Ginkakuji-mae to Kiyomizu-michi, 4 stops, ¥500, stop order checked with the operator', /EX100\s+Get on at Ginkakuji-mae/.test(bn4) && bn4.includes('get off at Kiyomizu-michi') && /4 stops( · about \d+ min on the bus)? · ¥500 adult · stop order checked with the operator/.test(bn4), bn4.replace(/\n/g, ' / ').slice(0, 200));
+// Timetable figures (README 7zf): shown only when the build has VITE_CONTACT_EMAIL (ODPT Developer Guideline 3.1)
+const ttOn = /about \d+ min on the bus/.test(bn4);
+console.log(`(timetable figures ${ttOn ? 'on' : 'off'} in this build)`);
+if (ttOn) {
+  const bnT = await page.evaluate(() => { const s = document.querySelector('.bus-near'); return { freq: [...s.querySelectorAll('.bn-freq')].map((x) => x.innerText), titles: [...s.querySelectorAll('.bn-chip')].map((c) => c.title), foot: [...s.querySelectorAll('.limit')].map((x) => x.innerText).join(' '), mail: s.querySelector('.limit a[href^="mailto:"]')?.getAttribute('href') || '' }; });
+  check('timetable: 銀閣寺 → 清水寺 on EX100 takes about 15–30 min on the bus, and the weekend-only service is said', /about (1[5-9]|2\d|30) min on the bus/.test(bn4) && /No weekday buses: \d+ on Saturdays, \d+ on Sundays|About every \d+ min on weekdays/.test(bn4), bn4.replace(/\n/g, ' / ').slice(0, 260));
+  check('timetable: route chips near 銀閣寺 say how often (route 32 every few minutes, weekend-only routes "weekends"), with first and last bus in the tooltip', bnT.freq.some((f) => /^every \d+ min$/.test(f)) && bnT.freq.includes('weekends') && bnT.titles.some((t) => /About every \d+ min on weekdays \(10:00–16:00\) · first \d\d:\d\d, last \d\d:\d\d/.test(t)), JSON.stringify(bnT.freq));
+  check('timetable: the card names ODPT, the validity, the date obtained, "not guaranteed" and a contact address that is not the operator', /Public Transportation Open Data Center, valid \d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d, obtained \d{4}-\d\d-\d\d/.test(bnT.foot) && bnT.foot.includes('Not guaranteed to be accurate') && /^mailto:[^@\s]+@[^@\s]+\.\w+$/.test(bnT.mail) && bnT.foot.includes('(not the bus operator)'), bnT.foot.slice(0, 200));
+}
 await page.locator('.bn-res').getByRole('button', { name: 'Show' }).first().click();
 await page.waitForFunction(() => document.querySelectorAll('.bus-stop.passed').length >= 1, null, { timeout: 20000 });
 check('where to: Show plays EX100 from Ginkakuji-mae', (await page.locator('.bus-bar b').innerText()).startsWith('Ginkakuji-mae'));
@@ -666,7 +675,8 @@ await page.waitForTimeout(900);
 const st = await page.locator('.sheet').innerText();
 check('sources panel holds the status chips and visitor statistics', st.includes('Map data loaded') && st.includes('Walking: prefecture (626 records)') && st.includes('Visitor statistics'));
 check('sources panel: local buses outside Kyoto City, from 21 official sources, with what was not used', st.includes('Local buses outside Kyoto City') && st.includes('(21 sources)') && st.includes('16 cities and towns (33 services)') && st.includes('68 routes') && st.includes('not used'));
-check('sources panel: how the English route descriptions are made (from the operator English stop names; 4 routes keep an area name in Japanese) and that no timetable is used', st.includes("the operator's English name of the stop with that name; 4 routes keep an area name") && st.includes('No timetable is used'));
+check('sources panel: how the English route descriptions are made (from the operator English stop names; 4 routes keep an area name in Japanese) and that no timetable is used', st.includes("the operator's English name of the stop with that name; 4 routes keep an area name") && (ttOn ? st.includes('come from the timetable figures in the next section') : st.includes('No timetable is used')));
+if (ttOn) check('sources panel: "Bus timetable figures" names ODPT, Kyoto City Bus, the licence, the file, when it was obtained, the days counted, summary figures only, not guaranteed, and who to ask', st.includes('Bus timetable figures (Kyoto City Bus)') && st.includes('Public Transportation Open Data Basic License') && /File Kyoto_City_Bus_GTFS_\S+; the data was obtained on \d{4}-\d\d-\d\d \d\d:\d\d \(Japan time\)/.test(st) && st.includes('The timetable itself is not in the atlas') && st.includes('are not guaranteed') && st.includes('Please do not contact the bus operator'));
 check('sources panel: OSM, N03, Open-Meteo, hash check, quality notes, the 13 records left out of the map', st.includes('ODbL') && st.includes('N03') && st.includes('Open-Meteo') && st.includes('all match') && st.includes('2771085349') && st.includes('Left out of the map: 13 records'));
 await page.screenshot({ path: `${out}/07-sources.png` });
 await page.keyboard.press('Escape');

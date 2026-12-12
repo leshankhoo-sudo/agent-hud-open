@@ -19,3 +19,6 @@ dist-wip
 # wrangler: local test settings (may hold a test key) and its working folder
 .dev.vars*
 .wrangler/
+
+# ODPT timetable files: the licence (Basic License art. 8.4) forbids republishing the raw data, so they stay on this computer
+data/odpt/

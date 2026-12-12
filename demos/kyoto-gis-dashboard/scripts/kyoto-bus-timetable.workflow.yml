@@ -1,0 +1,59 @@
+# Weekly check for a new Kyoto City Bus timetable on the Public Transportation Open Data Center (ODPT).
+#
+# GitHub runs scheduled jobs only from the repository's default branch, so this file is meant to be copied to
+# .github/workflows/kyoto-bus-timetable.yml on main. It works on the atlas's branch (ccr-bd068911-ydjxlc):
+#   1. asks the ODPT catalogue for the newest Kyoto City Bus file; stops here when the atlas already has it
+#   2. downloads it with the ODPT key from the repository secret ODPT_CONSUMER_KEY (never printed; GitHub also
+#      hides it in the log). The file stays on the runner: data/odpt/ is ignored by git (licence art. 8.4)
+#   3. rebuilds public/data/bus/timetable.json (summary figures only) and runs its tests
+#   4. commits that one file to the atlas's branch; Cloudflare then rebuilds the online copy
+# ODPT Developer Guideline 2.2.2 asks for an update within a week of a new version: the weekly check does that.
+name: Kyoto bus timetable (weekly)
+
+on:
+  schedule:
+    - cron: '30 18 * * 0'     # every Monday 03:30 Japan time (Sunday 18:30 UTC)
+  workflow_dispatch:           # also "Run workflow" by hand on the Actions page
+
+permissions:
+  contents: write
+
+concurrency: kyoto-bus-timetable
+
+env:
+  ATLAS_BRANCH: ccr-bd068911-ydjxlc
+  ATLAS_DIR: demos/kyoto-gis-dashboard
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ATLAS_BRANCH }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check ODPT for a new timetable and rebuild the figures
+        working-directory: ${{ env.ATLAS_DIR }}
+        env:
+          ODPT_CONSUMER_KEY: ${{ secrets.ODPT_CONSUMER_KEY }}
+        run: python scripts/prepare_bus_timetable.py --download
+      - name: Test the new figures
+        working-directory: ${{ env.ATLAS_DIR }}
+        run: |
+          if git diff --quiet -- public/data/bus/timetable.json; then echo "No change."; exit 0; fi
+          node --test tests/busTimes.test.mjs
+      - name: Commit the new figures to the atlas branch
+        run: |
+          f="$ATLAS_DIR/public/data/bus/timetable.json"
+          if git diff --quiet -- "$f"; then echo "No new timetable this week."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$f"
+          git commit -m "Kyoto bus timetable figures: new file from ODPT ($(python -c "import json;print(json.load(open('$f'))['source']['version'])"))"
+          git push origin "HEAD:$ATLAS_BRANCH"

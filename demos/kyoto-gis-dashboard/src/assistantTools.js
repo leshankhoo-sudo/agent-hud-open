@@ -3,6 +3,7 @@
 // would: select a place, open a panel, show a layer, change the trip. Results are plain data; when the data
 // has no answer, the tool says so instead of filling one in.
 import * as TP from './lib/trip.js';
+import { timesOn, rideMinutes, departures, frequencyText } from './lib/busTimes.js';
 import { fetchRoute } from './lib/route.js';
 import { getWeather, describeCode, dailySummary, tokyoHourKey } from './lib/weather.js';
 import { ATTRACTION_CATS, CATEGORY_LABEL, filterAttractions, filterTransport, recordLabel, muniLabel, muniTourism, foldLatin } from './lib/data.js';
@@ -27,7 +28,7 @@ export const DECLARATIONS = [
     parameters: S('', { id: str('Record id.'), date: str('YYYY-MM-DD, optional.'), hour: int('Hour 0-23, optional (needs date).') }, ['id']) },
   { name: 'route_between', description: 'Route along the road network between two places by walking, cycling or driving (FOSSGIS OSRM): distance and time. Not for buses.',
     parameters: S('', { from_id: str('Start record id.'), to_id: str('End record id.'), way: str('foot, bike or car.', { enum: ['foot', 'bike', 'car'] }) }, ['from_id', 'to_id']) },
-  { name: 'bus_between', description: 'Kyoto City bus routes that call near both places in order: route number, boarding and alighting stop, number of stops and official fare. There is no timetable, so no ride time.',
+  { name: 'bus_between', description: 'Kyoto City bus routes that call near both places in order: route number, boarding and alighting stop, number of stops and official fare; where the timetable figures are available, the typical minutes on the bus and how often it runs.',
     parameters: S('', { from_id: str('Start record id.'), to_id: str('End record id.') }, ['from_id', 'to_id']) },
   { name: 'get_trip', description: 'The user\'s trip plan as saved in this browser: days, dates, hours, start place and the places of each day.', parameters: S('', {}) },
   { name: 'add_to_trip', description: 'Add a place to a day of the trip (a new day is added if needed, up to 7 days).',
@@ -180,9 +181,14 @@ export function makeHandlers(ctx) {
     bus_between({ from_id, to_id }) {
       const a = need(from_id).f.geometry.coordinates, b = need(to_id).f.geometry.coordinates;
       const r = TP.busOptions(d.bus, xy, a, b);
+      const tt = timesOn(d.busTimes) ? d.busTimes : null;
+      const order = (o) => d.bus.routes.find((x) => x.key === o.route)?.variants.find((v) => v.id === o.variant)?.order;
       return { from: nameOf(from_id), to: nameOf(to_id), stop_search_radius_m: [r.radiusA, r.radiusB],
-        options: r.options.map((o) => ({ bus: o.number, board: o.boardName, alight: o.alightName, stops: o.stops, adult_fare_yen: o.fare?.adult ?? null })),
-        note: r.options.length ? 'No timetable in the atlas: ride times are not known.' : 'No Kyoto City bus route in the atlas calls near both places in this order.' };
+        options: r.options.map((o) => ({ bus: o.number, board: o.boardName, alight: o.alightName, stops: o.stops, adult_fare_yen: o.fare?.adult ?? null,
+          ...(tt ? { ride_min: rideMinutes(tt, o.route, o.board, o.alight), how_often: frequencyText(departures(tt, o.route, order(o), o.board)) || null } : {}) })),
+        note: !r.options.length ? 'No Kyoto City bus route in the atlas calls near both places in this order.'
+          : tt ? 'ride_min is the typical time on the bus from the operator\'s timetable (ODPT), not counting the wait (traffic can make it longer); how_often is for an ordinary weekday. Not guaranteed.'
+          : 'No timetable in the atlas: ride times are not known.' };
     },
     get_trip() { return { days: tripSummary(TP.loadTrip()) }; },
     add_to_trip({ id, day, way, stay_minutes, arrive }) {
