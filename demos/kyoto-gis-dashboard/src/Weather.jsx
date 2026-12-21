@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getWeather, describeCode, tokyoHourKey, formatTokyo, dailySummary, WEATHER_TTL_MS } from './lib/weather.js';
 import PixelTree from './PixelTree.jsx';
+import Edge from './Edge.jsx';
 
 const DOW = (d) => new Date(d + 'T00:00:00+09:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'Asia/Tokyo' });
 const fmt = (v, unit, digits = 1) => (v == null ? 'no value' : `${digits === 0 ? Math.round(v) : v.toFixed(digits)}${unit}`);
@@ -88,7 +89,7 @@ export default function Weather({ target, visit, onVisit, season = 'autumn', the
   if (!target) return null;
   if (import.meta.env.VITE_TARGET === 'artifact') {
     return (
-      <section className="card wx" aria-labelledby="wx-h">
+      <section className="card wx" aria-labelledby="wx-h"><Edge />
         <header className="card-h"><h3 id="wx-h">Weather forecast</h3></header>
         <div className="alert" role="status">
           <b>Live weather is off in this online preview</b>
@@ -104,7 +105,7 @@ export default function Weather({ target, visit, onVisit, season = 'autumn', the
   const dayHours = data && day ? data.hourly.filter((h) => h.time.startsWith(day)) : [];
 
   return (
-    <section className="card wx" aria-labelledby="wx-h">
+    <section className="card wx" aria-labelledby="wx-h"><Edge />
       <header className="card-h">
         <h3 id="wx-h">Weather forecast</h3>
         <button className="btn ghost sm" type="button" onClick={() => load(true)} disabled={state.status === 'loading'} aria-label="Refresh weather">

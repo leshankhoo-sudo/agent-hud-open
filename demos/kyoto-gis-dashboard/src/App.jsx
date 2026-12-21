@@ -18,7 +18,7 @@ import Seam from './Seam.jsx';
 import Pager from './Pager.jsx';
 import Bento, { Tile, resetBento } from './Bento.jsx';
 import Koi from './Koi.jsx';
-import CursorLight, { CursorFxToggle, cursorFxInitial, saveCursorFx } from './CursorLight.jsx';
+import HowTo from './HowTo.jsx';
 import Density3D from './Density3D.jsx';
 import MapRail from './MapRail.jsx';
 import SortStage, { SortCounters, makeSortBus } from './SortStage.jsx';
@@ -34,6 +34,7 @@ import { timesOn, sourceLine, busSource, CONTACT } from './lib/busTimes.js';
 import { themeOf, pointColor, initialTheme, rememberTheme } from './lib/theme.js';
 import { CLASSES, classLabel } from './lib/muniChoropleth.js';
 import { walkingAvailability, indexWalking, walkingCoverage, IDENTITIES, CUTOFF_M } from './lib/walking.js';
+import Edge from './Edge.jsx';
 
 // 「日文名称 (English name)」 with the English part styled lighter; original alone if none is verified.
 // With "English first" on: English (日文). A record with no OSM name shows the English name of the same
@@ -128,8 +129,6 @@ const n0 = (v) => (v == null ? '—' : v.toLocaleString('en-US'));
 export default function App() {
   const [loaded, setLoaded] = useState(null);
   const [theme, setThemeState] = useState(initialTheme);
-  const [cursorFx, setCursorFxState] = useState(cursorFxInitial);   // pointer light on/off, remembered
-  const setCursorFx = (on) => { setCursorFxState(on); saveCursorFx(on); };
   const [cats, setCats] = useState(ATTRACTION_CATS.map((c) => c.key));
   const [types, setTypes] = useState(TRANSPORT_TYPES.map((t) => t.key));
   const [query, setQuery] = useState('');
@@ -686,7 +685,7 @@ export default function App() {
     if (key === 'weather') { select({ id: 'S00019' }); setTab('weather'); } // Kyoto Station
     if (key === 'map') resetViewRef.current?.();
   };
-  const toggleUi = <><CursorLight on={cursorFx} /><CursorFxToggle on={cursorFx} onChange={setCursorFx} /><SeasonBadge auto={seasonAuto} mode={seasonMode} onMode={setSeasonMode} info={seasonInfo} /><MusicPlayer /><ThemeToggle theme={theme} onChange={setTheme} /><Pager theme={theme} /></>;
+  const toggleUi = <><SeasonBadge auto={seasonAuto} mode={seasonMode} onMode={setSeasonMode} info={seasonInfo} /><MusicPlayer /><ThemeToggle theme={theme} onChange={setTheme} /><Pager theme={theme} /></>;
   // Opening: page 1 is the looping cherry video with the project introduction; page 2 is the season
   // story (depth parallax, KYOTO, the counts). Both are on screen before the data has loaded.
   const go = (id) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -790,6 +789,7 @@ export default function App() {
         )}
         <nav className="status" aria-label="Panels">
           {failed.length > 0 && <Chip label={`${failed.length} data file(s) failed to load`} />}
+          <HowTo />
           {d.sort && (
             <button className={'btn sort-btn' + (side === 'back' ? ' on' : '')} type="button" onClick={() => flipTo(side !== 'back')} aria-pressed={side === 'back'} title={side === 'back' ? 'Turn back to the map' : 'Turn the dashboard over and sort the 644 records'}>
               <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M4 7.5a6.5 6.5 0 0 1 11.3-2.6M16 12.5a6.5 6.5 0 0 1-11.3 2.6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /><path d="M15.6 2.2v3h-3M4.4 17.8v-3h3" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -836,7 +836,7 @@ export default function App() {
             {matches.length > 8 && <li className="muted xs more">Showing 8 of {matches.length >= 80 ? '80+' : matches.length} matches. Type more to narrow the list.</li>}
           </ul>
         )}
-        <button type="button" className="card plan-entry" onClick={() => openTrip()}>
+        <button type="button" className="card plan-entry" onClick={() => openTrip()}><Edge />
           <span className="pe-img" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}trip/hero-autumn-day.webp")` }} aria-hidden="true" />
           <span className="pe-tx"><b>Plan your trip</b><small>Hang your days on ema, add places, and see each day's routes, buses and weather.</small></span>
           <span className="pe-go" aria-hidden="true">→</span>
@@ -845,7 +845,7 @@ export default function App() {
           <Tile k="study" w={2} label="Study area"><StudyArea cov={cov} on={covShow.on} onToggle={toggleCoverage} onReplay={replayCoverage} records={muniRec} /></Tile>
 
           <Tile k="cats" label="Attraction categories">
-          <section className="card filt">
+          <section className="card filt"><Edge />
             <div className="card-h"><h3>Attraction categories</h3>
               <span className="mini-acts"><button className="link" type="button" onClick={() => setCats(ATTRACTION_CATS.map((c) => c.key))}>All</button><button className="link" type="button" onClick={() => setCats([])}>None</button></span>
             </div>
@@ -861,7 +861,7 @@ export default function App() {
 
           <Tile k="transit" label="Public transport and layers">
           <div className="tcol">
-          <section className="card filt">
+          <section className="card filt"><Edge />
             <div className="card-h"><h3>Public transport</h3>
               <span className="mini-acts"><button className="link" type="button" onClick={() => setTypes(TRANSPORT_TYPES.map((t) => t.key))}>All</button><button className="link" type="button" onClick={() => setTypes([])}>None</button></span>
             </div>
@@ -874,7 +874,7 @@ export default function App() {
               </label>
             ))}
           </section>
-          <section className="card mapdisp">
+          <section className="card mapdisp"><Edge />
             <label className="switch pts" title="Hide the attraction points and symbols; density layers stay on">
                           <input type="checkbox" checked={pointsOn} onChange={() => setPointsOn(!pointsOn)} /><i aria-hidden="true" /><span>Points on map</span>
                         </label>
@@ -882,7 +882,7 @@ export default function App() {
                         {pointsOn && covShow.on && <p className="xs muted pts-off">Points are hidden while coverage is shown (Hide coverage brings them back).</p>}
           </section>
           {d.geography && (
-            <section className={'card fold' + (layersOpen ? ' open' : '')}>
+            <section className={'card fold' + (layersOpen ? ' open' : '')}><Edge />
               <button type="button" className="fold-h" aria-expanded={layersOpen} aria-controls="layers-body" onClick={() => setLayersOpen(!layersOpen)}>
                 <h3>Additional layers</h3>
                 <span className="fold-s">{geoOn ? <span className="st-on">Places and landscape on</span> : <span className="muted">Kyoto City places and landscape</span>}</span>
@@ -904,7 +904,7 @@ export default function App() {
           </div></Tile>
 
           <Tile k="analysis" w={2} label="Analysis">
-          <section className={'card fold analysis' + (anOpen ? ' open' : '')}>
+          <section className={'card fold analysis' + (anOpen ? ' open' : '')}><Edge />
             <button type="button" className="fold-h" aria-expanded={anOpen} aria-controls="an-body" onClick={() => setAnOpen(!anOpen)}>
               <h3>Analysis</h3>
               <span className="fold-s">{anStatus.length ? anStatus.map((s) => <span key={s} className="st-on">{s}</span>) : <span className="muted">Density, walking access, bus routes</span>}</span>
@@ -1020,7 +1020,7 @@ export default function App() {
       </div>
       <div className="place" id="place-panel" role="tabpanel" aria-labelledby="ptab-place" hidden={ptab !== 'place'}>
         {!selHit ? (
-          <section className="card empty">
+          <section className="card empty"><Edge />
             <h3>Select a place</h3>
             <p>Click an attraction or a stop on the map, or search for one in Explore.</p>
             {origin && <p className="xs">Route start: <b lang="ja">{origin.label}</b>. Select a destination to get a route.</p>}
@@ -1037,7 +1037,7 @@ export default function App() {
                 active={busRun?.variant.id} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus}
                 inKyotoCity={String(d.pointMuni?.points?.[sel.id] || '').startsWith('261')} />
             )}
-            <section className={'card fold pmore' + (moreOpen ? ' open' : '')}>
+            <section className={'card fold pmore' + (moreOpen ? ' open' : '')}><Edge />
               <button type="button" className="fold-h" aria-expanded={moreOpen} aria-controls="pmore-body" onClick={() => setMoreOpen(!moreOpen)}>
                 <h3>More about this place</h3>
                 <span className="fold-s muted">Record, history, weather, journeys</span>
@@ -1179,7 +1179,7 @@ export default function App() {
     {askOn && <Assistant open={askOpen} onClose={() => setAskOpen(false)} getCtx={askCtx} side="house" enFirst={enFirst} onHelp={tripShown ? () => dispatchEvent(new CustomEvent('kyoto-trip-help')) : null} />}
     <AtlasHouse open={askOpen} onOpen={openAsk} enFirst={enFirst} />
     <Seam mark="結" ja="結び" en="Closing" />
-    <Outro manifest={d.manifest} />
+    <Outro manifest={d.manifest} routes={d.bus?.coverage.routes} />
     </>
   );
 }
@@ -1314,7 +1314,7 @@ function StudyArea({ cov, on, onToggle, onReplay, records = {} }) {
   const [open, setOpen] = useState(false);
   if (!cov) {
     return (
-      <section className="card study">
+      <section className="card study"><Edge />
         <div className="sa-h"><h3>Study area</h3></div>
         <p className="xs warnline">Coverage not available: study_area_coverage.json did not load. It needs the MLIT N03 municipal boundaries (scripts/study_area_coverage.py).</p>
       </section>
@@ -1323,7 +1323,7 @@ function StudyArea({ cov, on, onToggle, onReplay, records = {} }) {
   const c = cov.counts;
   const types = Object.entries(c.by_type).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${TYPE_PL[t][n === 1 ? 0 : 1]}`).join(' · ');
   return (
-    <section className="card study">
+    <section className="card study"><Edge />
       <div className="sa-h"><h3>Study area</h3><b>{cov.study_area.name}</b></div>
       <div className="sa-nums">
         <div className="sa-n"><b className="mono">{c.covered}</b><span>{cov.label}</span></div>
@@ -1361,7 +1361,7 @@ function RouteCard({ sel, origin, res, mode, picking, locErr, rb, muni, onMode, 
   const isStart = origin && origin.id === sel.id;
   const m = modeOf(mode);
   return (
-    <section className="card route-card" aria-live="polite">
+    <section className="card route-card" aria-live="polite"><Edge />
       <div className="card-h">
         <h3>Route</h3>
         <div className="seg sm modes" role="radiogroup" aria-label="Travel mode">
@@ -1409,7 +1409,7 @@ function Summary({ hit, pm, photos, color, onClose, onBack }) {
   const ph = hit.layer === 'attraction' ? photos?.photos?.[p.id] : null;
   const muniCode = pm?.points?.[p.id];
   return (
-    <section className={'card detail' + (ph ? ' with-photo' : '')}>
+    <section className={'card detail' + (ph ? ' with-photo' : '')}><Edge />
       <header className="place-h">
         <button className="back" type="button" onClick={onBack} aria-label="Back to Explore"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Explore</span></button>
         <h2 lang={p.name ? 'ja' : 'en'} key={p.id + (isEnglishFirst() ? 'en' : 'ja')}>

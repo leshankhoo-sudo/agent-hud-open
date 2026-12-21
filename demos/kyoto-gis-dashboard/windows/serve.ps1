@@ -357,9 +357,22 @@ while ($listener.IsListening) {
     } else {
       $ext = [System.IO.Path]::GetExtension($path).ToLower()
       if ($types.ContainsKey($ext)) { $res.ContentType = $types[$ext] } else { $res.ContentType = 'application/octet-stream' }
-      $bytes = [System.IO.File]::ReadAllBytes($path)
-      $res.ContentLength64 = $bytes.Length
-      $res.OutputStream.Write($bytes, 0, $bytes.Length)
+      # part of a file, as the video players ask for it: without this a video cannot be moved to another time
+      $size = (Get-Item -LiteralPath $path).Length; $from = [long]0; $to = $size - 1
+      $res.AddHeader('Accept-Ranges', 'bytes')
+      if (([string]$ctx.Request.Headers['Range']) -match '^bytes=(\d+)-(\d*)$' -and [long]$Matches[1] -lt $size) {
+        $from = [long]$Matches[1]
+        if ($Matches[2]) { $to = [Math]::Min([long]$Matches[2], $size - 1) }
+        $to = [Math]::Min($to, $from + 4194303)   # at most 4 MB at a time: this small server answers one request after another
+        $res.StatusCode = 206
+        $res.AddHeader('Content-Range', "bytes $from-$to/$size")
+      }
+      $count = [int]($to - $from + 1)
+      $bytes = New-Object byte[] $count
+      $file = [System.IO.File]::OpenRead($path)
+      try { [void]$file.Seek($from, 'Begin'); $got = 0; while ($got -lt $count) { $k = $file.Read($bytes, $got, $count - $got); if ($k -le 0) { break }; $got += $k } } finally { $file.Close() }
+      $res.ContentLength64 = $count
+      if ($ctx.Request.HttpMethod -ne 'HEAD') { $res.OutputStream.Write($bytes, 0, $count) }
     }
   } catch {
     try { $res.StatusCode = 500 } catch { }

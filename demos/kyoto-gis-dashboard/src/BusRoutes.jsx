@@ -12,6 +12,7 @@ import { routeTexts, routeSearchText, searchRoutes } from './lib/busText.js';
 import { stopsNear, busOptions, busDays } from './lib/trip.js';
 import { recordLabel } from './lib/data.js';
 import { timesOn, departures, rideMinutes, frequencyText, sampleNote, busSource, CONTACT } from './lib/busTimes.js';
+import Edge from './Edge.jsx';
 
 export function useBusTexts(bus) {
   return useMemo(() => {
@@ -220,7 +221,7 @@ export function BusesNear({ bus, timetable, place, byId, places, walkRow, active
   if (!found.stops.length) {
     if (!inKyotoCity) return null;
     return (
-      <section className="card bus-near" aria-label="Buses near here">
+      <section className="card bus-near" aria-label="Buses near here"><Edge />
         <div className="card-h"><h3>Buses near here</h3><span className="xs muted">Kyoto City Bus</span></div>
         <p className="xs">No Kyoto City Bus stop within 800 m of this place. The Walking Routes tab shows the nearest stop or station on foot.</p>
       </section>
@@ -230,7 +231,7 @@ export function BusesNear({ bus, timetable, place, byId, places, walkRow, active
   const walkKeys = walkRow?.route_status === 'ok' ? new Set(bus.point_stops?.[walkRow.stop_id] || []) : new Set();
   const shown = more ? found.stops : found.stops.slice(0, SHOW_STOPS);
   return (
-    <section className="card bus-near" aria-label="Buses near here">
+    <section className="card bus-near" aria-label="Buses near here"><Edge />
       <div className="card-h"><h3>Buses near here</h3><span className="xs muted">Kyoto City Bus</span></div>
       <p className="xs muted">Stops within {found.radius} m (search area; a walk is shown only where the road network gives one). Tap a route to see it on the map from that stop.</p>
       <ul className="bn-stops">

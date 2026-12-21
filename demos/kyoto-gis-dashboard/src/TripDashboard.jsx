@@ -16,29 +16,31 @@ import './trip.css';
 
 // "Plan your trip": a second dashboard for the visitor's own plan. It covers the GIS dashboard (the
 // header, map and panel stay where they were underneath) and returns to it with the Dashboard button.
-// Layout after the reference the project owner chose: a rail, a big scene with ema (one per day), the
-// trip card, weather at the planned times, the day's map, the next stop, places worth adding and a dock.
+// Layout after the reference the project owner chose: a rail, one big scene that is itself the trip's ticket
+// (words on its dark side, a stub in the season's colour), the days as ema on it, weather at the planned
+// times, the day's map, the next stop, places worth adding and a dock.
 // Data rules as in lib/trip.js: routed legs only, bus legs without ride times, no invented values.
 
 export const BASE = import.meta.env.BASE_URL;
 const reduce = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The scene: AI-generated illustrations (Figma image generation), one per season, day and night, all
-// mirrored so the sky sits behind the trip card. The season follows the date of the day being planned
-// (JMA months), day or night follows the light or dark theme. The blank notice board is where the ema
-// hang before anything is planned (its face in image pixels, measured on each picture).
+// mirrored so the sky sits behind the words. The season follows the date of the day being planned
+// (JMA months), day or night follows the light or dark theme. The ema are pinned to its blank
+// notice board until anything is planned (its face in image pixels, measured on each picture), then hang from a rope.
 const SCENE_BOARD = {
   'spring-day': [1200, 280, 1414, 468], 'spring-night': [1177, 322, 1414, 488],
   'summer-day': [1257, 330, 1468, 508], 'summer-night': [1180, 352, 1430, 545],
   'autumn-day': [1203, 254, 1416, 444], 'autumn-night': [1212, 312, 1442, 500],
   'winter-day': [1192, 285, 1413, 468], 'winter-night': [1232, 302, 1424, 492],
 };
-const SCENE = { w: 1536, h: 864, focusX: 0.62 };
+const SCENE = { w: 1536, h: 864 };
 const sceneFor = (iso, theme, pick) => { const k = `${pick || seasonWord(iso)}-${theme === 'light' ? 'day' : 'night'}`; return { key: k, src: `${BASE}trip/hero-${k}.webp`, board: SCENE_BOARD[k] }; }
 const MODE_TEXT = { foot: 'Walk', bike: 'Cycle', car: 'Drive', bus: 'Bus' };
 const NUM = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'];
 const seasonWord = (iso) => { const m = +iso.slice(5, 7); return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter'; };
 const PHOTO_BADGE = { 'site-contains': 'Photo of the site', 'viewpoint-here': 'Taken here', 'nearby-checked': 'Taken nearby', 'wikidata-related': 'Related place', 'commons-geo': 'Nearby photo', 'commons-near': 'Nearby photo', 'commons-search': 'Nearby photo' };
-const nowTokyoMin = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value])); return +p.hour * 60 + +p.minute; };
+const TOKYO_HM = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const nowTokyoMin = () => { const p = Object.fromEntries(TOKYO_HM.formatToParts(new Date()).map((x) => [x.type, x.value])); return +p.hour * 60 + +p.minute; };
 
 // ---------- small icons (stroke icons drawn here; no icon font) ----------
 const I = {
@@ -126,11 +128,6 @@ function useMist(ref) {
 }
 
 // ---------- the scene ----------
-// Where the image's pixels land in a box of w x h with object-fit: cover at focus x.
-function coverRect(w, h, fx = 0.5) {
-  const s = Math.max(w / SCENE.w, h / SCENE.h), dw = SCENE.w * s, dh = SCENE.h * s;
-  return { s, ox: (w - dw) * fx, oy: (h - dh) / 2 };
-}
 function useBox(ref) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -162,112 +159,124 @@ function useScenePhoto(ph) {
 
 // One ema per day: its number and date, the first photographed place of that day painted on it, and how many
 // places it holds. It opens the day's plan, and a place card can be dropped on it.
-function Ema({ day, i, active, style, photo, onPick, dragging }) {
+// One day of the trip as an ema, the wooden plaque of a shrine: its number and date, and a red seal with how
+// many places it holds. Pinned on the notice board before anything is planned, on a rope afterwards.
+function Ema({ day, i, active, style, kind, onPick, dragging }) {
   const [over, setOver] = useState(false);
   useEffect(() => { if (!dragging) setOver(false); }, [dragging]);
   const n = day?.stops.length || 0;
   return (
-    <button type="button" className={'ema hang' + (day ? '' : ' add') + (day && !n ? ' bare' : '') + (active ? ' on' : '') + (over ? ' over' : '') + (dragging ? ' wants' : '')} style={style} data-day={day ? i : undefined}
-      onClick={() => onPick(i)} onPointerEnter={() => dragging && setOver(true)} onPointerLeave={() => setOver(false)}
+    <button type="button" className={'ema ' + kind + (day ? '' : ' add') + (active ? ' on' : '') + (over ? ' over' : '') + (dragging ? ' wants' : '')} style={style} data-day={day ? i : undefined}
+      onClick={() => onPick(i)} onPointerEnter={() => dragging && setOver(true)} onPointerLeave={() => setOver(false)} title={day ? undefined : 'Add a day'}
       aria-label={day ? `Day ${i + 1}, ${TP.dateLong(day.date)}, ${n} place${n === 1 ? '' : 's'}. Open its plan.` : 'Add a day'} aria-pressed={day ? active : undefined}>
-      <i className="peg" aria-hidden="true" />
-      <span className="wood">
-        {day ? <><b>Day {i + 1}</b><i className="pic" style={photo ? { backgroundImage: `url("${BASE}${photo.src}")` } : null}>{!photo && <Ic k={n ? 'house' : 'plus'} s={18} />}</i><small>{TP.dayLabel(day.date)}<em>{n ? `${n} place${n === 1 ? '' : 's'}` : 'free'}</em></small></>
-          : <><b>+</b><small>Add a day</small></>}
-      </span>
+      <svg viewBox="0 0 100 94" aria-hidden="true">
+        {kind === 'hang' && <path className="cord" d="M50 -17V15" />}
+        <path className="bd" d="M50 7 95 30V91H5V30Z" />
+        <path className="gr" d="M5 48c22-5 44 4 90-2M5 66c30 4 52-5 90 1M5 80c26-3 60 3 90-1" />
+        <path className="rf" d="M3 31 50 7 97 31" />
+        <circle className="hole" cx="50" cy="18" r={kind === 'hang' ? 2.6 : 4.2} />
+      </svg>
+      <span className="tx">{day ? <><b>Day {i + 1}</b><small>{TP.dayLabel(day.date)}</small></> : <b>+</b>}</span>
+      {n > 0 && <i className="n" aria-hidden="true">{n}</i>}
     </button>
   );
 }
 
-// The days hang in a row from a rope under the ticket (beside the strip while a day is open). The notice board
-// of the illustration carries a notice on how to begin, until a day has been opened.
-function Scene({ trip, active, onPick, onAddDay, photo, photoInfo, board, hint, dragging, theme, seasonPick, photoOf, navOpen, strip = null, children }) {
+// ---------- the trip as one large ticket ----------
+// The big picture is the ticket itself: the photo of the next place (or, before anything is planned, the
+// season's illustration with its notice board) darkens toward the words, and the stub in the season's colour,
+// torn along a perforation, says how long until the trip starts. The start date is set on the stub; the other
+// days follow it. The days are pinned on the notice board until a place is planned, then hang from a rope.
+const TICKET_BARS = '3141592653589793238462643383279502884197'.split('').map(Number);   // decoration only
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function Scene({ trip, setTrip, today, sub, stats, planned: isPlanned, onOpen, active, onPick, onAddDay, photo, photoInfo, board, hint, dragging, theme, seasonPick, strip = null, children }) {
   const sc = sceneFor(trip.days[Math.min(active, trip.days.length - 1)].date, theme, seasonPick);
-  const ref = useRef(null), rack = useRef(null);
-  const box = useBox(ref);
+  const main = useRef(null), pick = useRef(null);
+  const box = useBox(main), W = box.w, H = box.h;
+  const phone = innerWidth <= 760;
   const url = useScenePhoto(board ? null : photo);
   const showPhoto = !board && !!url;
-  const fx = box.w && box.w < 700 ? 0.97 : SCENE.focusX;   // narrow screens keep the board in view
-  const { s, ox, oy } = coverRect(box.w, box.h, fx);
-  const [bx0, by0, bx1, by1] = sc.board;
-  const rect = { x: ox + bx0 * s, y: oy + by0 * s, w: (bx1 - bx0) * s, h: (by1 - by0) * s };
   const items = [...trip.days.map((d, i) => ({ d, i })), ...(trip.days.length < TP.MAX_DAYS ? [{ d: null, i: trip.days.length }] : [])];
   const n = items.length;
-  // while the illustration shows, the ticket leaves its notice board free (when there is room for both)
-  const free = rect.x - (navOpen ? (innerWidth <= 1180 ? 232 : 248) : 84) - 50, tkMax = board && box.w > 760 && free >= 540 ? Math.floor(free) : null;
-  // what the ticket covers, and the thread from the open day's ema to its strip: measured from the page
-  const [room, setRoom] = useState(false), [thread, setThread] = useState(null);
-  useLayoutEffect(() => {
-    const el = ref.current, tk = el?.querySelector('.tp-feat');
-    if (!el || !box.w) return;
-    setRoom(!!tk && (rect.x > tk.offsetLeft + tk.offsetWidth + 6 || rect.y > tk.offsetTop + tk.offsetHeight + 6 || rect.y + rect.h < tk.offsetTop - 6) && rect.x + rect.w < box.w);
-    const st = el.querySelector('.tp-strip'), em = strip != null && rack.current?.querySelector(`[data-day="${strip}"]`);
-    if (!st || !em || box.w <= 760) { setThread(null); return; }
-    setThread({ x1: rack.current.offsetLeft + em.offsetLeft + em.offsetWidth / 2, y1: rack.current.offsetTop + em.offsetTop + 4, x2: st.offsetLeft + st.offsetWidth - 2, y2: st.offsetTop + 40 });
-  }, [strip, box.w, box.h, n, navOpen, sc.key, tkMax]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the illustration is placed so that its blank notice board stands clear of the words, large enough to read
+  const [bx0, by0, bx1, by1] = sc.board;
+  const bw = phone ? clamp(W * 0.6, 170, 260) : clamp(W * 0.33, 150, 280);
+  const s = Math.max(W / SCENE.w, H / SCENE.h, bw / (bx1 - bx0));
+  const ox = clamp((phone ? (W + bw) / 2 : W - 34) - bx1 * s, W - SCENE.w * s, 0), oy = clamp(H * (phone ? 0.74 : 0.55) - ((by0 + by1) / 2) * s, H - SCENE.h * s, 0);
+  const rect = { x: ox + bx0 * s, y: oy + by0 * s, w: (bx1 - bx0) * s, h: (by1 - by0) * s };
+  const stripW = phone ? W - 16 : Math.min(440, (showPhoto ? W * 0.62 : rect.x) - 30);
+  // where each day goes: rows on the board, or one rope (two when the days would be too small on one)
+  let pos = [], ropes = [];
+  if (W && !showPhoto) {
+    let best = null;
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols), ew = Math.min((rect.w / cols) * 0.88, (rect.h / rows) * 0.9 / 0.94, 78);
+      if (!best || ew > best.ew) best = { cols, rows, ew };
+    }
+    const { cols, rows, ew } = best, cw = Math.min(rect.w / cols, ew * 1.3), ch = Math.min(rect.h / rows, ew * 1.16);
+    pos = items.map((_, k) => {
+      const r = Math.floor(k / cols), inRow = Math.min(cols, n - r * cols);
+      return { x: rect.x + rect.w / 2 + (k % cols - (inRow - 1) / 2) * cw - ew / 2, y: rect.y + rect.h / 2 + (r - (rows - 1) / 2) * ch - ew * 0.47, w: ew, r: ((k * 37) % 5) - 2 };
+    });
+  } else if (W) {
+    const xa = phone ? 12 : strip != null ? stripW + 34 : W * 0.47, xb = W - (phone ? 12 : 22), rows = (xb - xa) / n < 60 && n > 2 ? 2 : 1, per = Math.ceil(n / rows);
+    const ew = Math.min(78, (xb - xa) / per - 9), y0 = phone ? H * 0.52 : clamp(H * 0.08, 20, 40), sag = 13;
+    ropes = Array.from({ length: rows }, (_, r) => ({ x0: phone ? 0 : xa - 16, x1: phone ? W : W, y: y0 + r * (ew * 0.94 + 40), sag }));
+    pos = items.map((_, k) => {
+      const r = Math.floor(k / per), { x0, x1, y } = ropes[r], x = xa + ((xb - xa) * (k % per + 0.5)) / per, u = (x - x0) / (x1 - x0);
+      return { x: x - ew / 2, y: y + 4 * u * (1 - u) * sag + ew * 0.17, w: ew, r: ((k * 53) % 7) - 3 };
+    });
+  }
+  const from = strip != null && !phone ? pos[strip] : null;
+  const first = trip.days[0].date, last = trip.days[trip.days.length - 1].date, a = TP.dateParts(first), b = TP.dateParts(last);
+  const w = TP.tripWhen(trip, today), one = (k, x) => `${x}${k === 1 ? '' : 's'}`;
+  const st = w.state === 'ahead' ? { k: 'Departs in', u: one(w.n, 'day') } : w.state === 'on' ? { k: 'Today is day', u: `of ${trip.days.length}` } : { k: 'Ended', u: `${one(w.n, 'day')} ago` };
   return (
-    <div className={'tp-scene' + (showPhoto ? ' photo' : '') + (strip != null ? ' planning' : '')} ref={ref} style={tkMax ? { '--tk-max': `${tkMax}px` } : undefined}>
-      <img key={sc.key} className="tp-illus" src={sc.src} alt="" style={{ objectPosition: `${fx * 100}% 50%` }} draggable="false" data-scene={sc.key} />
-      <div className="tp-photo" style={url ? { backgroundImage: `url("${url}")` } : null} aria-hidden="true" />
-      <div className="tp-rack" ref={rack} role="group" aria-label="Days of the trip" style={{ '--n': n }}>
-        <svg className="tp-rope" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1 Q50 26 100 1" vectorEffect="non-scaling-stroke" /></svg>
-        {items.map(({ d, i }, k) => {
-          const u = (k + 0.5) / n;
-          return <Ema key={d ? d.id : 'add'} day={d} i={i} active={d && i === active} photo={d && photoOf(d)} style={{ '--r': `${((k * 53) % 5) - 2}deg`, '--dy': (4 * u * (1 - u)).toFixed(3) }}
+    <article className={`tp-scene tk ${seasonPick || seasonWord(first)} is-${w.state}` + (showPhoto ? ' photo' : ' board') + (strip != null ? ' planning' : '')} aria-label="Your trip"
+      style={{ '--strip': `${Math.round(stripW)}px`, '--words': phone || !W ? undefined : `${Math.round((showPhoto ? W * 0.47 : rect.x) - 16)}px` }}>
+      <div className="tk-body">
+        <img key={sc.key} className="tp-illus" src={sc.src} alt="" style={{ width: SCENE.w * s, height: SCENE.h * s, transform: `translate(${ox}px, ${oy}px)` }} draggable="false" data-scene={sc.key} />
+        {url && <div key={url} className="tp-photo" style={{ backgroundImage: `url("${url}")` }} aria-hidden="true" />}
+        <div className="tk-main" ref={main}>
+          <div className="tk-tx">
+            <p className="lbl"><i />{w.state === 'ahead' ? 'Next trip' : w.state === 'on' ? 'On now' : 'Past trip'}</p>
+            <input className="title" value={trip.title} aria-label="Trip name" maxLength={28} onChange={(e) => setTrip((t) => ({ ...t, title: e.target.value }))} />
+            <h3>{sub}</h3>
+            <p className="span"><Ic k="cal" s={15} />{TP.tripSpan(first, last)}</p>
+            <div className="stats">{stats}</div>
+            <div className="tk-acts">
+              <button type="button" className="tk-go" onClick={onOpen}>{isPlanned ? 'Open itinerary' : 'Start planning'} <span aria-hidden="true">→</span></button>
+              {w.state === 'past' && <button type="button" className="tk-re" onClick={() => { pick.current.focus(); try { pick.current.showPicker(); } catch { /* the field has the focus */ } }}>Set new dates</button>}
+            </div>
+          </div>
+          <p className={'tp-credit' + (showPhoto ? '' : ' illus')}>{showPhoto && photoInfo ? <><b>{photoInfo.name}</b>{photoInfo.badge && ` · ${photoInfo.badge}`} · Photo: {photoInfo.artist || 'unknown author'} · {photoInfo.license} · Wikimedia Commons</> : 'Illustration: AI-generated scene (Figma), not a real place'}</p>
+        </div>
+        <div className="tk-stub">
+          <p className="tk-count"><span>{st.k}</span><b><Roll value={w.n} /></b><span>{st.u}</span></p>
+          <label className="tk-date set" title="Choose the first day. The other days follow it.">
+            <span>Depart</span><b>{a.wd} {a.d} {a.m}<Ic k="cal" s={14} /></b>
+            <input ref={pick} type="date" value={first} aria-label="First day of the trip" onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* the field still takes typing */ } }} onChange={(e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) setTrip((t) => TP.setStartDate(t, e.target.value)); }} />
+          </label>
+          <p className="tk-date"><span>Return</span><b>{b.wd} {b.d} {b.m}</b></p>
+          <svg className="tk-bars" viewBox="0 0 160 26" preserveAspectRatio="none" aria-hidden="true">{TICKET_BARS.map((v, i) => <rect key={i} x={i * 4} width={0.8 + (v % 4) * 0.7} height="26" />)}</svg>
+          {w.state === 'past' && <span className="tk-stamp" aria-hidden="true">済</span>}
+        </div>
+      </div>
+      {ropes.length > 0 && <svg className="tp-rope" width={W} height={H} aria-hidden="true">{ropes.map(({ x0, x1, y, sag }, k) => <path key={k} d={`M${x0} ${y} Q${(x0 + x1) / 2} ${y + sag * 2} ${x1} ${y}`} />)}</svg>}
+      <div className="tp-rack" role="group" aria-label="Days of the trip">
+        {pos.map((q, k) => {
+          const { d, i } = items[k];
+          return <Ema key={d ? d.id : 'add'} day={d} i={i} active={!!d && i === active} kind={showPhoto ? 'hang' : 'pinned'} style={{ left: q.x, top: q.y, '--ew': `${q.w.toFixed(1)}px`, '--r': `${q.r}deg` }}
             onPick={(j) => (d ? onPick(j) : onAddDay())} dragging={dragging && !!d} />;
         })}
       </div>
-      {thread && (() => {
-        const { x1, y1, x2, y2 } = thread, sag = Math.max(50, Math.abs(x1 - x2) * 0.3);
-        return <svg key={strip} className="tp-thread" width={box.w} height={box.h} aria-hidden="true"><path d={`M${x1} ${y1} C${x1} ${y1 - sag} ${x2 + sag} ${y2 + 10} ${x2} ${y2}`} pathLength="1" /><circle cx={x1} cy={y1} r="2.6" className="knot" /><circle cx={x2} cy={y2} r="4.5" className="ring" /></svg>;
+      {!showPhoto && hint && strip == null && W > 0 && !phone && <p className="tp-hint" style={{ left: rect.x + rect.w / 2, top: Math.min(rect.y + rect.h + 8, H - 62) }}>Pick a day to start</p>}
+      {from && (() => {
+        // a thin thread from the open day's ema to the top of its strip
+        const x1 = from.x + from.w / 2, y1 = from.y + from.w * 0.18, x2 = 14 + stripW + 1, y2 = 54, dip = Math.max(36, (x1 - x2) * 0.4);
+        return <svg key={strip} className="tp-thread" width={W} height={H} aria-hidden="true"><path d={`M${x1} ${y1} C${x1 - 6} ${y1 + dip} ${x2 + dip} ${y2 + 26} ${x2} ${y2}`} pathLength="1" /><circle cx={x1} cy={y1} r="2.6" className="knot" /><circle cx={x2} cy={y2} r="4.5" className="ring" /></svg>;
       })()}
-      {board && hint && room && strip == null && (
-        <p className="tp-hint" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}><span><b>Start here</b>Click a day below, or drag a place onto it.</span></p>
-      )}
-      {showPhoto && photoInfo && <p className="tp-credit">{photoInfo.badge && <b>{photoInfo.badge} · </b>}Photo: {photoInfo.artist || 'unknown author'} · {photoInfo.license} · Wikimedia Commons</p>}
-      {!showPhoto && <p className="tp-credit illus">Illustration: AI-generated scene (Figma), not a real place</p>}
       {children}
-    </div>
-  );
-}
-
-// ---------- the ticket ----------
-// The trip as a ticket: its name, days, places and fares over a photo that darkens toward the words, and a stub
-// in the season's colour, torn along a perforation, with how long until it starts and its dates. The start
-// date is set here; the other days follow it.
-const TICKET_BARS = '3141592653589793238462643383279502884197'.split('').map(Number);   // decoration only
-function Ticket({ trip, setTrip, today, sub, stats, cover, then, season, planned: isPlanned, onOpen }) {
-  const first = trip.days[0].date, last = trip.days[trip.days.length - 1].date;
-  const w = TP.tripWhen(trip, today), one = (n, x) => `${x}${n === 1 ? '' : 's'}`;
-  const pick = useRef(null);
-  const st = w.state === 'ahead' ? { k: 'Departs in', n: w.n, u: one(w.n, 'day') } : w.state === 'on' ? { k: 'Today is day', n: w.n, u: `of ${trip.days.length}` } : { k: 'Ended', n: w.n, u: `${one(w.n, 'day')} ago` };
-  const a = TP.dateParts(first), b = TP.dateParts(last);
-  return (
-    <article className={`tp-feat tk ${season} is-${w.state}`}>
-      <div className="tk-main">
-        {cover && <div className="tk-ph" style={{ backgroundImage: `url("${BASE}${cover.photo.src}")` }} aria-hidden="true" />}
-        <div className="tk-tx">
-          <p className="lbl"><i />{w.state === 'ahead' ? 'Next trip' : w.state === 'on' ? 'On now' : 'Past trip'}</p>
-          <input className="title" value={trip.title} aria-label="Trip name" maxLength={28} onChange={(e) => setTrip((t) => ({ ...t, title: e.target.value }))} />
-          <div className="tk-when"><h3>{sub}</h3><span>{TP.tripSpan(first, last)}</span></div>
-          <div className="stats">{stats}</div>
-          <div className="tk-acts">
-            <button type="button" className="tk-go" onClick={onOpen}>{isPlanned ? 'Open itinerary' : 'Start planning'} <span aria-hidden="true">→</span></button>
-            {w.state === 'past' && <button type="button" className="tk-re" onClick={() => { pick.current.focus(); try { pick.current.showPicker(); } catch { /* the field has the focus */ } }}>Set new dates</button>}
-          </div>
-        </div>
-        {cover && <p className="tk-cr">{then && <b>{then}</b>}<span>{then ? '' : `${cover.name} · `}Photo: {cover.photo.artist || 'unknown author'} · {cover.photo.license}</span></p>}
-      </div>
-      <div className="tk-stub">
-        <p className="tk-count"><span>{st.k}</span><b><Roll value={st.n} /></b><span>{st.u}</span></p>
-        <label className="tk-date set" title="Choose the first day. The other days follow it.">
-          <span>Depart</span><b>{a.wd} {a.d} {a.m}<Ic k="cal" s={14} /></b>
-          <input ref={pick} type="date" value={first} aria-label="First day of the trip" onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* the field still takes typing */ } }} onChange={(e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) setTrip((t) => TP.setStartDate(t, e.target.value)); }} />
-        </label>
-        <p className="tk-date"><span>Return</span><b>{b.wd} {b.d} {b.m}</b></p>
-        <svg className="tk-bars" viewBox="0 0 160 26" preserveAspectRatio="none" aria-hidden="true">{TICKET_BARS.map((v, i) => <rect key={i} x={i * 4} width={0.8 + (v % 4) * 0.7} height="26" />)}</svg>
-        {w.state === 'past' && <span className="tk-stamp" aria-hidden="true">済</span>}
-      </div>
     </article>
   );
 }
@@ -632,8 +641,6 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   const nIdx = TP.nextStopIndex(day, tl, today, nowTokyoMin());
   const next = nIdx >= 0 ? info(day.stops[nIdx].id) : null;
   const nextT = nIdx >= 0 ? tl.points[nIdx + off] : null;
-  const after = nIdx >= 0 && nIdx + 1 < day.stops.length ? info(day.stops[nIdx + 1].id) : null;
-  const afterT = after ? tl.points[nIdx + 1 + off] : null;
   // the scene shows the place opened in the strip, otherwise the next stop
   const shown = planner != null && focus && focus.day === di && day.stops[focus.si] ? info(day.stops[focus.si].id) : next;
   const board = !isPlanned || !shown?.photo;   // the illustration and the board, unless that place has a photo
@@ -850,16 +857,10 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     if (k === 'ask') { onAsk?.(); return; }
     if (k === 'back') onClose();
   };
-  const hint = useTypingHint(!query && sheet !== 'add');
+  const searchBox = useRef(null);
+  useTypingHint(!query && sheet !== 'add', (t) => { if (searchBox.current) searchBox.current.placeholder = t ? `Try “${t}”` : 'Search places…'; });
   const placesN = trip.days.reduce((s, x) => s + x.stops.length, 0);
   const sub = isPlanned ? `${NUM[trip.days.length] || trip.days.length} ${seasonWord(trip.days[0].date)} day${trip.days.length > 1 ? 's' : ''}` : 'Not planned yet';
-  // the ticket's photo: the place after the next one, else another place of the trip, else the best known one
-  const cover = useMemo(() => {
-    if (after?.photo) return after;
-    const own = trip.days.flatMap((x) => x.stops.map((q) => q.id)).filter((id) => id !== shown?.id), known = Object.entries(ICONIC).sort((x, y) => x[1].rank - y[1].rank).map(([id]) => id).filter((id) => id !== shown?.id);
-    for (const id of [...own, ...known]) { const x = info(id); if (x?.photo) return x; }
-    return null;
-  }, [after?.id, shown?.id, trip.days, info]); // eslint-disable-line react-hooks/exhaustive-deps
   const hour = Math.floor(nowTokyoMin() / 60);
   const greet = hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -872,7 +873,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
       </header>
       <div className="tp-tools">
         <label className="tp-search"><Ic k="search" /><span className="sr-only">Search places to add</span>
-          <input type="search" placeholder={hint ? `Try “${hint}”` : 'Search places…'} value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value) setSheet('add'); }} onFocus={() => query && setSheet('add')} />
+          <input type="search" ref={searchBox} placeholder="Search places…" value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value) setSheet('add'); }} onFocus={() => query && setSheet('add')} />
         </label>
         <button type="button" className="tp-bell" onClick={() => setSheet(sheet === 'notes' ? null : 'notes')} aria-expanded={sheet === 'notes'} aria-label={`Plan notes (${notes.length})`}><Ic k="bell" s={22} />{notes.length > 0 && <i />}</button>
       </div>
@@ -880,16 +881,14 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
       <TripNav open={navOpen} view={view} notes={notes.length} onToggle={() => viewTransition(navOpen ? 'nav-close' : 'nav-open', () => setNavOpen(!navOpen))} onPick={pickNav} />
 
       {view === 'trip' && (
-        <Scene trip={trip} active={di} theme={theme} seasonPick={seasonPick} strip={planner} onPick={openDay} onAddDay={() => { setTrip((t) => TP.addDay(t)); say('Day added.'); }} board={board} hint={!trip.hintSeen && !isPlanned}
-          photo={shown?.photo} photoInfo={shown?.photo && { artist: shown.photo.artist, license: shown.photo.license, badge: PHOTO_BADGE[shown.photo.match] }} dragging={!!drag?.moved} navOpen={navOpen}
-          photoOf={(x) => x.stops.map((q) => info(q.id)?.photo).find(Boolean) || null}>
-          <Ticket trip={trip} setTrip={setTrip} today={today} sub={sub} season={seasonPick || seasonWord(trip.days[0].date)} planned={isPlanned} cover={cover} then={cover && cover.id === after?.id && TP.tripWhen(trip, today).state !== 'past' ? `Then${afterT?.arrive != null ? ` ${TP.fmtHM(afterT.arrive)}` : ''}: ${after.name}` : null}
-            onOpen={() => (isPlanned ? openPlan(null) : openDay(0))}
-            stats={<>
-              <span><Ic k="cal" s={16} /><b><Roll value={trip.days.length} /> day{trip.days.length > 1 ? 's' : ''}</b></span>
-              <span><Ic k="pin" s={16} /><b><Roll value={placesN} /> place{placesN === 1 ? '' : 's'}</b></span>
-              <span title={fareInfo.n ? 'Adult bus fares of the legs planned so far' : undefined}><Ic k="bus" s={16} /><b>{fareInfo.n ? <>¥<Roll value={fareInfo.sum.toLocaleString('en-US')} />{fareInfo.other ? ' + more' : ''} bus</> : 'No bus yet'}</b></span>
-            </>} />
+        <Scene trip={trip} setTrip={setTrip} today={today} sub={sub} planned={isPlanned} onOpen={() => (isPlanned ? openPlan(null) : openDay(0))}
+          active={di} theme={theme} seasonPick={seasonPick} strip={planner} onPick={openDay} onAddDay={() => { setTrip((t) => TP.addDay(t)); say('Day added.'); }} board={board} hint={!isPlanned}
+          photo={shown?.photo} photoInfo={shown?.photo && { name: shown.name, artist: shown.photo.artist, license: shown.photo.license, badge: PHOTO_BADGE[shown.photo.match] }} dragging={!!drag?.moved}
+          stats={<>
+            <span><Ic k="cal" s={16} /><b><Roll value={trip.days.length} /> day{trip.days.length > 1 ? 's' : ''}</b></span>
+            <span><Ic k="pin" s={16} /><b><Roll value={placesN} /> place{placesN === 1 ? '' : 's'}</b></span>
+            <span title={fareInfo.n ? 'Adult bus fares of the legs planned so far' : undefined}><Ic k="bus" s={16} /><b>{fareInfo.n ? <>¥<Roll value={fareInfo.sum.toLocaleString('en-US')} />{fareInfo.other ? ' + more' : ''} bus</> : 'No bus yet'}</b></span>
+          </>}>
           {planner != null && trip.days[planner] && (
             <Planner key={planner} trip={trip} di={planner} setTrip={setTrip} info={info} ctx={ctx} onFocus={(si) => setFocus(si == null ? null : { day: planner, si })} onClose={() => { setPlanner(null); setFocus(null); }} onAdd={() => { setActive(planner); setAddKind('all'); setSheet('add'); }} onStart={() => { setActive(planner); setAddKind('station'); setSheet('add'); }} say={say} />
           )}
@@ -907,7 +906,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
       )}
 
       {view !== 'plan' && <aside className="tp-side">
-        <div className="tp-card tp-wx">
+        <div className="tp-card tp-wx" data-season={seasonPick || seasonWord(day.date)}>
           {wxMain ? (
             <>
               <div className="big">
@@ -1253,16 +1252,19 @@ function viewTransition(kind, change) {
   vt.finished.finally(() => { if (html.dataset.vt === kind) delete html.dataset.vt; });
 }
 
-// the search slot types a few place names in and out, to show what it is for (only while it can be seen)
+// the search slot types a few place names in and out, to show what it is for (only while it can be seen).
+// Each letter is written straight to the element: as React state it drew the whole trip page again per letter.
 const HINTS = ['Kiyomizu-dera', 'Fushimi Inari', 'Arashiyama', 'Kinkaku-ji', 'Uji'];
-function useTypingHint(active) {
-  const [t, setT] = useState('');
+function useTypingHint(active, write) {
+  const w = useRef(write);
+  w.current = write;
   useEffect(() => {
-    if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) { setT(''); return undefined; }
+    w.current('');
+    if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
     let k = 0, n = 0, dir = 1, timer;
     const tick = () => {
       const word = HINTS[k % HINTS.length];
-      n += dir; setT(word.slice(0, n));
+      n += dir; w.current(word.slice(0, n));
       let wait = dir > 0 ? 70 + Math.random() * 50 : 32;
       if (dir > 0 && n >= word.length) { dir = -1; wait = 1500; }
       else if (dir < 0 && n <= 0) { dir = 1; k++; wait = 380; }
@@ -1271,7 +1273,6 @@ function useTypingHint(active) {
     timer = setTimeout(tick, 600);
     return () => clearTimeout(timer);
   }, [active]);
-  return t;
 }
 
 
@@ -1282,7 +1283,8 @@ function TripNav({ open, onToggle, view, onPick, notes }) {
   // panel with names (that pushes the page aside, and is remembered). Hovering an icon, or reaching it with the
   // keyboard, shows its name in a small bubble beside it; nothing changes size. (It used to unfold on hover,
   // and folded and unfolded again on every click, as the change of view briefly covers the page.)
-  const typed = useTypingHint(open);
+  const typed = useRef(null);
+  useTypingHint(open, (t) => { const e = typed.current; if (e) { e.firstChild.textContent = t || 'Search places…'; e.lastChild.hidden = !t; } });
   useLayoutEffect(() => {
     const el = nav.current?.querySelector(`[data-k="${view}"]`);
     if (!el) return;
@@ -1306,7 +1308,7 @@ function TripNav({ open, onToggle, view, onPick, notes }) {
       <nav ref={nav} className={'tp-nav' + (open ? ' open' : '')} aria-label="Trip planner">
         {pill && <span className="tn-pill" aria-hidden="true" style={{ translate: `0 ${pill.y}px`, height: pill.h }} />}
         <button type="button" className="tn-i tn-search" data-k="search" data-tip="Search places" data-key="/" onClick={() => { hideTip(); onPick('search'); }} aria-label="Search places" aria-keyshortcuts="/" {...tipProps}>
-          <Ic k="search" s={19} /><span className="lb" style={{ '--i': i++ }} aria-hidden="true">{typed ? <>{typed}<i className="tn-caret" /></> : 'Search places…'}</span><kbd className="lb" style={{ '--i': i }}>/</kbd>
+          <Ic k="search" s={19} /><span className="lb" style={{ '--i': i++ }} aria-hidden="true" ref={typed}><span>Search places…</span><i className="tn-caret" hidden /></span><kbd className="lb" style={{ '--i': i }}>/</kbd>
         </button>
         {NAV.map(([sec, items]) => (
           <div key={sec} className="tn-sec">

@@ -208,7 +208,7 @@ check('the front card flips to its photo credit', await page.evaluate(() => docu
 // as one layer
 const depthChk = await page.evaluate(() => {
   const card = document.querySelector('.ex-card');
-  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-blob'], '#credits': ['.outro-card'] };
+  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-blob'], '#credits': ['.mate-head', '.mate-line'] };
   const look = (el) => { const c = getComputedStyle(el); return [c.translate, c.rotate, c.scale, c.opacity].join('|'); };
   const still = [];
   for (const [root, sels] of Object.entries(layers)) {
@@ -760,10 +760,12 @@ await rm.goto(url);
 await rm.waitForSelector('#explore .season-drift', { state: 'attached', timeout: 30000 });
 check('reduced motion: no seasonal drift', await rm.evaluate(() => getComputedStyle(document.querySelector('#explore .season-drift')).display === 'none'));
 await rm.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' })); await rm.waitForTimeout(900);
-const rmBox = await rm.evaluate(() => { const r = document.querySelector('.outro-card').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.25 }; });
-await rm.mouse.click(rmBox.x, rmBox.y); await rm.waitForTimeout(500);
-const rmFog = await rm.evaluate(() => ({ flipped: document.querySelector('.outro-card').classList.contains('flipped'), anims: document.querySelector('.oc-turn').getAnimations().length, pen: document.querySelector('.fm-glass').dataset.pen, phase: document.querySelector('.fm-glass').dataset.phase }));
-check('reduced motion: the closing card turns over at once (no turning animation) and "Group 4" is already written on the fogged glass', rmFog.flipped && rmFog.anims === 0 && rmFog.pen === '1.00' && rmFog.phase === 'written', JSON.stringify(rmFog));
+const rmAt = () => rm.evaluate(() => { const r = document.querySelector('.mate-card').getBoundingClientRect(); return [r.left + r.width * 0.3, r.top + r.height * 0.8]; });
+const rmStill = () => rm.evaluate(() => [...document.querySelectorAll('.mate')].map((e) => e.style.transform).join());
+const rmA = await rmStill(); await rm.mouse.move(...await rmAt()); await rm.waitForTimeout(300); const rmB = await rmStill();
+await rm.mouse.click(...await rmAt()); await rm.waitForTimeout(400);
+const rmCard = await rm.evaluate(() => ({ over: document.querySelector('.mate-card').classList.contains('over'), anims: document.querySelector('.mate-flip').getAnimations().length, swarm: !!document.querySelector('.swarm'), fog: document.querySelector('.mate-fog').width > 200 }));
+check('reduced motion: the member cards are there without the build, hang still under the pointer and turn over at once', rmA === rmB && rmA.length > 40 && rmCard.over && rmCard.anims === 0 && !rmCard.swarm && rmCard.fog, JSON.stringify({ rmCard, still: rmA === rmB }));
 await rm.close();
 
 // 8z. landmark symbols: three levels by zoom, hover, selection and search break the zoom limits, both themes
@@ -1083,117 +1085,83 @@ const rip1 = await rp.evaluate(() => window.__koiRipples());
 await rp.waitForFunction(() => window.__koiRipples() === 0, null, { timeout: 15000 }).catch(() => {});
 const rip2 = await rp.evaluate(() => ({ n: window.__koiRipples(), pe: getComputedStyle(document.querySelector('.koi-ripples')).pointerEvents, z: +getComputedStyle(document.querySelector('.koi-layer')).zIndex < +getComputedStyle(document.querySelector('#explore-panel')).zIndex }));
 check('koi pond: thrown food sends ripples that overlap, fade away and stay under the cards', rip1 === 6 && rip2.n === 0 && rip2.pe === 'none' && rip2.z, `${rip1} ${JSON.stringify(rip2)}`);
-// site-wide pointer light and the closing scene
-const CL = (k) => rp.evaluate((k) => window.__cursorLight[k], k);
-const cur = await rp.evaluate(() => ({ n: document.querySelectorAll('.cursor-light').length, pe: getComputedStyle(document.querySelector('.cursor-light')).pointerEvents, pos: getComputedStyle(document.querySelector('.cursor-light')).position, hit: document.elementFromPoint(640, 470)?.className !== 'cursor-light', count: window.__cursorLight.count, pressed: document.querySelector('.fx-toggle').getAttribute('aria-pressed'), title: document.querySelector('.fx-toggle').title }));
-// slow: 300 px over ~1.2 s; fast: 700 px in a few events
-await rp.mouse.move(400, 470); await rp.waitForTimeout(400);
-for (let i = 1; i <= 40; i++) { await rp.mouse.move(400 + i * 7.5, 470); await rp.waitForTimeout(30); }
-cur.slow = { tail: Math.round(await CL('maxTail')), spread: Math.round(await CL('spread')), drawn: await CL('drawn') };
-await rp.waitForTimeout(500); await rp.mouse.move(1400, 300, { steps: 6 }); await rp.waitForTimeout(16);
-cur.fast = { tail: Math.round(await CL('maxTail')) };
-// rest: the flock keeps drifting round the pointer, with short tails, every particle still drawn
-await rp.waitForTimeout(2200); const fh1 = await CL('heads'); await rp.waitForTimeout(3200); const fh2 = await CL('heads');
-cur.box = await rp.evaluate(() => { const c = document.querySelector('.cursor-light'), r = c.getBoundingClientRect(); return { share: +((r.width * r.height) / (innerWidth * innerHeight)).toFixed(2), pos: getComputedStyle(c).position, onHeads: window.__cursorLight.heads.filter(([x, y]) => x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight).every(([x, y]) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) }; });   // heads that drift past the window edge are not drawn (the canvas stays inside the window)
-cur.rest = { rest: +(await CL('rest')).toFixed(2), spread: Math.round(await CL('spread')), tail: Math.round(await CL('maxTail')), drawn: await CL('drawn'), drift: Math.round(fh1.reduce((a, q, k) => a + Math.hypot(q[0] - fh2[k][0], q[1] - fh2[k][1]), 0) / fh1.length) };
-check('smoothness: resting, the pointer light draws on a canvas round the flock (well under half the window), not one the size of the window', cur.box.share < 0.5 && cur.box.pos === 'fixed' && cur.box.onHeads, JSON.stringify(cur.box));
-check('pointer light: one fixed canvas that takes no clicks; every particle has its own tail, long when the hand is fast, short when slow; resting, the flock keeps drifting round the pointer',
-  cur.n === 1 && cur.pe === 'none' && cur.pos === 'fixed' && cur.hit && cur.count >= 40 && cur.slow.drawn === cur.count && cur.slow.spread < 95 && cur.fast.tail > cur.slow.tail * 2 && cur.fast.tail <= 280
-  && cur.rest.rest > 0.9 && cur.rest.drawn === cur.count && cur.rest.drift > 8 && cur.rest.spread > 25 && cur.rest.spread < 140 && cur.rest.tail < 140, JSON.stringify(cur));
-// theme: the colours ease across without resetting the flock
-const th0 = await rp.evaluate(() => document.documentElement.dataset.theme);
-await rp.locator('.theme-toggle').first().click(); await rp.waitForFunction((t) => document.documentElement.dataset.theme !== t, th0, { timeout: 8000 }).catch(() => {}); await rp.waitForTimeout(1500);
-const thm = { from: th0, to: await rp.evaluate(() => document.documentElement.dataset.theme), mix: +(await CL('theme')).toFixed(2), spread: Math.round(await CL('spread')), drawn: await CL('drawn') };
-await rp.locator('.theme-toggle').first().click(); await rp.waitForFunction((t) => document.documentElement.dataset.theme === t, th0, { timeout: 8000 }).catch(() => {}); await rp.waitForTimeout(1500);
-check('pointer light: follows the theme switch (blended for dark, painted for light) and keeps the flock going through the change', thm.from !== thm.to && Math.abs(thm.mix - (thm.to === 'light' ? 1 : 0)) < 0.05 && thm.spread > 15 && thm.drawn >= cur.count, JSON.stringify(thm));
-// the toggle: off clears and stops it (also by keyboard), the choice is remembered on the next visit, and turning it on again binds nothing twice
-await rp.locator('.fx-toggle').click(); await rp.waitForTimeout(300);
-const fxOff = await rp.evaluate(() => { const c = document.querySelector('.cursor-light'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i]; return { on: window.__cursorLight.on, running: window.__cursorLight.running, alpha: a, pressed: document.querySelector('.fx-toggle').getAttribute('aria-pressed'), title: document.querySelector('.fx-toggle').title, stored: localStorage.getItem('kyoto.cursorFx') }; });
-const npx = await browser.newContext({ viewport: { width: 1200, height: 800 }, storageState: await rp.context().storageState() }); const np = await npx.newPage(); await np.goto(url); await np.waitForSelector('.fx-toggle', { timeout: 30000 });
-const fxNext = await np.evaluate(() => ({ pressed: document.querySelector('.fx-toggle').getAttribute('aria-pressed'), on: !!window.__cursorLight?.on })); await npx.close();
-await rp.locator('.fx-toggle').focus(); await rp.keyboard.press('Enter'); await rp.waitForTimeout(200);
-await rp.mouse.move(700, 450, { steps: 5 }); await rp.waitForTimeout(400);
-const fxOn = await rp.evaluate(() => ({ on: window.__cursorLight.on, running: window.__cursorLight.running, drawn: window.__cursorLight.drawn, pressed: document.querySelector('.fx-toggle').getAttribute('aria-pressed'), stored: localStorage.getItem('kyoto.cursorFx') }));
-check('pointer light: the small toggle shows its state ("Cursor light: On/Off"), works by keyboard, clears the canvas when off, and is remembered',
-  cur.pressed === 'true' && cur.title === 'Cursor light: On' && fxOff.on === false && !fxOff.running && fxOff.alpha === 0 && fxOff.pressed === 'false' && fxOff.title === 'Cursor light: Off' && fxOff.stored === 'off'
-  && fxNext.pressed === 'false' && !fxNext.on && fxOn.on && fxOn.running && fxOn.drawn > 0 && fxOn.pressed === 'true' && fxOn.stored === 'on', JSON.stringify({ fxOff, fxNext, fxOn }));
-// an open popup is cut out of what it draws
-await rp.locator('.season-badge summary').click(); await rp.waitForTimeout(400); await rp.mouse.move(160, 170, { steps: 5 }); await rp.waitForTimeout(400);
-const fxCut = await CL('cut'); await rp.keyboard.press('Escape'); await rp.locator('.season-badge summary').click(); await rp.waitForTimeout(400);
-const fxCut0 = await CL('cut');
-check('pointer light: an open popup is cut out of the drawing, and nothing is cut once it closes', fxCut >= 1 && fxCut0 === 0, `${fxCut} ${fxCut0}`);
+// the pointer light and its button were removed at the owner's request (2026-12-22)
+check('no pointer light: neither its canvas nor its button is on the page', await rp.evaluate(() => !document.querySelector('.cursor-light, .fx-toggle') && !window.__cursorLight));
+// the closing scene
 // start from the top, so the closing is taken apart whatever an earlier step left it as
 await rp.evaluate(() => scrollTo(0, 0)); await rp.waitForFunction(() => document.querySelector('.outro.st0'), null, { timeout: 6000 }).catch(() => {});
 await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' }));
 await rp.waitForTimeout(400);
-const ob0 = await rp.evaluate(() => ({ panels: document.querySelectorAll('.op.on').length, card: getComputedStyle(document.querySelector('.outro-card')).opacity }));
+const ob0 = await rp.evaluate(() => ({ panels: document.querySelectorAll('.op.on').length, cards: [...document.querySelectorAll('.mate')].map((e) => +getComputedStyle(e).opacity), head: getComputedStyle(document.querySelector('.mate-head')).visibility }));
 await rp.waitForFunction(() => document.querySelector('.outro.st5'), null, { timeout: 15000 }).catch(() => {});
 await rp.waitForTimeout(700);
-const ob1 = await rp.evaluate(() => ({ ptrs: document.querySelectorAll('.swarm .sw-ptr').length, cols: document.querySelectorAll('.sw-col').length, boxes: [...document.querySelectorAll('.sw-ph em')].map((e) => e.textContent), cross: document.querySelectorAll('.sw-ph svg line').length, bars: document.querySelectorAll('.sw-bars').length, gaps: [...document.querySelectorAll('.sw-gap em')].map((e) => e.textContent), panels: document.querySelectorAll('.op.on').length, pe: document.querySelector('.swarm') ? getComputedStyle(document.querySelector('.swarm')).pointerEvents : 'missing', st: (document.querySelector('.outro').className.match(/st(\d+)/) || [])[1] }));
-await rp.waitForFunction(() => document.querySelector('.outro.st9 .sw-snap'), null, { timeout: 15000 }).catch(() => {});
-const ob1c = await rp.evaluate(() => ({ box: document.querySelector('.sw-box em')?.textContent || '', snaps: document.querySelectorAll('.sw-snap').length, sketch: document.querySelectorAll('.sw-sketch i.chip').length, typed: [...document.querySelectorAll('.op.txt')].length }));
+const ob1 = await rp.evaluate(() => ({ ptrs: document.querySelectorAll('.swarm .sw-ptr').length, cols: document.querySelectorAll('.sw-col').length, boxes: [...document.querySelectorAll('.sw-ph em')].map((e) => e.textContent), cross: document.querySelectorAll('.sw-ph svg line').length, gaps: [...document.querySelectorAll('.sw-gap em')].map((e) => e.textContent), panels: document.querySelectorAll('.op.on').length, pe: document.querySelector('.swarm') ? getComputedStyle(document.querySelector('.swarm')).pointerEvents : 'missing' }));
+await rp.waitForFunction(() => document.querySelector('.outro.st9 .sw-box'), null, { timeout: 15000 }).catch(() => {});
+const ob1c = await rp.evaluate(() => ({ boxes: [...document.querySelectorAll('.sw-box em')].map((e) => e.textContent), head: document.querySelector('.mate-head').innerText.replace(/\s+/g, ' '), wired: document.querySelector('.mate-line').classList.contains('wired') }));
+await rp.waitForFunction(() => document.querySelector('.outro.st10'), null, { timeout: 15000 }).catch(() => {});
+const swing = []; for (let i = 0; i < 8; i++) { swing.push(await rp.evaluate(() => +(/rotate\(([-.\d]+)rad/.exec(document.querySelector('.mate').style.transform) || [])[1])); await rp.waitForTimeout(110); }
 await rp.waitForFunction(() => document.querySelector('.outro.st12'), null, { timeout: 20000 }).catch(() => {});
 await rp.waitForTimeout(1500);
-const ob2 = await rp.evaluate(() => ({ swarm: !!document.querySelector('.swarm'), panels: document.querySelectorAll('.op.on').length, card: getComputedStyle(document.querySelector('.outro-card')).opacity, chips: [...document.querySelectorAll('.oc-team li')].every((l) => getComputedStyle(l).opacity === '1'), btn: getComputedStyle(document.querySelector('.outro-card .ist-skip')).visibility }));
+const ob2 = await rp.evaluate(() => ({ swarm: !!document.querySelector('.swarm'), panels: document.querySelectorAll('.op.on').length, cards: [...document.querySelectorAll('.mate')].map((e) => +getComputedStyle(e).opacity), btn: getComputedStyle(document.querySelector('.outro .ist-skip')).visibility, text: document.querySelector('.outro-frame').innerText }));
 await rp.evaluate(() => scrollBy(0, -1600)); await rp.waitForTimeout(2000);
 const ob3 = await rp.evaluate(() => ({ st: (document.querySelector('.outro').className.match(/st(\d+)/) || [])[1], panels: document.querySelectorAll('.op.on').length }));
 await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' })); await rp.waitForTimeout(2600);
 const ob4 = await rp.evaluate(() => ({ swarm: !!document.querySelector('.swarm'), st: +(document.querySelector('.outro').className.match(/st(\d+)/) || [])[1] }));
 const wh = (t) => /^\d+ × \d+$/.test(t);
-check('closing page: starts empty; pointers pull a column grid, drag out sized placeholders, sketch text bars and measure the gaps; snap guides frame the card; the finished page stays; scrolled back up it is taken apart and built again',
-  ob0.panels === 0 && +ob0.card === 0 && ob1.ptrs === 14 && ob1.cols === 4 && ob1.boxes.length === 4 && ob1.boxes.every(wh) && ob1.cross === 8 && ob1.bars === 4 && ob1.gaps.length === 3 && ob1.gaps.every((g) => +g > 0) && ob1.panels === 0 && ob1.pe === 'none'
-  && wh(ob1c.box) && ob1c.snaps === 2 && ob1c.sketch === 4 && ob1c.typed === 4
-  && !ob2.swarm && ob2.panels === 4 && +ob2.card === 1 && ob2.chips && ob2.btn === 'visible' && ob3.st === '0' && ob3.panels === 0 && ob4.swarm && ob4.st >= 2 && ob4.st < 12,
-  JSON.stringify({ ob0, ob1, ob1c, ob2, ob3, ob4 }));
-// the fog mirror: a click turns the card over; the back is fogged glass where "Group 4" is written by hand
+check('closing page: starts empty; pointers pull a column grid, drag out sized placeholders and measure the gaps; the headline is typed, the wire pulled across and four card boxes dragged out; the finished page stays; scrolled back up it is taken apart and built again',
+  ob0.panels === 0 && ob0.cards.every((o) => o === 0) && ob0.head === 'hidden' && ob1.ptrs === 14 && ob1.cols === 4 && ob1.boxes.length === 4 && ob1.boxes.every(wh) && ob1.cross === 8 && ob1.gaps.length === 3 && ob1.gaps.every((g) => +g > 0) && ob1.panels === 0 && ob1.pe === 'none'
+  && ob1c.boxes.length === 4 && ob1c.boxes.every(wh) && ob1c.head === 'Meet the people behind the work.' && ob1c.wired
+  && !ob2.swarm && ob2.panels === 4 && ob2.cards.length === 4 && ob2.cards.every((o) => o === 1) && ob2.btn === 'visible' && ob3.st === '0' && ob3.panels === 0 && ob4.swarm && ob4.st >= 2 && ob4.st < 12,
+  JSON.stringify({ ob0, ob1, ob1c, ob2: { ...ob2, text: undefined }, ob3, ob4 }));
+check('closing page: only the headline and the four cards, no thank-you, title or data line; the names in the owner\'s order; hung up, a card swings to both sides of where it rests',
+  !/thank you|travel atlas|prepared by|data:/i.test(ob2.text) && ['Khoo Le Shan', 'Nicholas Lim Jun Xian', 'Er Ze Xi', 'Lui Ying Hui'].every((n, i, a) => !i || ob2.text.indexOf(n) > ob2.text.indexOf(a[i - 1]) && ob2.text.includes(a[i - 1])) && ob2.text.includes('Website Designer who focuses on simplicity & usability.') && Math.max(...swing) > -0.02 && Math.min(...swing) < -0.05,
+  JSON.stringify({ swing: swing.map((x) => +x.toFixed(3)), text: ob2.text.replace(/\s+/g, ' ').slice(0, 260) }));
+// the member cards: tilt and gleam under the pointer, a face that can be pulled, and a fogged mirror behind
 await rp.waitForFunction(() => document.querySelector('.outro.st12'), null, { timeout: 20000 }).catch(() => {});
-await rp.waitForTimeout(600);
-const cardAt = async () => rp.evaluate(() => { const r = document.querySelector('.outro-card').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-// a turn takes about 0.85 s; under load it can take longer, so wait until it has really finished
-const turnDone = async () => { await rp.waitForTimeout(250); await rp.waitForFunction(() => !document.querySelector('.oc-turn').getAnimations().length, null, { timeout: 8000 }).catch(() => {}); await rp.waitForTimeout(150); };
-const fogState = () => rp.evaluate(() => { const c = document.querySelector('.fm-glass'), card = document.querySelector('.outro-card'); return { flipped: card.classList.contains('flipped'), back: getComputedStyle(document.querySelector('.oc-back')).visibility, front: +getComputedStyle(document.querySelector('.oc-front')).opacity, frontInert: document.querySelector('.oc-front').hasAttribute('inert'), backInert: document.querySelector('.oc-back').hasAttribute('inert'), pen: +(c.dataset.pen || 0), phase: c.dataset.phase || '', wipes: +(c.dataset.wipes || 0), w: c.width, h: c.height, visibleBtn: [...document.querySelectorAll('.outro-card button')].filter((b) => +getComputedStyle(b).opacity > 0.5 && getComputedStyle(b).visibility === 'visible' && !b.closest('[inert]')).map((b) => b.textContent.trim()) }; });
-const fg0 = await fogState();
-let cb = await cardAt();
-await rp.mouse.click(cb.x + cb.w / 2, cb.y + cb.h * 0.25); await rp.waitForTimeout(1300);
-const fg1 = await fogState();
-await rp.waitForTimeout(1600);
-const fg2 = await fogState();
-await rp.waitForTimeout(1200);
-const fg3 = await fogState();
-// the glass: bright fog (blurred and washed out) with the sharp picture through the letters
-const fgGlass = await rp.evaluate(() => { const c = document.querySelector('.fm-glass'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += (d[i] + d[i + 1] + d[i + 2]) / 3; n++; } return { mean: Math.round(s / n) }; });
-check('fog mirror: a click on the closing card (no button shown) turns it over; the back is fogged glass and "Group 4" is written into it stroke by stroke over a few seconds',
-  !fg0.flipped && fg0.visibleBtn.length === 1 && fg1.flipped && fg1.back === 'visible' && fg1.front === 0 && fg1.frontInert && !fg1.backInert && fg1.w > 300 && fg1.h > 150
-  && fg2.phase === 'writing' && fg2.pen > 0.05 && fg2.pen < 0.9 && fg3.pen > fg2.pen && fgGlass.mean > 140 && fg1.visibleBtn.length === 0,
-  JSON.stringify({ fg0, fg1: { ...fg1, visibleBtn: undefined }, fg2: [fg2.phase, fg2.pen], fg3: [fg3.phase, fg3.pen], fgGlass }));
-await rp.waitForFunction(() => document.querySelector('.fm-glass').dataset.phase === 'written', null, { timeout: 12000 }).catch(() => {});
-const fg4 = await fogState();
-// wiping the glass with the mouse (the cursor light keeps off the glass)
-cb = await cardAt();
-await rp.mouse.move(cb.x + 30, cb.y + cb.h * 0.86); await rp.mouse.move(cb.x + cb.w - 30, cb.y + cb.h * 0.88, { steps: 18 }); await rp.waitForTimeout(200);
-const fg5 = await fogState(); const fogCut = await rp.evaluate(() => (window.__cursorLight?.on ? window.__cursorLight.cut : -1));
-check('fog mirror: the writing finishes, and moving the mouse over the glass wipes it (no cursor light drawn over the glass)', fg4.phase === 'written' && fg4.pen === 1 && fg5.wipes >= 10 && fogCut !== 0, JSON.stringify({ fg4: [fg4.phase, fg4.pen], wipes: fg5.wipes, fogCut }));
-// a click on the glass turns it back; a drag (wiping) does not
-await rp.mouse.move(cb.x + cb.w * 0.3, cb.y + cb.h * 0.3); await rp.mouse.down(); await rp.mouse.move(cb.x + cb.w * 0.6, cb.y + cb.h * 0.35, { steps: 6 }); await rp.mouse.up(); await turnDone();
-const fg6 = await fogState();
-await rp.mouse.click(cb.x + cb.w / 2, cb.y + cb.h * 0.3); await turnDone();
-const fg7 = await fogState();
-// from the keyboard: a turn button that shows only when focused, and the focus follows to the other side
-await rp.locator('.oc-front .ist-skip').focus(); await rp.keyboard.press('Tab'); await rp.waitForTimeout(100); const kbShown = await rp.evaluate(() => document.activeElement?.classList.contains('oc-flip') ? +getComputedStyle(document.activeElement).opacity : -1);
-await rp.keyboard.press('Enter'); await turnDone();
-const fg8 = await fogState(); const kbFocus = await rp.evaluate(() => document.activeElement?.textContent || '');
-await rp.keyboard.press('Enter'); await turnDone();
-const fg9 = await fogState();
-check('fog mirror: a drag on the glass does not turn it, a click turns it back; from the keyboard a turn button shows when focused and works both ways',
-  fg6.flipped && !fg7.flipped && fg7.backInert && kbShown === 1 && fg8.flipped && kbFocus === 'Turn the card back' && !fg9.flipped,
-  JSON.stringify({ fg6: fg6.flipped, fg7: fg7.flipped, kbShown, fg8: fg8.flipped, kbFocus, fg9: fg9.flipped }));
-// scrolled away while turned over: it is turned back when the page is taken apart
-await rp.mouse.click(cb.x + cb.w / 2, cb.y + cb.h * 0.25); await turnDone();
-const fgA = (await fogState()).flipped;
-await rp.evaluate(() => scrollBy(0, -1600)); await rp.waitForTimeout(1500);
-const fgB = await fogState();
-check('fog mirror: scrolled back up while turned over, the card is back on its front for the next build', fgA && !fgB.flipped && fgB.frontInert === false, JSON.stringify({ fgA, fgB: fgB.flipped }));
-await rp.screenshot({ path: `${out}/09f-fog-mirror.png` }).catch(() => {});
+await rp.waitForFunction(() => [...document.querySelectorAll('.mate-face')].every((c) => c.dataset.face === 'ready'), null, { timeout: 10000 }).catch(() => {});
+await rp.waitForTimeout(3000);
+const ppAt = (i, x, y) => rp.evaluate(([i, x, y]) => { const r = document.querySelectorAll('.mate-card')[i].getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }, [i, x, y]);
+const ppState = (i) => rp.evaluate((i) => { const c = document.querySelectorAll('.mate-card')[i], f = c.querySelector('.mate-face').__face, q = c.querySelector('.mate-fog'); return { over: c.classList.contains('over'), front: c.querySelector('.mate-front').hasAttribute('inert'), back: c.querySelector('.mate-back').hasAttribute('inert'), tilt: c.querySelector('.mate-tilt').style.transform, gleam: +c.querySelector('.mate-gleam').style.opacity, mood: f.mood, max: +f.max.toFixed(3), blush: +f.blush.toFixed(2), raf: !!f.raf, frames: f.frames, wipes: +(q.dataset.wipes || 0), fogW: q.width }; }, i);
+const pp0 = await ppState(1);
+await rp.mouse.move(...await ppAt(1, 0.2, 0.75)); await rp.mouse.move(...await ppAt(1, 0.85, 0.75), { steps: 8 }); await rp.waitForTimeout(600);
+const pp1 = await ppState(1);
+await rp.mouse.move(5, 300);
+// a pendulum takes some seconds to hang still, longer on a busy computer: wait until nothing has moved for half a second
+await rp.evaluate(() => new Promise((done) => { let last = '', since = performance.now(); const t0 = since, look = () => { const now = [...document.querySelectorAll('.mate')].map((e) => e.style.transform).join(); if (now !== last) { last = now; since = performance.now(); } if (performance.now() - since > 500 || performance.now() - t0 > 15000) done(); else setTimeout(look, 60); }; look(); }));
+const pp2 = await ppState(1); const still0 = await rp.evaluate(() => [...document.querySelectorAll('.mate')].map((e) => e.style.transform).join()); await rp.waitForTimeout(500);
+const still1 = await rp.evaluate(() => [...document.querySelectorAll('.mate')].map((e) => e.style.transform).join());
+check('member card: under the pointer it tilts and a gleam shows; without it everything comes to rest and stops moving', pp0.gleam === 0 && pp1.gleam > 0.8 && /rotateY\((?!0\.0)[\d.]+deg/.test(pp1.tilt) && pp2.gleam === 0 && still0 === still1, JSON.stringify({ pp0: pp0.gleam, pp1: [pp1.gleam, pp1.tilt], pp2: pp2.gleam, rest: still0 === still1 }));
+// the face: pulled, it stretches, changes its expression and reddens; let go, it springs back and rests; no turn
+const faceBox = await rp.evaluate(() => { const r = document.querySelectorAll('.mate-face')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.62, r.width]; });
+await rp.mouse.move(faceBox[0], faceBox[1]); await rp.mouse.down(); await rp.mouse.move(faceBox[0] + faceBox[2] * 0.3, faceBox[1] + 10, { steps: 10 }); await rp.waitForTimeout(700);
+const pf1 = await ppState(1); await rp.mouse.up(); await rp.waitForTimeout(150); const pf2 = await ppState(1);
+await rp.mouse.move(5, 300); await rp.waitForTimeout(9000); const pf3 = await ppState(1);
+check('member card: the face can be pulled (it stretches, changes its expression and reddens), springs back when let go and rests again; a pull does not turn the card',
+  pf1.max > 0.15 && pf1.mood !== 'neutral' && pf1.blush > 0.3 && !pf1.over && pf2.blush >= pf1.blush && !pf2.over && pf3.max < 0.01 && pf3.mood !== 'pain' && pf3.blush < 0.05, JSON.stringify({ pf1, pf2: [pf2.mood, pf2.blush, pf2.over], pf3: [pf3.mood, pf3.max, pf3.blush] }));
+// a click turns the card (also on the face), the back is a fogged mirror with the biography and a place for the QR
+const cardTurned = async () => { await rp.waitForTimeout(120); await rp.waitForFunction(() => ![...document.querySelectorAll('.mate-flip')].some((e) => e.getAnimations().length), null, { timeout: 8000 }).catch(() => {}); await rp.waitForTimeout(200); };
+await rp.mouse.click(...await ppAt(0, 0.5, 0.42)); await cardTurned(); const pb1 = await ppState(0);
+const pbText = await rp.evaluate(() => ({ bio: document.querySelector('.mate-bio').innerText, qr: !!document.querySelector('.mate-bio .mate-qr'), other: [...document.querySelectorAll('.mate-bio')].slice(1).map((e) => e.querySelector('p').textContent) }));
+const fogMean = await rp.evaluate(() => { const c = document.querySelector('.mate-fog'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += (d[i] + d[i + 1] + d[i + 2]) / 3; n++; } return Math.round(s / n); });
+check('member card: a click turns it over to a fogged mirror with the biography and a place for the QR code; a teammate\'s missing biography is said to be missing, not made up',
+  pb1.over && pb1.front && !pb1.back && pb1.fogW > 200 && fogMean > 130 && pbText.bio.includes('A planning student who believes good design starts with understanding the place.') && pbText.qr && pbText.other.every((t) => t === 'Biography to be added'), JSON.stringify({ pb1: [pb1.over, pb1.fogW], fogMean, other: pbText.other }));
+await rp.mouse.move(...await ppAt(0, 0.15, 0.55)); await rp.mouse.move(...await ppAt(0, 0.85, 0.6), { steps: 16 }); await rp.waitForTimeout(200);
+const pw = await ppState(0);
+await rp.mouse.down(); await rp.mouse.move(...await ppAt(0, 0.4, 0.62), { steps: 6 }); await rp.mouse.up(); await cardTurned(); const pw2 = await ppState(0);
+await rp.mouse.click(...await ppAt(0, 0.5, 0.55)); await cardTurned(); const pw3 = await ppState(0);
+check('member card: the pointer wipes the fogged glass; a drag there does not turn the card, a click does', pw.wipes >= 8 && pw2.over && !pw3.over && !pw3.front && pw3.back, JSON.stringify({ wipes: pw.wipes, drag: pw2.over, click: pw3.over }));
+// from the keyboard: a turn button that shows only when focused, and the focus goes to the other side with it
+await rp.locator('.mate-front .mate-follow').first().focus(); await rp.keyboard.press('Tab'); await rp.waitForTimeout(100);
+const kbShown = await rp.evaluate(() => document.activeElement?.classList.contains('mate-key') ? +getComputedStyle(document.activeElement).opacity : -1);
+await rp.keyboard.press('Enter'); await cardTurned(); const kb1 = await ppState(0), kbFocus = await rp.evaluate(() => document.activeElement?.textContent || '');
+await rp.keyboard.press('Enter'); await cardTurned(); const kb2 = await ppState(0);
+await rp.locator('.mate-front .mate-follow').nth(2).click(); await cardTurned(); const kb3 = await ppState(2);
+check('member card: from the keyboard a turn button shows when focused and works both ways; Follow turns the card to the place for the code while there is no address', kbShown === 1 && kb1.over && kbFocus === 'Turn the card back' && !kb2.over && kb3.over, JSON.stringify({ kbShown, kb1: kb1.over, kbFocus, kb2: kb2.over, follow: kb3.over }));
+await rp.screenshot({ path: `${out}/09f-member-cards.png` }).catch(() => {});
+// scrolled away while turned over: back on its front for the next build, and nothing of the cards runs off screen
+await rp.evaluate(() => scrollBy(0, -1600)); await rp.waitForTimeout(1800);
+const off0 = await ppState(1), off = await ppState(2); await rp.waitForTimeout(7000); const off1 = await ppState(1);
+check('member card: scrolled back up while turned over, it is on its front again; off screen no face is drawn, not even to blink', !off.over && !off.front && off0.frames === off1.frames && !off1.raf, JSON.stringify({ over: off.over, frames: [off0.frames, off1.frames] }));
 // 3D density: switched on next to Cinematic view, the surface rises from the project's density grid; a click on it opens a card with the data for that spot
 await rp.evaluate(() => document.getElementById('dashboard').scrollIntoView());
 const d3before = await rp.evaluate(() => ({ pts: window.__kyotoMap.getLayoutProperty('attractions-pt', 'visibility') }));
@@ -1261,10 +1229,6 @@ const sbFree = await ph.evaluate(() => { const b = document.querySelector('.seas
 check('phone: season button sits top left without covering Explore or the theme switch', !sbFree.nav && !sbFree.toggle && sbFree.inView, JSON.stringify(sbFree));
 const muFree = await ph.evaluate(() => { const m = document.querySelector('.koto-stage').getBoundingClientRect(); const ov = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return !(r.right <= m.left || r.left >= m.right || r.bottom <= m.top || r.top >= m.bottom); }; return { toggle: ov('.theme-toggle'), badge: ov('.season-badge summary'), nav: ov('.nav-btn'), w: Math.round(m.width), right: Math.round(m.right) }; });
 check('phone: the music control sits beside the theme switch without covering it, the season button or Explore', !muFree.toggle && !muFree.badge && !muFree.nav && muFree.w < 100, JSON.stringify(muFree));
-const tp = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });   // a real touch phone
-await tp.goto(url); await tp.waitForSelector('.fx-toggle', { state: 'attached', timeout: 30000 }); await tp.touchscreen.tap(200, 400); await tp.waitForTimeout(400);
-const phFx = await tp.evaluate(() => ({ toggle: getComputedStyle(document.querySelector('.fx-toggle')).display, running: !!window.__cursorLight?.running })); await tp.close();
-check('phone: no pointer light on a touch screen, and its toggle is not shown', phFx.toggle === 'none' && !phFx.running, JSON.stringify(phFx));
 // opened on the phone (keyboard focus keeps it open; the longest chapter name), the control and its caption stay on screen
 await ph.evaluate(() => { const i = document.querySelector('.koto-range input'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '0.46'); i.dispatchEvent(new Event('input', { bubbles: true })); });
 await ph.locator('.koto-range input').focus(); await ph.waitForTimeout(900);
@@ -1436,6 +1400,30 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await pctx.close();
 }
 
+// ---------- "How to use": the guide video grows out of its button ----------
+{
+  const hp = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  const asked = []; hp.on('request', (r) => { if (/how-to-use\.mp4/.test(r.url())) asked.push(r.url()); });
+  await hp.goto(url); await hp.waitForSelector('.howto-btn', { state: 'attached', timeout: 60000 });
+  await hp.evaluate(() => document.getElementById('dashboard').scrollIntoView({ behavior: 'instant' })); await hp.waitForTimeout(1200);
+  const top = await hp.evaluate(() => { const b = [...document.querySelectorAll('.status .btn')].map((e) => e.getBoundingClientRect()), t = document.querySelector('.theme-toggle').getBoundingClientRect(), m = document.querySelector('.koto-stage').getBoundingClientRect(); return { first: document.querySelector('.status .btn').textContent, rows: Math.max(...b.map((r) => r.top)) - Math.min(...b.map((r) => r.top)) < 8 ? 1 : 2, free: b.every((r) => r.right < m.left || r.top > m.bottom), h: Math.round(document.querySelector('#dashboard > .top').getBoundingClientRect().height) }; });
+  const early = asked.length;
+  await hp.locator('.howto-btn').click();
+  const vs = () => hp.evaluate(() => { const v = document.querySelector('.howto video'), r = document.querySelector('.howto-frame')?.getBoundingClientRect(); return v ? { t: v.currentTime, len: v.duration, rate: v.playbackRate, paused: v.paused, w: Math.round(r.width), inView: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, two: document.querySelector('.howto-x2').getAttribute('aria-pressed'), on: document.querySelector('.howto').contains(document.activeElement) } : null; });
+  await hp.waitForFunction(() => document.querySelector('.howto video')?.currentTime > 0.5, null, { timeout: 15000 }).catch(() => {}); await hp.waitForTimeout(500);
+  const v1 = await vs(); await hp.locator('.howto-x2').click(); const v2 = await vs();
+  await hp.evaluate(() => { document.querySelector('.howto video').currentTime = 60; });
+  await hp.waitForFunction(() => { const v = document.querySelector('.howto video'); return !v.seeking && v.currentTime >= 60; }, null, { timeout: 15000 }).catch(() => {}); const v3 = await vs();
+  await hp.locator('.howto-x').click(); await hp.waitForFunction(() => !document.querySelector('.howto'), null, { timeout: 3000 }).catch(() => {});
+  const shut = await hp.evaluate(() => ({ gone: !document.querySelector('.howto'), focus: document.activeElement?.classList.contains('howto-btn') }));
+  await hp.keyboard.press('Enter'); await hp.waitForSelector('.howto'); await hp.waitForTimeout(900); await hp.keyboard.press('Escape'); await hp.waitForFunction(() => !document.querySelector('.howto'), null, { timeout: 3000 }).catch(() => {});
+  const esc = await hp.evaluate(() => !document.querySelector('.howto'));
+  check('How to use: the first button of the top bar, on one line with the others at 1366 px; the video is fetched only when asked for, plays with a 2x button, can be moved to another time, and closes with x or Esc back to its button',
+    top.first.startsWith('How to use') && top.rows === 1 && top.free && early === 0 && v1 && v1.t > 0.4 && !v1.paused && v1.len > 60 && v1.rate === 1 && v1.inView && v1.w > 900 && v1.on && v2.rate === 2 && v2.two === 'true' && v3.t >= 60 && shut.gone && shut.focus && esc,
+    JSON.stringify({ top, early, v1, v2, v3: v3?.t, shut, esc }));
+  await hp.close();
+}
+
 // ---------- Plan your trip: the second dashboard ----------
 {
   const tp = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
@@ -1453,12 +1441,12 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await tp.waitForTimeout(1600);
   const e0 = await tp.evaluate(() => ({
     hidden: getComputedStyle(document.querySelector('#dashboard > .top')).visibility, photo: document.querySelector('.tp-scene').classList.contains('photo'),
-    hang: document.querySelectorAll('.tp-rack .ema.hang').length, stub: document.querySelector('.tk-stub')?.textContent || '', first: document.querySelector('.tk-date input')?.value, add: document.querySelectorAll('.ema.add').length, hint: !!document.querySelector('.tp-hint'),
-    sub: document.querySelector('.tp-feat h3').textContent, cards: [...document.querySelectorAll('.tp-worth .pc')].map((c) => !!c.querySelector('.im').style.backgroundImage), title: document.querySelector('.tp-worth h4').textContent,
+    pinned: document.querySelectorAll('.tp-rack .ema.pinned').length, layers: document.querySelectorAll('.tp-scene .tk-body').length, stub: document.querySelector('.tk-stub')?.textContent || '', first: document.querySelector('.tk-date input')?.value, add: document.querySelectorAll('.ema.add').length, hint: !!document.querySelector('.tp-hint'),
+    sub: document.querySelector('.tp-scene h3').textContent, cards: [...document.querySelectorAll('.tp-worth .pc')].map((c) => !!c.querySelector('.im').style.backgroundImage), title: document.querySelector('.tp-worth h4').textContent,
     rail: [...document.querySelectorAll('.tp-nav .tn-i[data-k]')].map((b) => b.dataset.k), folded: !document.querySelector('.trip').classList.contains('nav-open'), dock: [...document.querySelectorAll('.tp-dock button')].map((b) => b.textContent.trim()), support: getComputedStyle(document.querySelector('.tp-support')).visibility, house: !!document.querySelector('.ah-house'),
   }));
   await tp.screenshot({ path: `${out}/20-trip-empty.png` });
-  check('trip: "Plan your trip" in the panel switches the whole dashboard behind shoji doors; not planned yet, a ticket with the days until it starts and its dates, the days hang in a row as ema, and a notice on the board says how to begin', doors && e0.hidden === 'hidden' && !e0.photo && e0.hang === 4 && /Departs in/.test(e0.stub) && /Depart/.test(e0.stub) && /Return/.test(e0.stub) && /^\d{4}-\d\d-\d\d$/.test(e0.first || '') && e0.add === 1 && e0.hint && e0.sub === 'Not planned yet', JSON.stringify(e0));
+  check('trip: "Plan your trip" in the panel switches the whole dashboard behind shoji doors; not planned yet, the big picture itself is the ticket with the days until it starts and its dates, the days are pinned on its notice board as ema, and a line says how to begin', doors && e0.hidden === 'hidden' && !e0.photo && e0.pinned === 4 && e0.layers === 1 && /Departs in/.test(e0.stub) && /Depart/.test(e0.stub) && /Return/.test(e0.stub) && /^\d{4}-\d\d-\d\d$/.test(e0.first || '') && e0.add === 1 && e0.hint && e0.sub === 'Not planned yet', JSON.stringify(e0));
   check('trip: the sidebar (folded at first) has Search, Trip, Itinerary, Gallery, Plan notes, Help, Ask the atlas, Dashboard; dock is Play day, hours, +, Best order, Export; the atlas house at the bottom left in place of Support; popular places have photos', JSON.stringify(e0.rail) === JSON.stringify(['search', 'trip', 'plan', 'gallery', 'notes', 'help', 'ask', 'back']) && e0.folded && e0.dock.length === 5 && /Play day/.test(e0.dock[0]) && /Best order/.test(e0.dock[3]) && /Export/.test(e0.dock[4]) && e0.support === 'hidden' && e0.house && e0.cards.length === 4 && e0.cards.every(Boolean) && /Popular in/.test(e0.title), JSON.stringify(e0));
 
   // the ticket's Depart date moves the whole trip; the count and the scene's season follow it
@@ -1476,8 +1464,8 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await tp.locator('.ema.add').click();
   await tp.locator('.ema[data-day="0"]').click();
   await tp.waitForTimeout(1400);
-  const s1 = await tp.evaluate(() => ({ k: document.querySelector('.tp-strip .ds-k')?.textContent, h: document.querySelector('.tp-strip h4')?.textContent, days: document.querySelectorAll('.ema:not(.add)').length, thread: !!document.querySelector('.tp-thread path'), card: getComputedStyle(document.querySelector('.tp-feat')).opacity }));
-  check('trip: the "+" ema adds a day; an ema drops that day\'s strip on a thread and the trip card steps aside', s1.days === 4 && /DAY 1$/.test(s1.k || '') && /^\d+ [A-Z][a-z]+$/.test(s1.h || '') && s1.thread && +s1.card < 0.1, JSON.stringify(s1));
+  const s1 = await tp.evaluate(() => ({ k: document.querySelector('.tp-strip .ds-k')?.textContent, h: document.querySelector('.tp-strip h4')?.textContent, days: document.querySelectorAll('.ema:not(.add)').length, thread: !!document.querySelector('.tp-thread path'), card: getComputedStyle(document.querySelector('.tk-tx')).opacity }));
+  check('trip: the "+" ema adds a day; an ema drops that day\'s strip on a thread and the ticket\'s words step aside', s1.days === 4 && /DAY 1$/.test(s1.k || '') && /^\d+ [A-Z][a-z]+$/.test(s1.h || '') && s1.thread && +s1.card < 0.1, JSON.stringify(s1));
 
   // start place from the station list, then places by search (Japanese name) and by the + button
   await tp.locator('.tp-dock .fab').click();
@@ -1532,7 +1520,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   check('trip: opening a place in the strip shows that place\'s own photo in the scene', fo.photo && /Zairon/.test(fo.credit), JSON.stringify(fo));
   await tp.locator('.tp-strip .ds-close').click();
   await tp.waitForTimeout(2500);
-  const pv = await tp.evaluate(() => ({ photo: document.querySelector('.tp-scene').classList.contains('photo'), credit: document.querySelector('.tp-credit')?.textContent || '', hang: document.querySelectorAll('.ema.hang').length, next: document.querySelector('.tp-next .tx b')?.textContent, wx: document.querySelector('.tp-wx .loc')?.textContent, hours: [...document.querySelectorAll('.tp-wx .hours > div > span')].map((x) => x.textContent), fare: document.querySelector('.tp-feat .stats span:nth-child(3) b')?.textContent, markers: document.querySelectorAll('.tp-mapcard .tp-mk').length }));
+  const pv = await tp.evaluate(() => ({ photo: document.querySelector('.tp-scene').classList.contains('photo'), credit: document.querySelector('.tp-credit')?.textContent || '', hang: document.querySelectorAll('.ema.hang').length, next: document.querySelector('.tp-next .tx b')?.textContent, wx: document.querySelector('.tp-wx .loc')?.textContent, hours: [...document.querySelectorAll('.tp-wx .hours > div > span')].map((x) => x.textContent), fare: document.querySelector('.tp-scene .stats span:nth-child(3) b')?.textContent, markers: document.querySelectorAll('.tp-mapcard .tp-mk').length }));
   await tp.screenshot({ path: `${out}/22-trip-planned.png` });
   check('trip: planned, the next stop\'s own photo fills the scene with its author and licence; the ema hang on a rope', pv.photo && /Photo: .+ · CC|Public domain/.test(pv.credit) && pv.hang === 5 && /^Kiyomizu-dera · 10:00/.test(pv.next || ''), JSON.stringify(pv));
   check('trip: weather is asked for the next stop at its planned time; the map shows the day\'s places; the bus fare is added up', /Kiyomizu-dera/.test(pv.wx || '') && /10:00/.test(pv.wx || '') && pv.hours[0] === '09:00' && pv.markers === 4 && /^¥\d+/.test(pv.fare || ''), JSON.stringify(pv));
@@ -1577,15 +1565,17 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   // aside, the labels come in, and the "you are here" pill grows into a capsule under the current view
   const navAt = () => tp.evaluate(() => { const t = document.querySelector('.trip'), pill = document.querySelector('.tn-pill'), on = document.querySelector('.tn-i.on');
     const pr = pill?.getBoundingClientRect(), or = on?.getBoundingClientRect(), lb = on?.querySelector('.lb');
-    return { open: t.classList.contains('nav-open'), rail: getComputedStyle(t).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1), on: on?.dataset.k,
+    return { open: t.classList.contains('nav-open'), rail: getComputedStyle(t).getPropertyValue('--rail').trim(), feat: Math.round(document.querySelector('.tp-scene')?.getBoundingClientRect().left ?? -1), on: on?.dataset.k,
       pillOn: !!(pr && or && Math.abs(pr.top - or.top) < 3 && Math.abs(pr.height - or.height) < 3), pillW: Math.round(pr?.width || 0), label: lb ? +getComputedStyle(lb).opacity : -1, kept: localStorage.getItem('kyoto-trip-nav'),
       fold: document.querySelector('.tn-fold').getAttribute('aria-expanded') }; });
   // a transition is over when the page no longer marks one (html[data-vt])
   const settled = () => tp.waitForFunction(() => !document.documentElement.dataset.vt, null, { timeout: 5000 }).catch(() => {});
+  // the pill slides for .3 s, later on a busy computer: wait for it; one that never arrives still fails its check
+  const pillThere = (k) => tp.waitForFunction((v) => { const on = document.querySelector('.tn-i.on'), q = document.querySelector('.tn-pill'); return on?.dataset.k === v && q && Math.abs(on.getBoundingClientRect().top - q.getBoundingClientRect().top) < 1; }, k, { timeout: 5000 }).catch(() => {});
   const nv0 = await navAt();
   await tp.locator('.tn-i[data-k="plan"]').hover(); await tp.waitForTimeout(500);   // hover() brings it into view first
   const hov = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), t = document.querySelector('.tn-tip'), b = document.querySelector('.tn-i[data-k="plan"]').getBoundingClientRect(), r = t.getBoundingClientRect();
-    return { w: Math.round(nav.getBoundingClientRect().width), tip: t.classList.contains('on') ? t.textContent : '', beside: r.left > b.right && Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 4, feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1) }; });
+    return { w: Math.round(nav.getBoundingClientRect().width), tip: t.classList.contains('on') ? t.textContent : '', beside: r.left > b.right && Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 4, feat: Math.round(document.querySelector('.tp-scene')?.getBoundingClientRect().left ?? -1) }; });
   // clicking through the views never folds or unfolds it (it used to, as the change of view covers the page for a moment)
   const navW = new Set();
   for (const k of ['plan', 'trip']) {
@@ -1739,7 +1729,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   }
 
   // the other views, Support, and back to the GIS dashboard
-  await tp.locator('.tn-i[data-k="plan"]').click(); await settled(); await tp.waitForTimeout(400);
+  await tp.locator('.tn-i[data-k="plan"]').click(); await settled(); await pillThere('plan'); await tp.waitForTimeout(400);
   const nvA = await navAt();
   // the itinerary: every day at a glance, the map and the hours; then one day, edited in place
   await tp.waitForTimeout(2200);
@@ -1761,7 +1751,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   check('trip: Itinerary puts every day (as tabs and as a list), the map with a numbered dot per place and the hours of each day in one view', ag.days === 4 && ag.tabs === 4 && /^All/.test(ag.on || '') && ag.rows === planDays.reduce((n, x) => n + x.stops.length, 0) && ag.map && ag.dots === ag.rows && ag.hours === 4 && ag.blocks >= 2 && !ag.side && /places/.test(ag.h), JSON.stringify(ag));
   check('trip: a place clicked in the list, on the hours or on the map opens its day with that place\'s stay and arrival to edit, and is marked in all three; the list folds away to give the map the room', /Day 1/.test(p1.day || '') && p1.open === '0' && p1.edit && /^1\. /.test(p1.mk || '') && p1.photos >= 3 && p2.open === '1' && /^2\. /.test(p2.mk || '') && p3.open === '2' && /^3\. /.test(p3.mk || '') && w1.w > w0 + 300 && w1.list === 0 && w1.cv === w1.w, JSON.stringify({ p1, p2, p3, w0, w1 }));
   await tp.locator('.tn-i[data-k="trip"]').click(); await tp.waitForTimeout(700);
-  await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(400);
+  await tp.locator('.tn-fold').click(); await settled(); await pillThere('trip'); await tp.waitForTimeout(400);
   const nvF = await navAt();
   check('trip sidebar: choosing Itinerary slides the pill to it; folding again brings the rail back (and is remembered)', nvA.on === 'plan' && nvA.pillOn && !nvF.open && nvF.rail === '84px' && nvF.kept === '0' && nvF.on === 'trip' && nvF.pillOn, JSON.stringify({ nvA, nvF }));
   await tp.evaluate(() => dispatchEvent(new CustomEvent('kyoto-trip-help')));   // the chat's "How the trip planner works" link
@@ -1829,9 +1819,15 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await pp2.screenshot({ path: `${out}/23i-itinerary-phone.png` });
   check('trip, phone: the itinerary stacks the days, the map and the list, with no sideways scroll', pi.sw <= pi.cw + 1 && pi.days > 0 && pi.map > pi.days && pi.list > pi.map, JSON.stringify(pi));
   check('trip, phone: one column, no sideways scroll, the dock stays at the bottom, the ema are on screen', ph.sw <= ph.cw + 1 && ph.dock && ph.emaIn, JSON.stringify(ph));
+  // a tap made while one view is still turning into another is not lost
+  const vb = {}; for (const k of ['trip', 'plan']) vb[k] = await pp2.locator(`.tn-i[data-k="${k}"]`).boundingBox();
+  await pp2.touchscreen.tap(vb.trip.x + vb.trip.width / 2, vb.trip.y + vb.trip.height / 2); await pp2.waitForTimeout(120);
+  await pp2.touchscreen.tap(vb.plan.x + vb.plan.width / 2, vb.plan.y + vb.plan.height / 2); await pp2.waitForTimeout(1600);
+  const vq = await pp2.evaluate(() => document.querySelector('.tn-i.on')?.dataset.k);
+  check('trip, phone: a tap during the change from one view to another still counts', vq === 'plan', String(vq));
   // the gallery on a phone: a row of pictures to swipe; a picture opens its card as a sheet from the bottom
   const gb = await pp2.locator('.tn-i[data-k="gallery"]').boundingBox();
-  await pp2.touchscreen.tap(gb.x + gb.width / 2, gb.y + gb.height / 2); await pp2.waitForTimeout(1800);
+  await pp2.touchscreen.tap(gb.x + gb.width / 2, gb.y + gb.height / 2); await pp2.waitForSelector('.tp-gal .gcard .mat', { timeout: 15000 }).catch(() => {}); await pp2.waitForTimeout(1800);
   const gp = await pp2.evaluate(() => { const g = document.querySelector('.tp-gal'), t = document.querySelector('.trip'), st = document.querySelector('.gal-strip'), r = g.getBoundingClientRect(), c0 = document.querySelector('.gcard .mat').getBoundingClientRect(), bar = document.querySelector('.gal-ui.bar').getBoundingClientRect();
     return { phone: g.classList.contains('phone'), stage: !!document.querySelector('.gal-stage'), cards: document.querySelectorAll('.gcard').length, top: Math.round(r.top), h: Math.round(r.height), sw: t.scrollWidth, cw: t.clientWidth, swipe: st.scrollWidth > st.clientWidth, pic: c0.height > 220 && c0.bottom <= r.bottom, bar: bar.top >= r.top && bar.right <= r.right + 1, title: getComputedStyle(document.querySelector('.gal-title')).opacity }; });
   await pp2.screenshot({ path: `${out}/23g-gallery-phone.png` });

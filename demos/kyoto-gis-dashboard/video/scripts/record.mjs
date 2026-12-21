@@ -197,7 +197,12 @@ const clips = {
       await h.click('start');
       await h.until(() => /\d+ min/.test(document.querySelector('.place')?.innerText || ''), 9000).catch(() => {});
       h.mark('routed');
-      await h.wait(1400);
+      // the flight along the route: down behind the start, along the way, and up again over the whole of it
+      await h.until(() => 'flight' in document.documentElement.dataset, 6000).catch(() => {});
+      h.mark('flight');
+      await h.until(() => !('flight' in document.documentElement.dataset), 16000).catch(() => {});
+      h.mark('flown');
+      await h.wait(1500);
       await h.press('.place button:has-text("Cycle")', 'cycle', { ms: 650 });
       await h.until(() => /· cycle/.test(document.querySelector('.place')?.innerText || ''), 9000).catch(() => {});
       h.mark('cycled');
@@ -308,6 +313,8 @@ const clips = {
     await h.wait(1000);
     await h.key('/', 'slash'); await h.wait(1300);
     await h.key('Escape', 'escSearch'); await h.wait(500);
+    await h.press('.tn-i[data-k="plan"]', 'itin', { ms: 750 });   // the itinerary: the ticket stubs beside the day on the map
+    await h.wait(3000);
     await h.press('role=button[name="Dashboard"]', 'back', { ms: 850 });
     await h.wait(3000);
   },
@@ -328,8 +335,8 @@ const clips = {
     await h.wait(1800);
     await h.press('button[aria-label="Reset the layout"]', 'reset', { ms: 700 });
     await h.wait(1500);
-    await h.go('.fx-toggle', 'fx', { ms: 800 });    // pointed at, not pressed: the cursor light stays off
-    h.mark('fxHover');
+    await h.go('.howto-btn', 'howto', { ms: 900 });    // pointed at, not pressed: this video is what it opens
+    h.mark('howtoHover');
     await h.wait(1800);
   },
   // 08 the dashboard's map side -> "Sort the data" -> double-click the sphere -> the sort to its 済 seal
@@ -375,10 +382,6 @@ for (const name of want) {
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL);
   await page.evaluate(() => document.fonts.ready);
-  // the site's cursor light (the glowing trail that follows the pointer) is switched off for the video
-  const fx = page.locator('.fx-toggle');
-  if ((await fx.getAttribute('aria-label')) !== 'Cursor light: Off') await fx.click();
-  if ((await fx.getAttribute('aria-label')) !== 'Cursor light: Off') throw new Error('the cursor light did not switch off');
   if (name !== 'cover') { await page.evaluate(() => document.getElementById('dashboard').scrollIntoView()); }
   await page.waitForTimeout(name === 'cover' ? 3500 : 5000);   // the video starts / the map tiles settle
   if (clip.setup) await clip.setup(page);

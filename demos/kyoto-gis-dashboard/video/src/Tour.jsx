@@ -24,7 +24,8 @@ const LAYOUT = (() => {
 export const TOUR_FRAMES = T.pickup + LAYOUT.beats * T.beat;
 const NCH = T.chapters.length;
 
-export const Tour = () => (
+// grain: false for the copy on the site (npm run render:guide): at that size the grain would only cost sharpness
+export const Tour = ({ grain = true }) => (
   <AbsoluteFill style={{ background: C.ink }}>
     <Sequence durationInFrames={B(0)}><Pickup /></Sequence>
     <Sequence from={B(0)} durationInFrames={B(4) - B(0)}><Cover clip={TC['tour-cover']} /></Sequence>
@@ -37,7 +38,7 @@ export const Tour = () => (
         {s.type === 'outro' && <Outro />}
       </Sequence>
     ))}
-    <Grain amount={0.07} />
+    {grain && <Grain amount={0.07} />}
     <Audio src={staticFile('audio/tour.wav')} />
   </AbsoluteFill>
 );
@@ -95,9 +96,10 @@ const STEPS = {
   routes: [
     { at: 'pickStart', box: 'pickStart', zoom: 1.9, lead: 16, callout: { kicker: 'ROUTE · BUTTON', title: 'Pick start on map', body: 'Then click any stop or place on the map to start from it.' } },
     { at: 'start', box: 'station', zoom: 1.5, lead: 18, spot: 0, callout: { kicker: 'ON THE MAP', title: 'Click a start', body: '清水五条 (Kiyomizu-gojo) station.' } },
-    { at: 'routed', off: 10, zoom: 1.0, fx: 800, fy: 450, lead: 0, move: 24, callout: null },
+    { at: 'flight', off: 6, zoom: 1.12, fx: 560, fy: 450, lead: 0, move: 26, ring: false, callout: null },
+    { at: 'flown', off: 6, zoom: 1.0, fx: 800, fy: 450, lead: 0, move: 24, callout: null },
     { at: 'cycle', box: 'cycle', zoom: 2.0, lead: 16, callout: { kicker: 'ROUTE · SWITCH', title: 'Walk · Cycle · Drive', body: 'Time and distance along real roads, from the FOSSGIS OSRM routing service.' } },
-    { at: 'bus', box: 'bus', zoom: 1.8, lead: 16, callout: { kicker: 'BUSES NEAR HERE', title: 'Tap a bus route', body: 'Kyoto City Bus from a stop nearby, drawn on the map. No timetable, so no ride times.' } },
+    { at: 'bus', box: 'bus', zoom: 1.8, lead: 16, callout: { kicker: 'BUSES NEAR HERE', title: 'Tap a bus route', body: 'A Kyoto City Bus route from a stop nearby: its way and its stops in order, on the map.' } },
     { at: 'bus', off: 40, zoom: 1.0, fx: 640, fy: 450, lead: 0, move: 30 },
   ],
   filters: [
@@ -127,7 +129,7 @@ const STEPS = {
     { at: 'walkRoutes', box: 'walkRoutes', zoom: 1.9, lead: 16, callout: { kicker: 'WALKING ACCESS', title: 'Show routes on map', body: 'From each attraction along roads to its nearest bus stop and rail station.' } },
     { at: 'zoomIn', box: 'kiyomizu', zoom: 1.25, lead: 12, move: 16, spot: 0, ring: false, callout: { dy: 130, kicker: 'ON THE MAP · SCROLL', title: 'Zoom in', body: 'Each line is a walk along the roads, coloured for bus or rail.' } },
     { at: 'zoomed', off: 40, zoom: 1.0, fx: 600, fy: 450, lead: 0, move: 24 },
-    { at: 'busQ', box: 'busQ', zoom: 1.9, lead: 14, callout: { kicker: 'BUS ROUTES', title: 'Find a route', body: '105 Kyoto City Bus routes, by number, stop or place.' } },
+    { at: 'busQ', box: 'busQ', zoom: 1.9, lead: 14, callout: { kicker: 'BUS ROUTES', title: 'Find a route', body: '121 Kyoto City Bus routes, by number, stop or place.' } },
     { at: 'bus205', off: 30, zoom: 1.0, fx: 620, fy: 450, lead: 0, move: 26 },
   ],
   trip: [
@@ -142,6 +144,8 @@ const STEPS = {
     { at: 'best', off: 40, zoom: 1.25, fx: 800, fy: 450, lead: 0, move: 20 },
     { at: 'ics', box: 'ics', zoom: 1.9, lead: 14, callout: { dx: 130, kicker: 'BOTTOM BAR', title: 'Export .ics', body: 'Saves the trip as a calendar file (kyoto-trip.ics).' } },
     { at: 'slash', key: '/', keyText: 'add a place', zoom: 1.0, fx: 800, fy: 450, lead: 4, move: 14 },
+    { at: 'itin', box: 'itin', zoom: 1.9, lead: 16, callout: { kicker: 'SIDE BAR', title: 'Itinerary', body: 'The day’s places in order, the map and the hours, all in one view.' } },
+    { at: 'itin', off: 30, zoom: 1.0, fx: 800, fy: 450, lead: 0, move: 22 },
     { at: 'back', box: 'back', zoom: 1.9, lead: 16, callout: { kicker: 'SIDE BAR', title: 'Dashboard', body: 'Back to the map, as you left it.' } },
     { at: 'back', off: 30, zoom: 0.95, fx: 800, fy: 450, lead: 0, move: 20 },
   ],
@@ -155,7 +159,7 @@ const STEPS = {
     { at: 'expand', off: 30, zoom: 0.96, fx: 800, fy: 450, lead: 0, move: 18 },
     { at: 'reset', box: 'reset', zoom: 2.2, lead: 14, callout: { kicker: 'MAP · BUTTON', title: 'Reset the layout', body: 'Back to the default split.' } },
     { at: 'reset', off: 30, zoom: 0.94, fx: 800, fy: 450, lead: 0, move: 18 },
-    { at: 'fxHover', box: 'fx', zoom: 2.3, lead: 34, callout: { kicker: 'TOP RIGHT', title: 'Cursor light', body: 'Firefly lights that follow the pointer. On or off, and remembered. Off for this video.' } },
+    { at: 'howtoHover', box: 'howto', zoom: 2.3, lead: 34, callout: { kicker: 'TOP BAR · BUTTON', title: 'How to use', body: 'This video, any time. 2× plays it faster, ✕ or Esc closes it.' } },
   ],
 };
 
@@ -285,9 +289,9 @@ const Keycap = ({ label, down = false, size = 1 }) => (
 const ChapterTag = ({ f, n, i, title }) => {
   const o = ramp(f, 8, 18, 0, 1) * ramp(f, n - 14, n - 4, 1, 0);
   return (
-    <div style={{ position: 'absolute', left: 60, top: 46, display: 'flex', alignItems: 'center', gap: 16, opacity: o, transform: `translateX(${(1 - o) * -20}px)` }}>
+    <div style={{ position: 'absolute', left: 60, top: 46, display: 'flex', alignItems: 'center', gap: 16, opacity: o, transform: `translateX(${(1 - o) * -20}px)`, background: 'rgba(20, 18, 24, .86)', borderRadius: 6, padding: '6px 18px 6px 6px' }}>
       <span style={{ font: `700 26px ${F.mono}`, color: C.ink, background: C.shuHot, padding: '4px 10px', borderRadius: 4 }}>{String(i + 1).padStart(2, '0')}</span>
-      <span style={{ font: `500 22px ${F.mono}`, letterSpacing: '0.26em', color: C.washi, textTransform: 'uppercase', textShadow: '0 2px 10px rgba(0,0,0,.6)' }}>{title}</span>
+      <span style={{ font: `500 22px ${F.mono}`, letterSpacing: '0.26em', color: C.washi, textTransform: 'uppercase' }}>{title}</span>
     </div>
   );
 };

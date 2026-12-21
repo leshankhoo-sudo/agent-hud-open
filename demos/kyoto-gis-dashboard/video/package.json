@@ -10,7 +10,8 @@
     "render": "remotion render src/index.jsx TestCut out/test-cut.mp4 --crf=16",
     "cut:tour": "python scripts/cut.py --tour",
     "music:tour": "python scripts/music_tour.py",
-    "render:tour": "remotion render src/index.jsx Tour out/feature-tour.mp4 --crf=16"
+    "render:tour": "remotion render src/index.jsx Tour out/feature-tour.mp4 --crf=16",
+    "render:guide": "remotion render src/index.jsx Tour out/guide.mp4 --crf=17 --props=src/guide-props.json && python scripts/web_copy.py"
   },
   "dependencies": {
     "@remotion/cli": "4.0.549",

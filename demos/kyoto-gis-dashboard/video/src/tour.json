@@ -102,7 +102,7 @@
       "title": "Routes & buses",
       "sub": "WALK · CYCLE · DRIVE · BUS",
       "kanji": "路",
-      "beats": 22,
+      "beats": 33,
       "map": [
         [
           0,
@@ -113,19 +113,27 @@
           "pickStart"
         ],
         [
-          6,
+          5,
           "start"
         ],
         [
-          10,
+          6.5,
+          "flight"
+        ],
+        [
+          18.5,
+          "flown"
+        ],
+        [
+          21,
           "cycle"
         ],
         [
-          15,
+          26,
           "bus"
         ],
         [
-          22,
+          33,
           "bus+4.9"
         ]
       ]
@@ -296,9 +304,9 @@
       "id": "trip",
       "clip": "trip",
       "title": "Plan your trip",
-      "sub": "EMA · PLACES · PLAY DAY · EXPORT",
+      "sub": "EMA · PLACES · PLAY DAY · ITINERARY",
       "kanji": "旅",
-      "beats": 44,
+      "beats": 50,
       "map": [
         [
           0,
@@ -370,10 +378,18 @@
         ],
         [
           41,
+          "itin"
+        ],
+        [
+          46.5,
+          "itin+2.7"
+        ],
+        [
+          47.5,
           "back"
         ],
         [
-          44,
+          50,
           "back+2.4"
         ]
       ]
@@ -490,11 +506,11 @@
         ],
         [
           25.5,
-          "fxHover"
+          "howtoHover"
         ],
         [
           28,
-          "fxHover+1.6"
+          "howtoHover+1.6"
         ]
       ]
     },

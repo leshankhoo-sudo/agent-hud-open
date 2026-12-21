@@ -32,16 +32,19 @@ export const parseHM = (s) => {
   return h < 24 && mi < 60 ? h * 60 + mi : null;
 };
 export const fmtHM = (min) => (min == null ? '' : `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.round(min) % 60).padStart(2, '0')}${min >= 1440 ? ' +1d' : ''}`);   // past midnight: next day
-export const tokyoDate = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+// date formats are made once and kept: making one takes far longer than using it, and a page asks for dozens
+const FMT = new Map();
+const fmtOf = (loc, o) => { const k = loc + JSON.stringify(o); let f = FMT.get(k); if (!f) FMT.set(k, f = new Intl.DateTimeFormat(loc, o)); return f; };
+export const tokyoDate = (date = new Date()) => fmtOf('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
 export const addDays = (iso, n) => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-export const dayLabel = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(`${iso}T00:00:00Z`));
-export const dateLong = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
+export const dayLabel = (iso) => fmtOf('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(`${iso}T00:00:00Z`));
+export const dateLong = (iso) => fmtOf('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
 export const dateParts = (iso) => {
-  const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(new Date(`${iso}T00:00:00Z`));
+  const f = (o) => fmtOf('en-GB', { timeZone: 'UTC', ...o }).format(new Date(`${iso}T00:00:00Z`));
   return { wd: f({ weekday: 'short' }), d: f({ day: 'numeric' }), m: f({ month: 'short' }), y: iso.slice(0, 4) };
 };
 export function tripSpan(first, last) {   // "27 – 29 Dec 2026", "30 Dec 2026 – 1 Jan 2027"

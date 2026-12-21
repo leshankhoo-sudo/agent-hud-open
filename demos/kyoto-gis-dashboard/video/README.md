@@ -2,10 +2,10 @@
 
 用网站本身的真实录像做的功能演示视频，有两个版本：
 
-- **完整导览 `Tour`**（约 2 分钟）：开场 → 封面 → 四个真实数字 → 10 章，每章一张标题卡加一段真实操作，镜头推到每个按钮上，旁边写出它做什么：顶部栏、找地点、路线和巴士、筛选、地图工具、分析、行程规划、整理数据、外观和版面、快捷键 → 结尾。说明见总 README 的 7ze。
+- **完整导览 `Tour`**（2 分 25 秒）：开场 → 封面 → 四个真实数字 → 10 章，每章一张标题卡加一段真实操作，镜头推到每个按钮上，旁边写出它做什么：顶部栏、找地点、路线和巴士、筛选、地图工具、分析、行程规划、整理数据、外观和版面、快捷键 → 结尾。说明见总 README 的 7ze。
 - **15 秒试片 `TestCut`**：开场 → 封面 → 数字 → “Sort the data”。说明见总 README 的 7zd。
 
-录像时网站的 Cursor light（跟着鼠标的萤火虫光点）都先关掉；画面里的白色箭头是视频自己画的鼠标，位置来自录像时记下的真实鼠标路径。
+画面里的白色箭头是视频自己画的鼠标，位置来自录像时记下的真实鼠标路径。
 
 ## 做一遍
 
@@ -19,6 +19,7 @@ npm run record                  # 用 Edge 拍网站 -> raw/<片段>/（每帧 J
 npm run cut:tour                # 按 src/tour.json 排到节拍上 -> public/clips/tour-*.mp4 和 src/tour-clips.json
 npm run music:tour              # 合成配乐 -> public/audio/tour.wav
 npm run render:tour             # -> out/feature-tour.mp4（1920×1080，60 fps）
+npm run render:guide            # 网站上 How to use 用的版本：不加颗粒，再压成 30 fps -> ../public/media/how-to-use.mp4（Cloudflare 一个文件最多 25 MiB）
 # 15 秒试片
 npm run cut                     # 按 src/edit.json -> public/clips/*.mp4 和 src/clips.json
 npm run music                   # -> public/audio/test-cut.wav

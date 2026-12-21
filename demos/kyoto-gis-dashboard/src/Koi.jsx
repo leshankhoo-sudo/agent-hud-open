@@ -141,5 +141,5 @@ export default function Koi({ theme, scroller, paused = false }) {
   useEffect(() => { pond.current?.colors(); }, [theme]);
   useEffect(() => { pauser.current?.(); }, [paused]);
 
-  return <div className="koi-layer" ref={layer} aria-hidden="true"><canvas ref={ripCanvas} className="koi-ripples" /><i ref={mist} className="koi-mist" /></div>;
+  return <div className="koi-layer" ref={layer} aria-hidden="true"><canvas ref={ripCanvas} className="koi-ripples" /><i ref={mist} className="koi-mist"><b /><b /><b /></i></div>;
 }

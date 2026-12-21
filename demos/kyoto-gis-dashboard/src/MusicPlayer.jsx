@@ -109,6 +109,13 @@ export default function MusicPlayer() {
   };
   const act = useRef({});
   act.current = { play, toggle, setVol };
+  // the guide video (HowTo.jsx) has its own sound: music that is playing waits until the video closes
+  useEffect(() => {
+    let waiting = false;
+    const hush = (e) => { const s = live.current.state; if (e.detail && s === 'playing') { waiting = true; act.current.toggle(); } else if (!e.detail && waiting) { waiting = false; if (s === 'paused') act.current.play(); } };
+    window.addEventListener('kyoto:hush', hush);
+    return () => window.removeEventListener('kyoto:hush', hush);
+  }, []);
 
   // ---- drawing, audio features and pointer handling ----
   useEffect(() => {

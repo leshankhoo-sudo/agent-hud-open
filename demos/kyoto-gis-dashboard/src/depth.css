@@ -12,7 +12,7 @@
    parts below use none of them: resetting the variables there stops the restyle at that element instead
    of going through everything inside it (README 7zb; tests/e2e.mjs checks that every layer still moves). */
 .explore .ex-bg i, .explore .ex-card, .explore .ex-ctl, .explore .ex-place, .explore .ex-actions, .explore .season-drift,
-.story .scard, .features .ft-toggle, .features .ft-body, .outro .oc-turn,
+.story .scard, .features .ft-toggle, .features .ft-body, .outro .mate,
 .landing .ld-nav > ul, .landing .ld-brand, .landing .ld-btns { --mx: initial; --my: initial; --p: initial; }
 
 /* ----- page 1: video far, text near, petals nearest ----- */
@@ -119,11 +119,10 @@
 :root[data-theme='light'] .ex-bg { background: #ecebe8; }
 .ex-bgm { position: absolute; inset: 0; will-change: translate; translate: calc(var(--mx, 0) * -26px) calc(var(--my, 0) * -14px + var(--p, 0) * -5vh); }
 .explore .ex-headline { translate: calc(var(--mx, 0) * -9px) calc(var(--p, 0) * 2.4vh); }
-.explore .ex-stage-h { translate: calc(var(--mx, 0) * -4px) calc(var(--p, 0) * 1.2vh); }
 .explore .ex-deck { rotate: y calc(var(--mx, 0) * 3.2deg); translate: calc(var(--mx, 0) * -12px) calc(var(--my, 0) * -6px); }
 .explore .ex-bar { translate: calc(var(--mx, 0) * 8px) calc(var(--p, 0) * -1vh); }
 .explore .ex-pills, .explore .ex-dots { translate: calc(var(--mx, 0) * 4px) calc(var(--p, 0) * -.5vh); }
-@media (max-width: 900px) { .explore .ex-headline, .explore .ex-stage-h, .explore .ex-bar, .explore .ex-pills, .explore .ex-dots { translate: none; } }
+@media (max-width: 900px) { .explore .ex-headline, .explore .ex-bar, .explore .ex-pills, .explore .ex-dots { translate: none; } }
 
 /* ----- Features: the glow inside each panel sits further back than its text ----- */
 .features { perspective: 1500px; }
@@ -134,9 +133,8 @@
 /* ----- Closing: the four clips shift by different amounts, the card floats above them ----- */
 .outro { background: none; -webkit-mask-image: none; mask-image: none; }
 .outro .op canvas { translate: calc(var(--mx, 0) * (var(--i) - 1.5) * -7px) calc(var(--my, 0) * -5px); }
-.outro .outro-card { translate: calc(-50% + var(--mx, 0) * 16px) calc(-50% + var(--my, 0) * 9px); }
-@media (max-width: 760px) { .outro .outro-card { translate: none; } }   /* on a phone the card sits in the flow under the panels, not centred over them */
-.outro .op-t { translate: calc(var(--mx, 0) * 6px) 0; }
+.outro .mate-head { translate: calc(var(--mx, 0) * 6px) calc(var(--my, 0) * 3px); }
+.outro .mate-line { translate: calc(var(--mx, 0) * 12px) calc(var(--my, 0) * 6px); }
 :root[data-theme='light'] .outro .ist-credit { color: var(--mute); }
 
 /* ----- joins between sections: sharp, with their own space ----- */
@@ -197,7 +195,7 @@
 /* CSS animations rest while their section is off screen (App.jsx sets data-anim), while the trip planner covers
    the panel (the cards' turning border light), and the sort hint unless the dashboard is turned over */
 [data-anim='off'], [data-anim='off'] *, [data-anim='off'] *::before, [data-anim='off'] *::after, [data-anim='off']::before, [data-anim='off']::after { animation-play-state: paused !important; }
-.app.trip-open .right.panel .card::before, .app.trip-open .detail::before, .app.trip-open .detail::after { animation-play-state: paused !important; }   /* over :root #dashboard … */
+.app.trip-open .right.panel .card::after, .app.trip-open .right.panel .card.detail, .app.trip-open .card > .edge b, .app.trip-open .koi-mist b { animation-play-state: paused !important; }   /* over :root #dashboard … */
 /* everything the trip planner covers rests while it is shown (the top bar's sweep, the panel's lights) */
 .app.trip-shown > :not(.trip-root) *, .app.trip-shown > :not(.trip-root) *::before, .app.trip-shown > :not(.trip-root) *::after { animation-play-state: paused !important; }
 .app:not(.face-back) .sc-hint .dbl i { animation-play-state: paused; }
