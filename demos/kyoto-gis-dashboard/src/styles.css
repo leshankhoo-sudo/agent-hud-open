@@ -1362,7 +1362,8 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 .ld-copy > :nth-child(2) { animation-delay: .12s; } .ld-copy > :nth-child(3) { animation-delay: .24s; } .ld-copy > :nth-child(4) { animation-delay: .36s; } .ld-copy > :nth-child(5) { animation-delay: .48s; } .ld-copy > :nth-child(6) { animation-delay: .6s; }
 .ld-kicker { margin: 0 0 10px; font: 500 12px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: rgba(255, 255, 255, .8); }
 .ld-title { margin: 0 0 14px; font: 600 clamp(36px, 5.2vw, 68px)/1.04 var(--serif); letter-spacing: -.005em; }
-.ld-lead { margin: 0 0 20px; font-size: clamp(14px, 1.15vw, 16.5px); line-height: 1.6; color: rgba(255, 255, 255, .88); max-width: 46ch; }
+.ld-lead { margin: 0 0 10px; font: 400 clamp(17px, 1.45vw, 21px)/1.45 var(--serif); color: #fff; max-width: 25em; text-wrap: balance; }
+.ld-sub { margin: 0 0 24px; font-size: clamp(13.5px, 1.05vw, 15.5px); line-height: 1.6; color: rgba(255, 255, 255, .82); max-width: 44ch; text-wrap: pretty; }
 .ld-stats { display: flex; gap: clamp(16px, 2.6vw, 34px); margin: 0 0 24px; padding: 0; list-style: none; }
 .ld-stats li { display: grid; gap: 2px; }
 .ld-stats b { font: 600 clamp(22px, 2.4vw, 32px)/1 var(--serif); }
@@ -2459,3 +2460,66 @@ hr.mizuhiki { border: 0; height: 14px; margin: 14px auto 8px; width: 100%; max-w
 .lb-hint a { white-space: nowrap; }
 .lb-srcs summary { cursor: pointer; width: fit-content; }
 .lb-srcs ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+
+/* ---------- the flight along a route (RouteFlight.jsx, MapView.jsx; README 7zh) ---------- */
+/* the head of the line: a white dot with a ring that opens again and again */
+.route-head { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid var(--rc, #0f6f78); box-shadow: 0 3px 10px rgba(0, 0, 0, .35); pointer-events: none; }
+.route-head i { position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--rc, #0f6f78); animation: rfRing 1.5s cubic-bezier(.2, .7, .3, 1) infinite; }
+:root:not([data-theme='light']) .route-head { --rc: #2f9ea3; }
+@keyframes rfRing { from { transform: scale(.8); opacity: .9; } to { transform: scale(3); opacity: 0; } }
+.rf { --rc: #0f6f78; --rf-paper: 243, 238, 228; position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .5s var(--ez), visibility 0s .5s; }
+.rf.on { opacity: 1; visibility: visible; transition: opacity .5s var(--ez); }
+:root:not([data-theme='light']) .rf { --rc: #79d7da; --rf-paper: 12, 16, 18; }
+/* everything beside the flight holds still, so the map has the whole frame */
+:root[data-flight] #dashboard .right.panel, :root[data-flight] #dashboard .right.panel *, :root[data-flight] #dashboard .right.panel *::before, :root[data-flight] #dashboard .right.panel *::after { animation-play-state: paused !important; }
+:root[data-flight] #dashboard .right.panel .card, :root[data-flight] #dashboard .right.panel .phead { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.koi-layer { transition: opacity .5s var(--ez); }
+:root[data-flight] .koi-layer { opacity: .16; }   /* without the cards' blur the fish would sit behind the words */
+:root[data-flight] .map-tools.rail { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in srgb, var(--panel-solid) 95%, transparent); }
+/* the map's edges soften while it flies, so the eye stays on the road */
+.rf-edge { position: absolute; inset: 0; background: radial-gradient(118% 92% at 50% 58%, rgba(var(--rf-paper), 0) 54%, rgba(var(--rf-paper), .72) 84%, rgba(var(--rf-paper), .96) 100%); transition: opacity .9s var(--ez); }
+.rf.done .rf-edge { opacity: 0; }
+.rf-top, .rf-card { position: absolute; left: 50%; translate: -50% 0; width: min(500px, calc(100% - 150px)); border-radius: 16px; background: color-mix(in srgb, var(--panel-solid) 95%, transparent); border: 1px solid var(--line); box-shadow: 0 14px 34px rgba(0, 0, 0, .16); color: var(--ink); }
+:root:not([data-theme='light']) .rf-top, :root:not([data-theme='light']) .rf-card { box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+.rf-top { top: 16px; padding: 12px 22px 30px; }
+.rf-ends { display: flex; justify-content: space-between; gap: 24px; }
+.rf-ends p { margin: 0; min-width: 0; display: grid; }
+.rf-ends p + p { text-align: right; }
+.rf-ends b { font: 600 20px/1.25 var(--serif); color: var(--ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-ends p + p b { color: var(--rc); }
+.rf-ends small { font-size: 11.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-track { position: relative; height: 10px; margin: 10px 5px 0; }
+.rf-bar { position: absolute; left: 0; right: 0; top: 4px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden; }
+.rf-bar i { display: block; height: 100%; background: var(--rc); transform: scaleX(0); transform-origin: 0 50%; }
+.rf-st { position: absolute; top: 0; width: 0; }
+.rf-st i { position: absolute; left: -5px; top: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--panel-solid); border: 2px solid color-mix(in srgb, var(--ink) 30%, var(--panel-solid)); transition: background-color .3s, border-color .3s, transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.rf-st.street i { transform: scale(.72); }
+.rf-st.on i { background: var(--rc); border-color: var(--rc); }
+.rf-st.street.on i { transform: scale(.9); }
+.rf-st em { position: absolute; top: 14px; left: 0; translate: -50% 0; font: normal 11.5px/1.2 var(--sans); color: var(--ink-2); white-space: nowrap; transition: color .3s; }
+.rf-st.on em { color: var(--ink-strong); }
+.rf-card { bottom: 34px; display: flex; align-items: center; gap: 20px; padding: 11px 12px 11px 18px; pointer-events: auto; overflow: hidden; }
+.rf-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--rc); }
+.rf:not(.on) .rf-card { pointer-events: none; }
+.rf-now { flex: 1; min-width: 0; display: grid; animation: rfIn .42s var(--ez) both; }
+.rf-now small { font-size: 11.5px; color: var(--ink-2); }
+.rf-now b { font: 600 17px/1.3 var(--serif); color: var(--ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes rfIn { from { opacity: 0; filter: blur(5px); transform: translateY(7px); } }
+.rf-num { margin: 0; display: grid; justify-items: end; }
+.rf-num b { font: 600 16px/1.3 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink-strong); white-space: nowrap; }
+.rf-num span { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+.rf-num.share { min-width: 44px; }
+.rf-card .btn { flex: none; transition: opacity .25s; }
+.rf-card .btn:disabled { opacity: 0; }
+.rt-sum .rt-play { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 7px; margin-bottom: 4px; }
+.rf-line { display: none; }
+/* on a phone the map is small: one card, with the progress as a thin line along its foot */
+@media (max-width: 760px) {
+  .rf-top { display: none; }
+  .rf-card { top: 10px; bottom: auto; left: auto; right: 10px; translate: none; width: calc(100% - 76px); border-radius: 14px; gap: 12px; padding: 7px 8px 9px 14px; }
+  .rf-line { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--rc); transform: scaleX(0); transform-origin: 0 50%; }
+  .rf-num.share { display: none; }
+  .rf-now b { font-size: 15px; }
+  .maplibregl-ctrl-top-right { transition: opacity .3s; }
+  :root[data-flight] #dashboard .maplibregl-ctrl-top-right { opacity: 0; }
+}

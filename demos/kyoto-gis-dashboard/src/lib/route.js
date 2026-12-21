@@ -16,6 +16,28 @@ const MODE_KEY = 'kyoto-gis-route-mode';
 export const initialMode = () => { try { const v = localStorage.getItem(MODE_KEY); return MODES.some((m) => m.key === v) ? v : 'foot'; } catch { return 'foot'; } };
 export const rememberMode = (k) => { try { localStorage.setItem(MODE_KEY, k); } catch { /* not stored */ } };
 
+// The streets a route follows, as the service names them in its own steps (OpenStreetMap names): the longest
+// few, in travel order, with where each begins as a share of the route (0..1). Unnamed paths are left out, so a
+// route can have none. Names that would sit on top of each other or on the two ends are left out too.
+export function streetsOf(rt, { max = 3, gap = 0.17 } = {}) {
+  const total = rt?.distance || 0, runs = [];
+  let d = 0;
+  for (const leg of rt?.legs || []) for (const st of leg.steps || []) {
+    const name = String(st.name || '').trim(), len = st.distance || 0, last = runs[runs.length - 1];
+    if (name) { if (last && last.name === name && d - last.end < total * 0.02) last.end = d + len; else runs.push({ name, start: d, end: d + len }); }
+    d += len;
+  }
+  if (!total) return [];
+  const pick = [];
+  for (const r of [...runs].sort((a, b) => (b.end - b.start) - (a.end - a.start))) {
+    if (pick.length >= max || r.end - r.start < Math.max(60, total * 0.03)) break;
+    const at = Math.max(r.start / total, gap);   // a street joined right at the start is named a little further on
+    if (at > 1 - gap || at > r.end / total || pick.some((x) => x.name === r.name || Math.abs(x.at - at) < gap)) continue;
+    pick.push({ name: r.name, at });
+  }
+  return pick.sort((a, b) => a.at - b.at);
+}
+
 // Same result for the same request within a session (the service asks clients not to repeat requests).
 const cache = new Map();
 export async function fetchRoute(from, to, mode, signal) {
@@ -23,7 +45,7 @@ export async function fetchRoute(from, to, mode, signal) {
   const pts = `${from[0].toFixed(6)},${from[1].toFixed(6)};${to[0].toFixed(6)},${to[1].toFixed(6)}`;
   const key = `${m.key}|${pts}`;
   if (cache.has(key)) return cache.get(key);
-  const url = `https://${ROUTE_SERVICE.host}/${m.profile}/route/v1/driving/${pts}?overview=full&geometries=geojson&steps=false&alternatives=false`;
+  const url = `https://${ROUTE_SERVICE.host}/${m.profile}/route/v1/driving/${pts}?overview=full&geometries=geojson&steps=true&alternatives=false`;
   let r;
   try { r = await fetch(url, { signal }); } catch (e) {
     if (e.name === 'AbortError') throw e;
@@ -40,6 +62,7 @@ export async function fetchRoute(from, to, mode, signal) {
     coords, distance_m: rt.distance, duration_s: rt.duration, mode: m.key,
     // how far each end had to move to reach the road network the service routes on
     snap_m: (j.waypoints || []).map((w) => w.distance ?? null),
+    streets: streetsOf(rt),
   };
   cache.set(key, out);
   return out;

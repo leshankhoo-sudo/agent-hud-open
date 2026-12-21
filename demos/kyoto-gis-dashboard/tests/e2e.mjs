@@ -833,6 +833,7 @@ await rp.waitForFunction(() => window.__kyotoMap && window.__kyotoMap.getLayer('
 await rp.evaluate(() => document.getElementById('dashboard').scrollIntoView());
 await rp.waitForTimeout(4000);
 const y_lay = () => rp.evaluate(() => { const m = window.__kyotoMap; const c = document.querySelector('.center').getBoundingClientRect(); const r = document.querySelector('aside.right').getBoundingClientRect(); return { map: Math.round(c.width), panel: Math.round(r.width), canvas: Math.round(m.getCanvas().getBoundingClientRect().width), center: m.getCenter().toArray().map((v) => +v.toFixed(5)).join(), z: +m.getZoom().toFixed(3) }; });
+await rp.waitForFunction(() => !window.__kyotoMap.isMoving(), null, { timeout: 10000 }).catch(() => {});   // the opening view has settled
 const y_l0 = await y_lay();
 const y_darkBg = await rp.evaluate(() => [getComputedStyle(document.getElementById('dashboard')).backgroundColor, getComputedStyle(document.querySelector('.right .card')).backgroundColor, getComputedStyle(document.querySelector('.right .card')).boxShadow.includes('rgba(121, 215, 218')]);
 check('dark theme: charcoal page (#101416) and glass cards in a slightly lighter charcoal tint, cards do not glow', y_darkBg[0] === 'rgb(16, 20, 22)' && /^rgba\(20, 27, 32, 0\.5\d*\)$/.test(y_darkBg[1]) && !y_darkBg[2], JSON.stringify(y_darkBg));
@@ -935,11 +936,26 @@ const y_routeReqs = [];
 rp.on('request', (r) => { if (r.url().includes('routing.openstreetmap.de')) y_routeReqs.push(r.url()); });
 await exploreTab(rp); await rp.locator('#q').fill('A00560'); await rp.locator('.results button').first().click();
 await rp.waitForFunction(() => /Route distance|routing service|could not/i.test(document.querySelector('.route-card')?.innerText || ''), null, { timeout: 25000 });
-await rp.waitForTimeout(8500);
+// the flight along the new route: tilted, the head on the map, both ends named, everything beside it holding still
+await rp.waitForSelector('.route-head', { timeout: 15000 }).catch(() => {});
+await rp.waitForTimeout(2600);
+const y_fl = await rp.evaluate(() => { const m = window.__kyotoMap, q = (x) => document.querySelector(x); return { pitch: m.getPitch(), on: !!q('.rf.on'), ends: q('.rf-ends')?.textContent || '', stage: q('.rf-now')?.textContent || '', km: q('.rf-num b')?.textContent || '', hold: 'flight' in document.documentElement.dataset, tag: !!q('.route-tag') }; });
+await rp.screenshot({ path: `${out}/28f-route-flight.png` });
+await rp.waitForSelector('.route-tag', { timeout: 20000 }).catch(() => {});
+await rp.waitForTimeout(900);
+const y_fd = await rp.evaluate(() => ({ done: !!document.querySelector('.rf.done'), head: !!document.querySelector('.route-head'), hold: 'flight' in document.documentElement.dataset, b3: !!window.__kyotoMap.getLayer('bm-building-3d'), again: !!document.querySelector('.rt-play') }));
 const y_rc1 = await rp.locator('.route-card').innerText();
 const y_rmap = await rp.evaluate(() => { const m = window.__kyotoMap; const f = m.querySourceFeatures('route')[0]; return { n: f?.geometry.coordinates.length || (f ? 1 : 0), ends: [...new Set(m.querySourceFeatures('route-ends').map((x) => x.properties.kind))].sort().join(), tag: document.querySelector('.route-tag')?.innerText.replace(/\n/g, ' '), g: JSON.stringify(m.getPaintProperty('route-line', 'line-gradient') || null).includes('step'), col: m.getPaintProperty('route-line', 'line-color'), pitch: m.getPitch(), callout: !!document.querySelector('.sel-callout') }; });
 const y_live = y_rc1.includes('Route distance');
 check('route: real service result — start and end named, mode, estimated travel time and route distance from the service, line drawn with both ends and a time tag', y_live ? (y_rc1.includes('京都') && y_rc1.includes('清水寺') && /\d+ min/.test(y_rc1) && /\d[\d.]* (km|m)/.test(y_rc1) && y_rc1.includes('Not a live ETA') && y_rmap.n > 10 && y_rmap.ends === 'end,start' && /min/.test(y_rmap.tag || '') && !y_rmap.g) : y_rc1.includes('No route is drawn'), JSON.stringify({ y_live, y_rmap, y_rc1: y_rc1.replace(/\n/g, ' / ').slice(0, 260), reqs: y_routeReqs.length }));
+check('route flight: two chosen points are joined by a tilted flight along the route, both ends named and the distance so far counted from the service\'s own line; it ends flat, with the 3D buildings gone and a way to watch it again', !y_live || (y_fl.pitch > 25 && y_fl.on && /京都/.test(y_fl.ends) && /清水寺/.test(y_fl.ends) && /\d/.test(y_fl.km) && y_fl.hold && !y_fl.tag && y_fd.done && !y_fd.head && !y_fd.hold && !y_fd.b3 && y_fd.again), JSON.stringify({ y_fl, y_fd }));
+if (y_live) {
+  await rp.locator('.rt-play').click(); await rp.waitForTimeout(1500);
+  const f1 = await rp.evaluate(() => ({ on: 'flight' in document.documentElement.dataset, pitch: window.__kyotoMap.getPitch() }));
+  await rp.locator('.rf-card .btn', { hasText: 'Skip' }).click(); await rp.waitForSelector('.route-tag', { timeout: 6000 }).catch(() => {}); await rp.waitForTimeout(500);
+  const f2 = await rp.evaluate(() => ({ on: 'flight' in document.documentElement.dataset, pitch: window.__kyotoMap.getPitch(), tag: !!document.querySelector('.route-tag') }));
+  check('route flight: "Fly along the route" plays it again, and Skip goes straight to the finished route, flat', f1.on && f1.pitch > 5 && !f2.on && f2.pitch === 0 && f2.tag, JSON.stringify({ f1, f2 }));
+}
 check('route: plain view stays top-down; no photo callout covers the route', y_rmap.pitch === 0 && !y_rmap.callout, JSON.stringify(y_rmap));
 check('route: no transit mode is offered; the card says why', (await rp.getByRole('button', { name: /^Transit/ }).count()) === 0 && (await rp.locator('.route-card .rt-transit').textContent()).includes('no timetable'));
 await rp.screenshot({ path: `${out}/28-route-dark.png` });
@@ -970,7 +986,7 @@ check('route card: a place in Kyoto City (Ginkaku-ji) has no local-bus line (the
 // cinematic: real tilt (MapLibre pitch), remembered; Top-down returns to 2D
 await rp.locator('.map-tools .cine:not(.d3t)').click();
 await exploreTab(rp); await rp.locator('#q').fill('A00182'); await rp.locator('.results button').first().click();
-await rp.waitForTimeout(7000);
+await rp.waitForTimeout(2000); await rp.waitForSelector('.route-tag', { timeout: 20000 }).catch(() => {}); await rp.waitForTimeout(900);
 const y_cine = await rp.evaluate(() => ({ pitch: window.__kyotoMap.getPitch(), bearing: window.__kyotoMap.getBearing(), saved: localStorage.getItem('kyoto-gis-cinematic') }));
 check('Cinematic view: the camera tilts after framing the route (real pitch, no CSS transform); the choice is remembered', y_cine.pitch > 30 && y_cine.saved === '1', JSON.stringify(y_cine));
 await rp.screenshot({ path: `${out}/29-cinematic.png` });
@@ -1437,14 +1453,25 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await tp.waitForTimeout(1600);
   const e0 = await tp.evaluate(() => ({
     hidden: getComputedStyle(document.querySelector('#dashboard > .top')).visibility, photo: document.querySelector('.tp-scene').classList.contains('photo'),
-    pinned: document.querySelectorAll('.ema.pinned').length, add: document.querySelectorAll('.ema.add').length, hint: !!document.querySelector('.tp-hint'),
+    hang: document.querySelectorAll('.tp-rack .ema.hang').length, stub: document.querySelector('.tk-stub')?.textContent || '', first: document.querySelector('.tk-date input')?.value, add: document.querySelectorAll('.ema.add').length, hint: !!document.querySelector('.tp-hint'),
     sub: document.querySelector('.tp-feat h3').textContent, cards: [...document.querySelectorAll('.tp-worth .pc')].map((c) => !!c.querySelector('.im').style.backgroundImage), title: document.querySelector('.tp-worth h4').textContent,
     rail: [...document.querySelectorAll('.tp-nav .tn-i[data-k]')].map((b) => b.dataset.k), folded: !document.querySelector('.trip').classList.contains('nav-open'), dock: [...document.querySelectorAll('.tp-dock button')].map((b) => b.textContent.trim()), support: getComputedStyle(document.querySelector('.tp-support')).visibility, house: !!document.querySelector('.ah-house'),
   }));
   await tp.screenshot({ path: `${out}/20-trip-empty.png` });
-  check('trip: "Plan your trip" in the panel switches the whole dashboard behind shoji doors; not planned yet, the ema are pinned on the board with a hint', doors && e0.hidden === 'hidden' && !e0.photo && e0.pinned === 4 && e0.add === 1 && e0.hint && e0.sub === 'Not planned yet', JSON.stringify(e0));
-  check('trip: the sidebar (folded at first) has Search, Trip, Agenda, Trip map, Gallery, Plan notes, Help, Ask the atlas, Dashboard; dock is Play day, hours, +, Best order, Export; the atlas house at the bottom left in place of Support; popular places have photos', JSON.stringify(e0.rail) === JSON.stringify(['search', 'trip', 'agenda', 'map', 'gallery', 'notes', 'help', 'ask', 'back']) && e0.folded && e0.dock.length === 5 && /Play day/.test(e0.dock[0]) && /Best order/.test(e0.dock[3]) && /Export/.test(e0.dock[4]) && e0.support === 'hidden' && e0.house && e0.cards.length === 4 && e0.cards.every(Boolean) && /Popular in/.test(e0.title), JSON.stringify(e0));
+  check('trip: "Plan your trip" in the panel switches the whole dashboard behind shoji doors; not planned yet, a ticket with the days until it starts and its dates, the days hang in a row as ema, and a notice on the board says how to begin', doors && e0.hidden === 'hidden' && !e0.photo && e0.hang === 4 && /Departs in/.test(e0.stub) && /Depart/.test(e0.stub) && /Return/.test(e0.stub) && /^\d{4}-\d\d-\d\d$/.test(e0.first || '') && e0.add === 1 && e0.hint && e0.sub === 'Not planned yet', JSON.stringify(e0));
+  check('trip: the sidebar (folded at first) has Search, Trip, Itinerary, Gallery, Plan notes, Help, Ask the atlas, Dashboard; dock is Play day, hours, +, Best order, Export; the atlas house at the bottom left in place of Support; popular places have photos', JSON.stringify(e0.rail) === JSON.stringify(['search', 'trip', 'plan', 'gallery', 'notes', 'help', 'ask', 'back']) && e0.folded && e0.dock.length === 5 && /Play day/.test(e0.dock[0]) && /Best order/.test(e0.dock[3]) && /Export/.test(e0.dock[4]) && e0.support === 'hidden' && e0.house && e0.cards.length === 4 && e0.cards.every(Boolean) && /Popular in/.test(e0.title), JSON.stringify(e0));
 
+  // the ticket's Depart date moves the whole trip; the count and the scene's season follow it
+  {
+    const was = await tp.locator('.tk-date input').inputValue(), plus = (n) => { const d = new Date(was + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    await tp.locator('.tk-date input').fill(plus(-20)); await tp.waitForTimeout(700);
+    const past = await tp.evaluate(() => ({ stub: document.querySelector('.tk-count').textContent, lbl: document.querySelector('.tk .lbl').textContent, stamp: !!document.querySelector('.tk-stamp'), re: document.querySelector('.tk-re')?.textContent }));
+    await tp.locator('.tk-date input').fill(plus(-2)); await tp.waitForTimeout(500);
+    const on = await tp.evaluate(() => ({ stub: document.querySelector('.tk-count').textContent, lbl: document.querySelector('.tk .lbl').textContent }));
+    await tp.locator('.tk-date input').fill(was); await tp.waitForTimeout(500);
+    const s0 = await store();
+    check('trip: the ticket\'s Depart date moves every day; a trip that has ended says so, with a way to set new dates, and one under way says which day it is', /Ended/.test(past.stub) && /ago/.test(past.stub) && past.lbl === 'Past trip' && past.stamp && past.re === 'Set new dates' && /day/.test(on.stub) && on.lbl === 'On now' && s0.days[0].date === was && s0.days[2].date === plus(2), JSON.stringify({ was, past, on }));
+  }
   // an ema opens its day's strip (a thread runs from the ema, the trip card steps aside); the "+" ema adds a day
   await tp.locator('.ema.add').click();
   await tp.locator('.ema[data-day="0"]').click();
@@ -1556,12 +1583,12 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   // a transition is over when the page no longer marks one (html[data-vt])
   const settled = () => tp.waitForFunction(() => !document.documentElement.dataset.vt, null, { timeout: 5000 }).catch(() => {});
   const nv0 = await navAt();
-  await tp.locator('.tn-i[data-k="agenda"]').hover(); await tp.waitForTimeout(500);   // hover() brings it into view first
-  const hov = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), t = document.querySelector('.tn-tip'), b = document.querySelector('.tn-i[data-k="agenda"]').getBoundingClientRect(), r = t.getBoundingClientRect();
+  await tp.locator('.tn-i[data-k="plan"]').hover(); await tp.waitForTimeout(500);   // hover() brings it into view first
+  const hov = await tp.evaluate(() => { const nav = document.querySelector('.tp-nav'), t = document.querySelector('.tn-tip'), b = document.querySelector('.tn-i[data-k="plan"]').getBoundingClientRect(), r = t.getBoundingClientRect();
     return { w: Math.round(nav.getBoundingClientRect().width), tip: t.classList.contains('on') ? t.textContent : '', beside: r.left > b.right && Math.abs(r.top + r.height / 2 - (b.top + b.height / 2)) < 4, feat: Math.round(document.querySelector('.tp-feat')?.getBoundingClientRect().left ?? -1) }; });
   // clicking through the views never folds or unfolds it (it used to, as the change of view covers the page for a moment)
   const navW = new Set();
-  for (const k of ['agenda', 'trip']) {
+  for (const k of ['plan', 'trip']) {
     await tp.locator(`.tn-i[data-k="${k}"]`).click();
     for (let n = 0; n < 8; n++) { navW.add(await tp.evaluate(() => Math.round(document.querySelector('.tp-nav').getBoundingClientRect().width))); await tp.waitForTimeout(70); }
     await settled();
@@ -1573,7 +1600,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const typed = await tp.evaluate(() => document.querySelector('.tn-search .lb').textContent);
   check('trip sidebar: folded, a rail of icons with the pill as a circle on Trip; hovering an icon shows its name in a bubble beside it and nothing changes size; clicking through the views never folds or unfolds it; its button opens it (the trip card moves aside, the names and a typing search hint come in, the pill becomes a capsule under Trip) and that is remembered',
     !nv0.open && nv0.rail === '84px' && nv0.on === 'trip' && nv0.pillOn && nv0.pillW <= 48 && nv0.fold === 'false'
-    && hov.tip === 'Agenda' && hov.beside && hov.w < 80 && hov.feat === nv0.feat && navW.size === 1 && [...navW][0] < 80 && tipOff
+    && hov.tip === 'Itinerary' && hov.beside && hov.w < 80 && hov.feat === nv0.feat && navW.size === 1 && [...navW][0] < 80 && tipOff
     && nv1.open && nv1.rail === '248px' && nv1.feat > nv0.feat + 100 && nv1.on === 'trip' && nv1.pillOn && nv1.pillW > 150 && nv1.label === 1 && nv1.kept === '1' && nv1.fold === 'true' && /^(Search places…|[A-Z][\w -]*)$/.test(typed),
     JSON.stringify({ nv0, hov, navW: [...navW], tipOff, nv1, typed }));
   // Search in the sidebar (or the / key) opens the search panel, its field ready and the places listed
@@ -1666,9 +1693,11 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
     const e2 = await gst();
     check('gallery: Esc steps back from the picture into the corridor and closes its card, in one step (the planner stays on the gallery)', !e2.card && !e2.looking && !e2.on && e2.gal, JSON.stringify({ e2: [e2.card, e2.looking, e2.tf] }));
     // the route: a click on its last dot walks there
+    await tp.evaluate(() => document.getElementById('dashboard').scrollIntoView({ behavior: 'instant' })); await tp.waitForTimeout(300);   // Playwright's own clicks can scroll the page; this one is by coordinates
     const rb = await tp.locator('.gal-ui.route svg').boundingBox(), c0 = (await gst()).cnt;
     const lastDot = await tp.evaluate(() => { const d = [...document.querySelectorAll('.gal-ui.route .rd')].pop().getBoundingClientRect(); return { x: d.left + d.width / 2, y: d.top + d.height / 2 }; });
     await tp.mouse.click(lastDot.x, lastDot.y); await tp.waitForTimeout(2600);
+    for (let i = 0; i < 20 && (await gst()).cnt !== '78 / 78'; i++) await tp.waitForTimeout(400);   // a busy computer walks slower
     const c1 = (await gst()).cnt, seen = await tp.evaluate(() => document.querySelectorAll('.gal-ui.route .rd.seen').length);
     check('gallery: a click on the route walks to that picture (the last one), and the dots walked past are filled', c1 === '78 / 78' && c0 !== c1 && seen === 78 && rb.width > 100, JSON.stringify({ c0, c1, seen }));
     // the rooms: a list of all eleven; choosing one closes a curtain in its colour, and it opens on the new room
@@ -1710,20 +1739,36 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   }
 
   // the other views, Support, and back to the GIS dashboard
-  await tp.locator('.tn-i[data-k="agenda"]').click(); await settled(); await tp.waitForTimeout(400);
+  await tp.locator('.tn-i[data-k="plan"]').click(); await settled(); await tp.waitForTimeout(400);
   const nvA = await navAt();
-  const ag = await tp.evaluate(() => document.querySelectorAll('.tp-agenda .col').length);
-  await tp.locator('.tn-i[data-k="map"]').click(); await tp.waitForTimeout(2500);
-  const fm = await tp.evaluate(() => ({ map: !!document.querySelector('.tp-full .tp-map canvas'), keys: document.querySelectorAll('.tp-daykey span').length }));
+  // the itinerary: every day at a glance, the map and the hours; then one day, edited in place
+  await tp.waitForTimeout(2200);
+  const ag = await tp.evaluate(() => ({ days: document.querySelectorAll('.pl-all section').length, tabs: document.querySelectorAll('.pl-t:not(.all):not(.add)').length, on: document.querySelector('.pl-t.on')?.textContent, rows: document.querySelectorAll('.pl-all li').length, map: !!document.querySelector('.pl-map .tp-map canvas'), dots: document.querySelectorAll('.pl-map .tp-mk.dot:not(.start)').length, hours: document.querySelectorAll('.rl-row').length, blocks: document.querySelectorAll('.rl-s').length, side: !!document.querySelector('.tp-side'), h: document.querySelector('.tp-head').textContent }));
+  await tp.screenshot({ path: `${out}/24-itinerary.png` });
+  const planDays = (await store()).days;
+  await tp.locator('.pl-all li button').first().click(); await tp.waitForTimeout(1100);
+  const at = () => tp.evaluate(() => ({ day: document.querySelector('.pl-day')?.getAttribute('aria-label'), open: document.querySelector('.pl-day .ds-row.open')?.dataset.si, edit: !!document.querySelector('.pl-day .ds-edit input[type=time]'), mk: document.querySelector('.pl-map .tp-mk.on .nm')?.textContent, hour: document.querySelector('.rl-s.on')?.textContent, photos: document.querySelectorAll('.pl-map .tp-mk .im').length }));
+  const p1 = await at();
+  await tp.locator('.rl-s').nth(1).click(); await tp.waitForTimeout(900);
+  const p2 = await at();
+  await tp.evaluate(() => [...document.querySelectorAll('.pl-map .tp-mk.can')].find((x) => /place 3/.test(x.getAttribute('aria-label'))).click()); await tp.waitForTimeout(900);
+  const p3 = await at();
+  await tp.screenshot({ path: `${out}/24-itinerary-day.png` });
+  const w0 = await tp.evaluate(() => document.querySelector('.pl-map').offsetWidth);
+  await tp.locator('.pl-fold').click(); await tp.waitForTimeout(700);
+  const w1 = await tp.evaluate(() => ({ w: document.querySelector('.pl-map').offsetWidth, list: document.querySelector('.pl-list').offsetWidth, cv: document.querySelector('.pl-map canvas').clientWidth }));
+  await tp.locator('.pl-fold').click(); await tp.waitForTimeout(500);
+  check('trip: Itinerary puts every day (as tabs and as a list), the map with a numbered dot per place and the hours of each day in one view', ag.days === 4 && ag.tabs === 4 && /^All/.test(ag.on || '') && ag.rows === planDays.reduce((n, x) => n + x.stops.length, 0) && ag.map && ag.dots === ag.rows && ag.hours === 4 && ag.blocks >= 2 && !ag.side && /places/.test(ag.h), JSON.stringify(ag));
+  check('trip: a place clicked in the list, on the hours or on the map opens its day with that place\'s stay and arrival to edit, and is marked in all three; the list folds away to give the map the room', /Day 1/.test(p1.day || '') && p1.open === '0' && p1.edit && /^1\. /.test(p1.mk || '') && p1.photos >= 3 && p2.open === '1' && /^2\. /.test(p2.mk || '') && p3.open === '2' && /^3\. /.test(p3.mk || '') && w1.w > w0 + 300 && w1.list === 0 && w1.cv === w1.w, JSON.stringify({ p1, p2, p3, w0, w1 }));
   await tp.locator('.tn-i[data-k="trip"]').click(); await tp.waitForTimeout(700);
   await tp.locator('.tn-fold').click(); await settled(); await tp.waitForTimeout(400);
   const nvF = await navAt();
-  check('trip sidebar: choosing Agenda slides the pill to it; folding again brings the rail back (and is remembered)', nvA.on === 'agenda' && nvA.pillOn && !nvF.open && nvF.rail === '84px' && nvF.kept === '0' && nvF.on === 'trip' && nvF.pillOn, JSON.stringify({ nvA, nvF }));
+  check('trip sidebar: choosing Itinerary slides the pill to it; folding again brings the rail back (and is remembered)', nvA.on === 'plan' && nvA.pillOn && !nvF.open && nvF.rail === '84px' && nvF.kept === '0' && nvF.on === 'trip' && nvF.pillOn, JSON.stringify({ nvA, nvF }));
   await tp.evaluate(() => dispatchEvent(new CustomEvent('kyoto-trip-help')));   // the chat's "How the trip planner works" link
   await tp.waitForSelector('.tp-sheet.help', { timeout: 5000 });
   const hp = await tp.evaluate(() => document.querySelector('.tp-sheet.help')?.textContent || '');
   await tp.locator('.tp-sheet .x').click();
-  check('trip: Agenda lists every day, Trip map shows them all, the planner help (now opened from the chat) explains the sources and that the plan stays in the browser', ag === 4 && fm.map && fm.keys === 4 && /does not time a bus ride/.test(hp) && /saved in this browser only/.test(hp) && /AI-generated illustration/.test(hp), JSON.stringify({ ag, fm }));
+  check('trip: the planner help (now opened from the chat) explains the sources and that the plan stays in the browser', /does not time a bus ride/.test(hp) && /saved in this browser only/.test(hp) && /AI-generated illustration/.test(hp), hp.slice(0, 200));
   await tp.locator('.tn-i[data-k="back"]').click();
   await tp.waitForFunction(() => !document.querySelector('.trip'), null, { timeout: 5000 }).catch(() => {});
   const back = await tp.evaluate(() => ({ trip: !!document.querySelector('.trip'), top: getComputedStyle(document.querySelector('#dashboard > .top')).visibility }));
@@ -1754,7 +1799,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
       await sp2.goto(url); await sp2.waitForSelector('.plan-entry', { timeout: 60000, state: 'attached' });
       await sp2.evaluate(() => { document.getElementById('dashboard').scrollIntoView(); document.querySelector('.plan-entry').click(); });
       await sp2.waitForSelector('.tp-illus', { timeout: 10000 }); await sp2.waitForTimeout(1500);
-      sc.push(await sp2.evaluate(() => { const im = document.querySelector('.tp-illus'), em = [...document.querySelectorAll('.ema.pinned')].map((e) => e.getBoundingClientRect()), sr = document.querySelector('.tp-scene').getBoundingClientRect(); return { scene: im.dataset.scene, ok: im.complete && im.naturalWidth > 0, inside: em.length === 3 && em.every((r) => r.left > sr.left && r.right < sr.right && r.top > sr.top && r.bottom < sr.bottom) }; }));
+      sc.push(await sp2.evaluate(() => { const im = document.querySelector('.tp-illus'), em = [...document.querySelectorAll('.tp-rack .ema')].map((e) => e.getBoundingClientRect()), sr = document.querySelector('.tp-scene').getBoundingClientRect(); return { scene: im.dataset.scene, ok: im.complete && im.naturalWidth > 0, inside: em.length === 3 && em.every((r) => r.left > sr.left && r.right < sr.right && r.top > sr.top && r.bottom < sr.bottom) }; }));
       sc[sc.length - 1].want = want;
       await sp2.close();
     }
@@ -1767,7 +1812,7 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
       sc.push({ scene: await sp3.evaluate(() => document.querySelector('.tp-illus').dataset.scene), want: 'spring-day', ok: true, inside: true, note: 'November trip, spring picked on the site' });
       await sp3.close();
     }
-    check('trip: the scene follows the planned day\'s season (or the season picked on the site) and the light or dark theme, and the ema stay on its board', sc.every((x) => x.scene === x.want && x.ok && x.inside), JSON.stringify(sc));
+    check('trip: the scene follows the planned day\'s season (or the season picked on the site) and the light or dark theme, and the ema hang inside it', sc.every((x) => x.scene === x.want && x.ok && x.inside), JSON.stringify(sc));
   }
 
   // phone: the trip dashboard stacks, no sideways scroll, the dock stays on screen
@@ -1778,7 +1823,12 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await pp2.waitForSelector('.trip', { timeout: 10000 }); await pp2.waitForTimeout(1500);
   const ph = await pp2.evaluate(() => { const t = document.querySelector('.trip'), dk = document.querySelector('.tp-dock').getBoundingClientRect(); const em = [...document.querySelectorAll('.ema')].map((e) => e.getBoundingClientRect()); return { sw: t.scrollWidth, cw: t.clientWidth, dock: dk.bottom <= innerHeight && dk.top > innerHeight - 120, emaIn: em.every((r) => r.left >= 0 && r.right <= innerWidth) }; });
   await pp2.screenshot({ path: `${out}/23-trip-phone.png` });
-  check('trip, phone: one column, no sideways scroll, the dock stays at the bottom, the ema on the board are on screen', ph.sw <= ph.cw + 1 && ph.dock && ph.emaIn, JSON.stringify(ph));
+  const ib = await pp2.locator('.tn-i[data-k="plan"]').boundingBox();
+  await pp2.touchscreen.tap(ib.x + ib.width / 2, ib.y + ib.height / 2); await pp2.waitForTimeout(1600);
+  const pi = await pp2.evaluate(() => { const t = document.querySelector('.trip'), y = (q) => document.querySelector(q)?.getBoundingClientRect().top ?? -1; return { sw: t.scrollWidth, cw: t.clientWidth, days: y('.pl-days'), map: y('.pl-map .tp-map'), list: y('.pl-all') }; });
+  await pp2.screenshot({ path: `${out}/23i-itinerary-phone.png` });
+  check('trip, phone: the itinerary stacks the days, the map and the list, with no sideways scroll', pi.sw <= pi.cw + 1 && pi.days > 0 && pi.map > pi.days && pi.list > pi.map, JSON.stringify(pi));
+  check('trip, phone: one column, no sideways scroll, the dock stays at the bottom, the ema are on screen', ph.sw <= ph.cw + 1 && ph.dock && ph.emaIn, JSON.stringify(ph));
   // the gallery on a phone: a row of pictures to swipe; a picture opens its card as a sheet from the bottom
   const gb = await pp2.locator('.tn-i[data-k="gallery"]').boundingBox();
   await pp2.touchscreen.tap(gb.x + gb.width / 2, gb.y + gb.height / 2); await pp2.waitForTimeout(1800);
@@ -1857,10 +1907,10 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const pet = { seen: await petSeen };
   check('house: stroking her head makes her smile and hearts rise', pet.seen, JSON.stringify(pet));
   // close the chat: she walks home and the doors close
+  await hp.evaluate(() => { window.__walked = false; const f = () => { if (document.querySelector('.ah-girl.returning')) window.__walked = true; else requestAnimationFrame(f); }; f(); });   // watched all the way, not at one moment
   await hp.locator('.as-h [aria-label="Close the assistant"]').click();
-  await hp.waitForTimeout(400);
-  const walking = await hp.evaluate(() => document.querySelector('.ah-girl')?.classList.contains('returning') || false);
-  await hp.waitForTimeout(1600);
+  await hp.waitForTimeout(2000);
+  const walking = await hp.evaluate(() => window.__walked);
   const home = await hp.evaluate(() => ({ girl: !!document.querySelector('.ah-girl'), open: document.querySelector('.ah-svg').classList.contains('open') }));
   check('house: closing the chat sends her walking home and the doors close', walking && !home.girl && !home.open, JSON.stringify({ walking, home }));
   // the season dresses her and the branch; Enter on the house knocks too
@@ -2081,7 +2131,9 @@ const lookAt = async (pg, sel) => {
   const trip0 = await lookAt(tpg, '.trip .maplibregl-map');
   let crashed = true; try { await (await tb.newBrowserCDPSession()).send('Browser.crashGpuProcess'); } catch (e) { crashed = String(e.message).split('\n')[0]; }
   await tpg.waitForTimeout(5000);
-  const trip1 = await lookAt(tpg, '.trip .maplibregl-map'), note = await tpg.evaluate(() => !!document.querySelector('.trip .gl-lost'));
+  let trip1 = await lookAt(tpg, '.trip .maplibregl-map');   // back after about 3 s on a quiet computer; a busy one gets longer
+  for (let i = 0; i < 5 && !(trip1.cols >= trip0.cols * 0.9 && trip1.sd >= trip0.sd * 0.95); i++) { await tpg.waitForTimeout(2000); trip1 = await lookAt(tpg, '.trip .maplibregl-map'); }
+  const note = await tpg.evaluate(() => !!document.querySelector('.trip .gl-lost'));
   check("graphics reset: the trip planner's map comes back with its roads, water and background, not only its points",
     crashed === true && !note && trip1.cols >= trip0.cols * 0.9 && trip1.sd >= trip0.sd * 0.95 && tErr.length === 0, JSON.stringify({ crashed, note, trip0, trip1, errors: tErr }));
   await tb.close();

@@ -15,7 +15,7 @@ export const MAP_THEME = {
     // municipal boundaries drawn by "Show coverage": thin white line, faint white glow
     coverage: { line: '#f2f6f7', glow: '#ffffff', glowOp: 0.16, fill: '#ffffff', fillOp: 0.03 },
     // point-to-point route: bright thin core, wide faint glow
-    route: { core: '#e6fbfb', glow: '#79d7da', start: '#79d7da', end: '#f2f6f7' },
+    route: { core: '#e6fbfb', glow: '#79d7da', start: '#79d7da', end: '#f2f6f7', casing: '#0b1417' },
     walk: { bus: '#6fd3ff', rail: '#f2c86b' },
     busLine: '#7df0b4', busPale: '#7df0b4', landmark: '#ff6348',
     kde: ['#27255f', '#433da6', '#6c61e6', '#9e92ff', '#d2c9ff', '#fff1c2'],
@@ -27,7 +27,7 @@ export const MAP_THEME = {
       raster: { 'raster-brightness-min': 1, 'raster-brightness-max': 0.05, 'raster-saturation': -0.9, 'raster-contrast': 0.16, 'raster-hue-rotate': 230 },
       landuse: '#111618', wood: '#0f1817', grass: '#121c1b', coverOp: 0.8, park: '#162624', parkOp: 0.5,
       ocean: '#0a0e10', water: '#1a3138', waterOp: 0.9, waterway: '#2f5964', riverOp: 0.6, streamOp: 0.35,
-      building: '#182023', roadMinor: '#9fb0b7', roadMinorOp: 0.12, road: '#a3b1b8', roadOp: [0.26, 0.1, 0.34, 0.2],
+      building: '#182023', building3d: '#26343b', roadMinor: '#9fb0b7', roadMinorOp: 0.12, road: '#a3b1b8', roadOp: [0.26, 0.1, 0.34, 0.2],
       rail: '#c9d3d7', railOp: 0.35, label: '#dfe7ea', labelOp: 0.78, halo: '#0a0d0f',
     },
   },
@@ -41,7 +41,7 @@ export const MAP_THEME = {
     muni: '#9c8873', pilot: '#a8721a',
     // municipal boundaries in the light theme: dark ink line, no glow (the study area keeps its brown)
     coverage: { line: '#2f2924', glow: '#2f2924', glowOp: 0.08, fill: '#5a4f45', fillOp: 0.04 },
-    route: { core: '#0f6f78', glow: '#2aa3a9', start: '#0f6f78', end: '#2f2924' },
+    route: { core: '#0f6f78', glow: '#2aa3a9', start: '#0f6f78', end: '#2f2924', casing: '#fffdf8' },
     walk: { bus: '#1f78c8', rail: '#b0721c' },
     busLine: '#0c8f5c', busPale: '#0c8f5c', landmark: '#de4a33',
     kde: ['#f6dfb8', '#f2c084', '#ec9b5a', '#dd6f3f', '#bf4630', '#8c2622'],
@@ -52,7 +52,7 @@ export const MAP_THEME = {
       raster: { 'raster-saturation': -0.4, 'raster-contrast': -0.04, 'raster-brightness-min': 0.06 },
       landuse: '#ebe4d6', wood: '#dce3cc', grass: '#e2e8d2', coverOp: 0.9, park: '#cddbbb', parkOp: 0.8,
       ocean: '#c7d9dc', water: '#b3cfd6', waterOp: 1, waterway: '#98bdc6', riverOp: 0.9, streamOp: 0.7,
-      building: '#dfd6c5', roadMinor: '#b8a995', roadMinorOp: 0.55, road: '#a59079', roadOp: [0.6, 0.4, 0.85, 0.6],
+      building: '#dfd6c5', building3d: '#ebe3d4', roadMinor: '#b8a995', roadMinorOp: 0.55, road: '#a59079', roadOp: [0.6, 0.4, 0.85, 0.6],
       rail: '#7b7067', railOp: 0.7, label: '#4a3f36', labelOp: 0.92, halo: '#fbf7ef',
     },
   },

@@ -995,3 +995,56 @@ test('gallery corridor: every room winds without folding or crossing itself, kee
   // the same room always winds the same way
   assert.deepEqual(buildCorridor(24, 'kc-shrines').at(5000), buildCorridor(24, 'kc-shrines').at(5000));
 });
+
+test('route flight: the camera starts at the start, ends at the end, keeps its heading steady and takes 3 to 8 seconds', async () => {
+  const { travel, flightMs, flightPlan, metresPerPixel } = await import('../src/lib/routeFlight.js');
+  assert.equal(travel(0), 0); assert.equal(travel(1), 1);
+  let was = -1;
+  for (let k = 0; k <= 1.0001; k += 0.01) { const e = travel(k); assert.ok(e >= was && e <= 1.0001); was = e; }
+  assert.equal(flightMs(0), 3200); assert.equal(flightMs(1e7), 7600); assert.ok(flightMs(3200) > 3200 && flightMs(3200) < 7600);
+  assert.ok(Math.abs(metresPerPixel(0, 0) - 78271.517) < 0.01);
+  // a line with a sharp corner: 1 km east, then 1 km north
+  const c = [[135.75, 35.0], [135.761, 35.0], [135.761, 35.009]], cum = [0, 1002, 2003], plan = flightPlan(c, cum);
+  assert.equal(plan.total, 2003); assert.ok(plan.zoom >= 10.2 && plan.zoom <= 16.6);
+  const a = plan.camera(0), z = plan.camera(1), near = (p, q) => Math.hypot((p[0] - q[0]) * 91000, (p[1] - q[1]) * 111000);
+  assert.ok(near(a.center, c[0]) < 90, 'starts by the start'); assert.ok(near(z.center, c[2]) < 90, 'ends by the end');
+  assert.ok(a.bearing > z.bearing, 'turns from east toward north');
+  for (let e = 0.01; e <= 1; e += 0.01) assert.ok(Math.abs(plan.camera(e).bearing - plan.camera(e - 0.01).bearing) < 4, 'no jump in heading at the corner');
+});
+
+test('streets along a route: the longest named ones, in order, only names the service gave', async () => {
+  const { streetsOf } = await import('../src/lib/route.js');
+  const st = (name, distance) => ({ name, distance });
+  assert.deepEqual(streetsOf({ distance: 1000 }), []);
+  assert.deepEqual(streetsOf({ distance: 1000, legs: [{ steps: [st('', 1000)] }] }), []);
+  const r = streetsOf({ distance: 4000, legs: [{ steps: [st('A', 200), st('B', 1500), st('', 30), st('B', 700), st('C', 1200), st('D', 40), st('', 330)] }] });
+  assert.deepEqual(r.map((x) => x.name), ['B', 'C']);
+  assert.ok(r[0].at >= 0.17 && r[1].at > r[0].at && r[1].at <= 0.83);
+});
+
+test('trip ticket: ahead, on now or past; the dates in words; a new first day moves every day', async () => {
+  const TP = await import('../src/lib/trip.js');
+  const t = { v: 1, title: 'Kyoto', days: ['2026-12-27', '2026-12-28', '2026-12-29'].map((date, i) => ({ id: `d${i}`, date, start: '09:00', end: '18:00', from: null, stops: [] })) };
+  assert.deepEqual(TP.tripWhen(t, '2026-12-22'), { state: 'ahead', n: 5 });
+  assert.deepEqual(TP.tripWhen(t, '2026-12-27'), { state: 'on', n: 1 });
+  assert.deepEqual(TP.tripWhen(t, '2026-12-29'), { state: 'on', n: 3 });
+  assert.deepEqual(TP.tripWhen(t, '2027-01-02'), { state: 'past', n: 4 });
+  assert.equal(TP.tripSpan('2026-12-27', '2026-12-29'), '27 – 29 Dec 2026');
+  assert.equal(TP.tripSpan('2026-11-30', '2026-12-02'), '30 Nov – 2 Dec 2026');
+  assert.equal(TP.tripSpan('2026-12-30', '2027-01-01'), '30 Dec 2026 – 1 Jan 2027');
+  assert.equal(TP.tripSpan('2026-12-27', '2026-12-27'), '27 Dec 2026');
+  assert.deepEqual(TP.setStartDate(t, '2027-02-27').days.map((d) => d.date), ['2027-02-27', '2027-02-28', '2027-03-01']);
+});
+
+test('itinerary hours: places and ways sit at their known times; a bus ride is open; a place without a time is counted, not placed', async () => {
+  const { rulerRange, rulerBlocks } = await import('../src/lib/dayRuler.js');
+  const TP = await import('../src/lib/trip.js');
+  const day = { start: '09:00', end: '18:00', from: 'S', stops: [{ id: 'a', stay: 60, at: null, mode: 'foot' }, { id: 'b', stay: 60, at: null, mode: 'bus' }, { id: 'c', stay: 30, at: '14:00', mode: 'bus' }, { id: 'd', stay: 60, at: '16:00', mode: 'bus' }] };
+  const legs = [null, { duration_s: 1200 }, { duration_s: null }, { duration_s: null }, { duration_s: null }], tl = TP.timeline(day, legs), b = rulerBlocks(day, tl, legs);
+  assert.deepEqual(b.stops, [{ si: 0, from: 560, to: 620 }, { si: 2, from: 840, to: 870 }, { si: 3, from: 960, to: 1020 }]);
+  assert.equal(b.without, 1);
+  assert.deepEqual(b.ways, [{ from: 540, to: 560, mode: 'foot', open: false }, { from: 870, to: 960, mode: 'bus', open: true }]);
+  assert.deepEqual(rulerRange([{ day, tl }]), { from: 540, to: 1080, ticks: [9, 10, 11, 12, 13, 14, 15, 16, 17, 18] });
+  const late = { start: '09:00', end: '18:00', from: null, stops: [{ id: 'a', stay: 90, at: '19:15', mode: 'foot' }] };
+  assert.equal(rulerRange([{ day: late, tl: TP.timeline(late, [null]) }]).to, 21 * 60);
+});

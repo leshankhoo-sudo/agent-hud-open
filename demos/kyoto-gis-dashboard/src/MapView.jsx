@@ -7,6 +7,8 @@ import { addLandmarkImages } from './lib/landmarks.js';
 import { themeOf } from './lib/theme.js';
 import { createChoroplethLabels, hatchImage, muniChoropleth, WARD_ZOOM } from './lib/muniChoropleth.js';
 import { keepMapThroughGpuReset } from './lib/gpuReset.js';
+import { flightPlan, metresPerPixel, travel } from './lib/routeFlight.js';
+import RouteFlight from './RouteFlight.jsx';
 
 // Basemaps, no API key. See README for usage terms.
 // "night" is a vector basemap (OpenFreeMap, OSM data) drawn in our own style, with only a few town names so
@@ -132,11 +134,12 @@ function lmLayer(id, filter, T, { minzoom = 0, k = 1, overlap = false, label = n
   };
 }
 
-export default function MapView({ theme = 'dark', active = true, focus = null, data, cats, types, query, densityMode, basemap, selected, onSelect, onHover, onGeo, geoOn = false, mapRef: externalRef, walkSet, maxWalk, busRun, busHighlight, onBusProgress, busCtl, route = null, origin = null, cinematic = false, coverage = null, pointsOn = true, padding = null, pickOff = false }) {
+export default function MapView({ theme = 'dark', active = true, focus = null, data, cats, types, query, densityMode, basemap, selected, onSelect, onHover, onGeo, geoOn = false, mapRef: externalRef, walkSet, maxWalk, busRun, busHighlight, onBusProgress, busCtl, route = null, onReplayRoute, origin = null, cinematic = false, coverage = null, pointsOn = true, padding = null, pickOff = false }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const marker = useRef(null);
   const callout = useRef(null);
+  const scaleCtl = useRef(null);
   const latest = useRef({});
   latest.current = { onSelect, onHover, onGeo, cats, types, query, densityMode, active, theme, onBusProgress, cinematic, padding, pointsOn, pickOff };
   const introPending = useRef(false);
@@ -163,13 +166,16 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     map.keyboard.disableRotation();
     map.addControl(new maplibregl.AttributionControl({ compact: innerWidth <= 760, customAttribution: DATA_ATTR }), 'bottom-right');
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+    scaleCtl.current = new maplibregl.ScaleControl({ unit: 'metric' });
+    map.addControl(scaleCtl.current, 'bottom-left');
     mapRef.current = map;
     if (externalRef) externalRef.current = map;
     window.__kyotoMap = map; // used by the automated tests
     // while the map moves, the panel's koi pond holds still, so a drag or zoom has the whole frame (Koi.jsx)
-    map.on('movestart', () => dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: true })));
-    map.on('moveend', () => dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: false })));
+    map.on('movestart', (e) => { if (!e.flight) dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: true })); });
+    map.on('moveend', (e) => { if (!e.flight) dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: false })); });
+    // the standing buildings of a route flight go when the map lies flat again
+    map.on('pitchend', () => { if (map.getPitch() < 0.5 && !camCtl.current.skip) buildings3d(map, null, false); });
 
     map.on('load', () => {
       // style.load can fire first and add the layers already (vector style)
@@ -219,63 +225,144 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---------- point-to-point route: camera first, then the line grows from start to end ----------
-  const camCtl = useRef({ token: 0, raf: 0, label: null, cancel: null });
+  // ---------- point-to-point route ----------
+  // A new pair of places: the map flies along the route (README 7zh). The camera goes to the start, tilts and
+  // follows the head of the line while it is drawn, then rises to show the whole way from above. RouteFlight says
+  // where it is. A change of travel mode for the same two places, reduced motion and the 3D density surface get
+  // the short form: the whole route in view from above, and the line drawn (or simply there).
+  const flight = useRef(null);
+  const camCtl = useRef({ token: 0, raf: 0, labels: [], head: null, cancel: null, skip: null, pair: null, play: 0, moving: false, level: 0 });
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const C = camCtl.current;
+    // During a flight the map has the frame to itself: the pond, the panel's slow glows and the blur behind the
+    // map tools hold still (styles.css, :root[data-flight]), and the scale bar is set once at the end.
+    const flying = (on) => {
+      if (C.moving === on) return;
+      C.moving = on;
+      dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: on }));
+      if (on) document.documentElement.dataset.flight = ''; else delete document.documentElement.dataset.flight;
+      const scale = scaleCtl.current;
+      if (scale?._onMove) { if (on) map.off('move', scale._onMove); else { map.on('move', scale._onMove); scale._onMove(); } }
+    };
+    const stopAll = () => {   // whatever is still running for the route before
+      cancelAnimationFrame(C.raf); clearInterval(C.level); map.repaint = false;
+      C.labels.forEach((x) => x.remove()); C.labels = [];
+      C.head?.remove(); C.head = null;
+      flightLook(map, themeOf(latest.current.theme), false, latest.current.cinematic);
+      flying(false);
+    };
     const run = () => {
-      cancelAnimationFrame(C.raf);
-      const token = ++C.token;
-      C.label?.remove(); C.label = null;
+      const token = ++C.token, alive = () => token === C.token;
+      stopAll();
       const T = themeOf(latest.current.theme);
       const ends = [];
       if (origin) ends.push({ type: 'Feature', properties: { kind: 'start' }, geometry: { type: 'Point', coordinates: route ? route.coords[0] : origin.coords } });
       if (route) ends.push({ type: 'Feature', properties: { kind: 'end' }, geometry: { type: 'Point', coordinates: route.coords[route.coords.length - 1] } });
       map.getSource('route-ends')?.setData({ type: 'FeatureCollection', features: ends });
       map.getSource('route')?.setData(route ? { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route.coords } } : EMPTY);
-      map.getSource('route-head')?.setData(EMPTY);
       setRouteProgress(map, T, route ? 0 : 1);
-      if (!route) { C.cancel = null; return; }
-      const reduce = prefersReducedMotion();
-      const cum = cumulative(route.coords);
-      let drawing = false, finished = false;
-      const finish = () => {
-        if (finished || token !== C.token) return;
-        finished = true;
-        cancelAnimationFrame(C.raf);
+      if (!route) { C.cancel = C.skip = null; if (!origin) C.pair = null; flight.current?.close(); return; }
+      const reduce = prefersReducedMotion(), phone = innerWidth <= 760;
+      const cum = cumulative(route.coords), total = cum[cum.length - 1];
+      const fly = !reduce && !latest.current.pickOff && total > 40 && (route.pair !== C.pair || route.play !== C.play);
+      C.pair = route.pair; C.play = route.play;
+      // the finished picture: the whole line, the time and distance on it, the two ends pulsing twice
+      const settle = () => {
+        stopAll();
+        C.cancel = C.skip = null;
         setRouteProgress(map, themeOf(latest.current.theme), 1);
-        map.getSource('route-head')?.setData(EMPTY);
-        C.label = routeLabel(map, route, cum);
-        pulseEnds(map, reduce, () => token === C.token);
-        C.cancel = null;
+        C.labels = [routeLabel(map, route, cum)];
+        const t = C.token;
+        pulseEnds(map, reduce, () => t === C.token);
       };
-      const draw = () => {
-        if (token !== C.token || drawing) return;
-        drawing = true;
-        if (reduce) return finish();
-        const dur = Math.max(2600, Math.min(6000, cum[cum.length - 1] * 1.4));   // calm pace: about 0.7 m of route per ms, within 2.6–6 s
+      const overview = (tilted) => routeCamera(map, route.coords, latest.current.cinematic, reduce, latest.current.padding, alive, tilted);
+      // a hand move while it runs: the camera is the visitor's at once and the whole route is there; a tilted map
+      // is laid flat again when they let go (they cannot turn or tilt it back themselves)
+      C.cancel = () => {
+        if (!alive()) return;
+        C.token++; map.stop(); settle(); flight.current?.close();
+        if (map.isMoving()) dispatchEvent(new CustomEvent('kyoto-map-moving', { detail: true }));
+        if (latest.current.cinematic) return;
+        C.level = setInterval(() => {
+          if (map.isMoving()) return;
+          clearInterval(C.level);
+          if (map.getPitch() > 0.5 || Math.abs(map.getBearing()) > 0.5) map.easeTo({ pitch: 0, bearing: 0, duration: 700, essential: true });
+        }, 260);
+      };
+      const frames = (ms, each, then) => {
         const t0 = performance.now();
-        const frame = (now) => {
-          if (token !== C.token) return;
-          const k = Math.max(0, Math.min(1, (now - t0) / dur));
-          const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // ease in and out (cubic)
-          setRouteProgress(map, themeOf(latest.current.theme), e);
-          const [a] = cut(route.coords, cum, e);
-          if (a) map.getSource('route-head')?.setData({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: a[a.length - 1] } });
-          if (k < 1) C.raf = requestAnimationFrame(frame); else finish();
+        const f = (now) => {
+          if (!alive()) return;
+          const k = Math.max(0, Math.min(1, (now - t0) / ms));
+          if (k < 1) C.raf = requestAnimationFrame(f);
+          each(k);
+          if (k >= 1) { map.repaint = false; then(); }
         };
-        C.raf = requestAnimationFrame(frame);
+        // The next step is asked for before this one moves the map, and the map repaints on every frame: so each step
+        // runs just before the map draws, and the white dot (page) and the line (map) show the same moment.
+        C.raf = requestAnimationFrame(f);
+        map.repaint = true;
       };
-      // a hand move during the camera sequence or the drawing: stop the camera, show the whole route at once
-      C.cancel = () => { if (token !== C.token) return; map.stop(); finish(); };
-      routeCamera(map, route.coords, latest.current.cinematic, reduce, latest.current.padding, () => token === C.token).then(draw);
+      if (!fly) {
+        flight.current?.close();
+        overview(false).then(() => {
+          if (!alive()) return;
+          if (reduce) { settle(); return; }
+          C.head = headMarker(map, route.coords[0]);
+          // calm pace: about 0.7 m of route per ms, within 1.6-4 s, easing in and out
+          frames(Math.max(1600, Math.min(4000, total * 1.4)), (k) => {
+            const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2, [a] = cut(route.coords, cum, e);
+            setRouteProgress(map, themeOf(latest.current.theme), e);
+            if (a) C.head.setLngLat(a[a.length - 1]);
+          }, settle);
+        });
+        return;
+      }
+      const plan = flightPlan(route.coords, cum, phone ? { pxPerS: 230 } : undefined);
+      const whole = routeBounds(map, route.coords, latest.current.padding);
+      const zoom = Math.max(plan.zoom, (whole?.zoom ?? 0) + 0.4);
+      // where the head sits on the screen: a little below the middle; on a phone in the middle of the part one can see
+      const H = map.getContainer().clientHeight, room = routeRoom(map);
+      const ahead = metresPerPixel(zoom, plan.lat) * (phone ? (room.top + H - room.bottom) / 2 - H / 2 : 0.16 * H);
+      const quiet = { flight: true };   // these camera steps are not hand moves: the pond is told once, not on every frame
+      const rise = async () => {        // back up to the whole route, seen from above; the buildings lie down first
+        if (!latest.current.cinematic) buildings3d(map, null, false);
+        await overview(true);
+        if (!alive()) return;
+        settle();
+        flight.current?.done();
+      };
+      C.skip = () => {
+        if (!alive()) return;
+        cancelAnimationFrame(C.raf); map.stop();
+        setRouteProgress(map, themeOf(latest.current.theme), 1);
+        C.head?.remove(); C.head = null;
+        C.skip = null;
+        rise();
+      };
+      (async () => {
+        flying(true);
+        flightLook(map, T, true);
+        flight.current?.open(route);
+        const from = plan.camera(0, ahead);
+        map.flyTo({ ...from, zoom, pitch: 52, duration: 1900, curve: 1.25, essential: true }, quiet);
+        if (!(await wait(map, alive)) || !C.skip) return;
+        C.head = headMarker(map, route.coords[0]);
+        frames(plan.ms, (k) => {
+          const e = travel(k), [a] = cut(route.coords, cum, e);
+          setRouteProgress(map, themeOf(latest.current.theme), e, false);
+          map.jumpTo(plan.camera(e, ahead), quiet);   // first: the controls read the page size here, before anything below writes to it
+          if (a) C.head.setLngLat(a[a.length - 1]);
+          flight.current?.tick(e);
+        }, () => { setTimeout(() => { if (alive() && C.skip) { C.skip = null; rise(); } }, 750); });
+      })();
     };
     if (map.getSource('route')) run(); else map.once('idle', run);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route?.key, origin?.key]);
-  useEffect(() => () => { camCtl.current.token++; cancelAnimationFrame(camCtl.current.raf); camCtl.current.label?.remove(); }, []);
+  }, [route?.key, route?.play, origin?.key]);
+  useEffect(() => () => { const C = camCtl.current; C.token++; cancelAnimationFrame(C.raf); clearInterval(C.level); C.labels.forEach((x) => x.remove()); C.head?.remove(); delete document.documentElement.dataset.flight; }, []);
 
   // ---------- "Show coverage": municipal boundaries drawn along their real outlines, each municipality filled
   // by its number of attraction records, with its number and name written inside it (lib/muniChoropleth.js) ----------
@@ -656,7 +743,12 @@ export default function MapView({ theme = 'dark', active = true, focus = null, d
     if (selected.fly !== false) map.flyTo({ center: selected.coords, zoom: z, duration: prefersReducedMotion() ? 0 : 1100, essential: true, offset: [selected.shift || 0, innerWidth <= 760 ? -map.getContainer().clientHeight * 0.27 : 0] }); // on phones the details sheet covers the lower map
   }, [selected]);
 
-  return <div ref={el} className="map" role="region" aria-label="Map of Kyoto Prefecture" />;
+  return (
+    <>
+      <div ref={el} className="map" role="region" aria-label="Map of Kyoto Prefecture" />
+      <RouteFlight ref={flight} onSkip={() => camCtl.current.skip?.()} onReplay={() => onReplayRoute?.()} />
+    </>
+  );
 }
 
 const WALK_TYPES = ['bus', 'rail'];
@@ -878,7 +970,8 @@ function restyleData(map, theme) {
   if (map.hasImage('cov-hatch')) map.updateImage('cov-hatch', hatchImage(T.choro.hatch));
   map.__covLabels?.theme(T);
   set('route-ends', 'circle-stroke-color', ['match', ['get', 'kind'], 'start', T.route.start, T.route.end]);
-  set('route-head', 'circle-color', T.route.core);
+  set('route-ahead', 'line-color', T.route.core);
+  set('bm-building-3d', 'fill-extrusion-color', T.base.building3d);
   setRouteProgress(map, T, routeP);
   setCoverageProgress(map, T, covP);
   const geoCol = ['match', ['get', 'kind'], ['river', 'pond', 'spring or well', 'waterfall', 'river basin', 'gorge'], T.geo.water, ['area', 'street'], T.geo.area, T.geo.land];
@@ -1029,10 +1122,11 @@ function addDataLayers(map, data, theme) {
   // the route sits above the points and symbols but under the map's own labels and controls
   map.addSource('route', { type: 'geojson', data: EMPTY, lineMetrics: true });
   map.addSource('route-ends', { type: 'geojson', data: EMPTY });
-  map.addSource('route-head', { type: 'geojson', data: EMPTY });
   map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 7, 15, 12], 'line-blur': 6, 'line-gradient': CLEAR } }, 'lm-minor');
-  map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2, 15, 3.2], 'line-gradient': CLEAR } }, 'lm-minor');
-  map.addLayer({ id: 'route-head', type: 'circle', source: 'route-head', paint: { 'circle-radius': 4, 'circle-color': T.route.core, 'circle-blur': 0.4 } });
+  // the way still to go, faint, while the map flies along it; then the route itself on a light (or dark) casing
+  map.addLayer({ id: 'route-ahead', type: 'line', source: 'route', layout: { ...round, visibility: 'none' }, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 1.6, 15, 3], 'line-color': T.route.core, 'line-opacity': 0.3 } }, 'lm-minor');
+  map.addLayer({ id: 'route-case', type: 'line', source: 'route', layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 4.2, 15, 8.4], 'line-gradient': CLEAR } }, 'lm-minor');
+  map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.2, 15, 4.8], 'line-gradient': CLEAR } }, 'lm-minor');
   map.addLayer({ id: 'route-pulse', type: 'circle', source: 'route-ends', paint: { 'circle-radius': 6, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 1.5, 'circle-stroke-color': ['match', ['get', 'kind'], 'start', T.route.start, T.route.end], 'circle-stroke-opacity': 0 } });
   map.addLayer({ id: 'route-ends', type: 'circle', source: 'route-ends',
     paint: { 'circle-radius': ['match', ['get', 'kind'], 'start', 6, 5], 'circle-color': ['match', ['get', 'kind'], 'start', T.stroke, T.route.end], 'circle-stroke-width': ['match', ['get', 'kind'], 'start', 3, 2], 'circle-stroke-color': ['match', ['get', 'kind'], 'start', T.route.start, T.route.end] } });
@@ -1077,11 +1171,12 @@ function drawn(map, id, col, op, p) {
     map.setPaintProperty(id, 'line-gradient', grown(op < 1 ? rgba(col, op) : col, p));
   }
 }
-function setRouteProgress(map, T, p) {
+function setRouteProgress(map, T, p, glow = true) {   // glow false: it is hidden during a flight, so it is not redrawn
   routeP = p;
   if (!map.getLayer('route-line')) return;
+  drawn(map, 'route-case', T.route.casing, 0.92, p);
   drawn(map, 'route-line', T.route.core, 1, p);
-  drawn(map, 'route-glow', T.route.glow, 0.32, p);
+  if (glow) drawn(map, 'route-glow', T.route.glow, 0.32, p);
 }
 function setCoverageProgress(map, T, p) {
   covP = p;
@@ -1124,18 +1219,30 @@ function routeLabel(map, route, cum) {
 }
 const wait = (map, alive) => new Promise((res) => { if (!map.isMoving()) return res(); map.once('moveend', () => res()); }).then(() => alive());
 // Camera for a route: the whole path in view with room for the controls and the tag; never closer than
-// needed. Cinematic: fly to it, then tilt a little once it has settled. Plain: top-down, no tilt or turn.
-async function routeCamera(map, coords, cinematic, reduce, pad, alive) {
+// needed. Cinematic: tilt a little once it has settled. Plain: top-down, no tilt or turn.
+// The part of the map one can see: on a phone the details sheet covers its lower half while it is open.
+function routeRoom(map) {
+  if (innerWidth > 760) return { top: 96, bottom: 56, left: 56, right: 56 };
+  const c = map.getContainer().getBoundingClientRect(), open = document.querySelector('.edge-btn.r')?.getAttribute('aria-expanded') === 'true';
+  const s = open && document.getElementById('details')?.getBoundingClientRect();
+  return { top: 96, left: 66, right: 30, bottom: s && s.height && s.top > c.top + 160 && s.top < c.bottom ? c.bottom - s.top + 24 : 70 };
+}
+function routeBounds(map, coords, pad) {
   const bb = coords.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90]);
-  const P = { top: 96, bottom: 56, left: 56, right: 56, ...(pad || {}) };
-  const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: P, bearing: 0, maxZoom: 16.5 });
+  return map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { ...routeRoom(map), ...(pad || {}) }, bearing: 0, maxZoom: 16.5 });
+}
+// fromFlight: the map is already tilted, so a Cinematic view keeps its tilt on the way up
+async function routeCamera(map, coords, cinematic, reduce, pad, alive, fromFlight = false) {
+  const P = { ...routeRoom(map), ...(pad || {}) }, cam = routeBounds(map, coords, pad);
   if (!cam) return;
-  const d = reduce ? 0 : 1;
-  map.flyTo({ center: cam.center, zoom: cam.zoom, pitch: 0, bearing: 0, duration: 1800 * d, curve: 1.2, essential: true });
+  const d = reduce ? 0 : 1, keep = fromFlight && cinematic;
+  map.flyTo({ center: cam.center, zoom: cam.zoom - (keep ? 0.15 : 0), pitch: keep ? 45 : 0, bearing: 0, duration: (fromFlight ? 1900 : 1500) * d, curve: 1.2, essential: true });
   if (!(await wait(map, alive))) return;
   if (!cinematic) return;
-  map.easeTo({ pitch: 45, zoom: cam.zoom - 0.15, duration: 1500 * d, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
-  if (!(await wait(map, alive))) return;
+  if (!keep) {
+    map.easeTo({ pitch: 45, zoom: cam.zoom - 0.15, duration: 1500 * d, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
+    if (!(await wait(map, alive))) return;
+  }
   // tilting makes the far side smaller and the near side larger: back off until every point fits
   for (let i = 0; i < 4; i++) {
     const c = map.getContainer(), W = c.clientWidth, H = c.clientHeight;
@@ -1145,6 +1252,39 @@ async function routeCamera(map, coords, cinematic, reduce, pad, alive) {
     map.easeTo({ zoom: map.getZoom() - 0.35, duration: 600 * d, essential: true });
     if (!(await wait(map, alive))) return;
   }
+}
+// The head of the line: a white dot with a ring that opens again and again. A marker, not a map layer: it moves
+// in the same frame as the camera (a layer's data goes through a worker and arrives a frame or two late).
+function headMarker(map, at) {
+  const el = document.createElement('div');
+  el.className = 'route-head';
+  el.innerHTML = '<i></i>';
+  return new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat(at).addTo(map);
+}
+// How the map looks during a flight: the way ahead faintly drawn, the wide glow off (it costs the most to
+// redraw), and the buildings standing up where the basemap knows their height (OpenStreetMap, OpenMapTiles).
+function flightLook(map, T, on, keepBuildings = false) {
+  if (!map.getLayer('route-ahead')) return;
+  map.setLayoutProperty('route-ahead', 'visibility', on ? 'visible' : 'none');
+  map.setLayoutProperty('route-glow', 'visibility', on ? 'none' : 'visible');
+  if (on || !keepBuildings) buildings3d(map, T, on);
+}
+const B3 = 'bm-building-3d';
+let b3Timer = 0;
+function buildings3d(map, T, on) {
+  clearTimeout(b3Timer);
+  if (!on) {
+    if (!map.getLayer(B3)) return;
+    map.setPaintProperty(B3, 'fill-extrusion-opacity', 0);
+    b3Timer = setTimeout(() => { try { if (map.getLayer(B3)) map.removeLayer(B3); } catch { /* the map is gone */ } }, 700);
+    return;
+  }
+  if (!map.getSource('omt')) return;   // the plain preview and the street tiles have no building shapes
+  if (!map.getLayer(B3)) {
+    map.addLayer({ id: B3, type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 14,
+      paint: { 'fill-extrusion-color': T.base.building3d, 'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': 0, 'fill-extrusion-opacity-transition': { duration: 600, delay: 0 } } }, 'route-ahead');
+  }
+  requestAnimationFrame(() => { if (map.getLayer(B3)) map.setPaintProperty(B3, 'fill-extrusion-opacity', 0.86); });
 }
 
 function applyFilters(map, { cats, types, query, densityMode, theme }) {

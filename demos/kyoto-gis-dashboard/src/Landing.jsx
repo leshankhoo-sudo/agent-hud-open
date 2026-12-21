@@ -177,7 +177,8 @@ export default function Landing({ counts, onOpenMap, onStory, onNav }) {
       <div className="ld-copy">
         <p className="ld-kicker"><span lang="ja">京都府</span> · Kyoto Prefecture</p>
         <h1 id="ld-title" className="ld-title">Kyoto Prefecture<br />Travel Atlas</h1>
-        <p className="ld-lead">A university GIS project mapping attractions, public transport and walking access across Kyoto Prefecture, for visitors from Japan and abroad.</p>
+        <p className="ld-lead">From the boathouses of Ine to the tea fields of Wazuka, all on one map.</p>
+        <p className="ld-sub">An interactive dashboard for finding places, following the city buses and planning your days in Kyoto.</p>
         <div className="ld-btns">
           <WaterButton onClick={onOpenMap} scene={`${base}season/autumn.webp`}>Open the map</WaterButton>
           <WaterButton onClick={onStory} scene={`${base}season/summer.webp`} ghost>Walk through the seasons</WaterButton>

@@ -172,6 +172,7 @@ export default function App() {
   const [routeMode, setRouteModeState] = useState(initialMode);
   const setRouteMode = (m) => { setRouteModeState(m); rememberMode(m); };
   const [routeRes, setRouteRes] = useState(null);
+  const [routePlay, setRoutePlay] = useState(0);   // counts the replays of the flight along the route
   const [routeTry, setRouteTry] = useState(0);
   const [locErr, setLocErr] = useState(null);
   const [cinematic, setCinematicState] = useState(() => readNum(CINE_KEY, 0) === 1);
@@ -562,8 +563,11 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [origin?.key, sel?.id, routeMode, routeTry]);
   const routeForMap = useMemo(() => (routeRes?.status === 'ok'
-    ? { key: routeRes.key, coords: routeRes.coords, timeText: fmtDuration(routeRes.duration_s), distText: fmtDistance(routeRes.distance_m), modeLabel: modeOf(routeRes.mode).label }
-    : null), [routeRes]);
+    ? { key: routeRes.key, coords: routeRes.coords, timeText: fmtDuration(routeRes.duration_s), distText: fmtDistance(routeRes.distance_m), modeLabel: modeOf(routeRes.mode).label,
+      // for the flight along it (RouteFlight.jsx): the two places, the streets the service names, its figures
+      pair: `${origin?.key}>${sel?.id}`, play: routePlay, from: origin?.label, to: sel?.label, via: routeRes.streets, distance_m: routeRes.distance_m, duration_s: routeRes.duration_s }
+    : null), [routeRes, routePlay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const replayRoute = () => { if (isPhone() && rightOpen) animateLayout(() => setRightOpen(false)); setRoutePlay((n) => n + 1); };
   const useMyLocation = () => {
     setLocErr(null);
     if (!navigator.geolocation) { setLocErr('This browser cannot share a location.'); return; }
@@ -1027,7 +1031,7 @@ export default function App() {
             <button type="button" className="btn add-trip" onClick={() => openTrip(sel.id)}><span aria-hidden="true">＋</span> Add to trip</button>
             <RouteCard sel={sel} origin={origin} res={routeRes} mode={routeMode} picking={picking} locErr={locErr} rb={d.regionalBus} muni={d.pointMuni?.points?.[sel.id]}
               onMode={setRouteMode} onPick={() => setPicking(!picking)} onHere={() => setOrigin({ key: sel.id, id: sel.id, coords: sel.coords, label: sel.label, kind: sel.layer })}
-              onLocate={useMyLocation} onClear={() => { setOrigin(null); setPicking(false); }} onRetry={() => setRouteTry((n) => n + 1)} />
+              onLocate={useMyLocation} onClear={() => { setOrigin(null); setPicking(false); }} onRetry={() => setRouteTry((n) => n + 1)} onReplay={replayRoute} />
             {selHit.layer === 'attraction' && d.bus && (
               <BusesNear key={sel.id} bus={d.bus} timetable={d.busTimes} place={sel} byId={byId} places={placesWhere} walkRow={walkIndex?.byAttraction.get(sel.id)?.bus}
                 active={busRun?.variant.id} onStart={(route, v, key) => startBus(route, v.id, key, sel.id)} onHighlight={highlightBus}
@@ -1086,7 +1090,7 @@ export default function App() {
         <i className="corner c1" /><i className="corner c2" /><i className="corner c3" /><i className="corner c4" />
         {core ? (
           <MapView theme={theme} data={d} cats={cats} types={types} query={query} densityMode={densityMode} basemap={basemap} selected={selForMap} active={dashSeen} focus={focus} onSelect={(s) => select(s, false)} onHover={setHover} onGeo={(id) => { setRecFocus(id); setSheet('records'); }} geoOn={geoOn} mapRef={mapRef} walkSet={walkSet} maxWalk={maxWalk} busRun={busRun} busHighlight={busHl?.ids} onBusProgress={setBusProg} busCtl={busCtl}
-            route={routeForMap} origin={origin} cinematic={cinematic} coverage={covBbox ? { ...covShow, bbox: covBbox } : null} pointsOn={pointsOn} padding={routePad} pickOff={d3} />
+            route={routeForMap} onReplayRoute={replayRoute} origin={origin} cinematic={cinematic} coverage={covBbox ? { ...covShow, bbox: covBbox } : null} pointsOn={pointsOn} padding={routePad} pickOff={d3} />
         ) : (
           <div className="alert big" role="alert"><b>Map data could not be loaded.</b>{failed.map(([k, v]) => <span key={k}>{v.file}: {v.error}</span>)}</div>
         )}
@@ -1353,7 +1357,7 @@ function StudyArea({ cov, on, onToggle, onReplay, records = {} }) {
 
 // Route from an explicit start to the selected place. Times and distances come only from the routing
 // service's result; without a start nothing is requested or drawn.
-function RouteCard({ sel, origin, res, mode, picking, locErr, rb, muni, onMode, onPick, onHere, onLocate, onClear, onRetry }) {
+function RouteCard({ sel, origin, res, mode, picking, locErr, rb, muni, onMode, onPick, onHere, onLocate, onClear, onRetry, onReplay }) {
   const isStart = origin && origin.id === sel.id;
   const m = modeOf(mode);
   return (
@@ -1382,6 +1386,7 @@ function RouteCard({ sel, origin, res, mode, picking, locErr, rb, muni, onMode, 
       )}
       {res?.status === 'ok' && (
         <div className="rt-sum">
+          {!!onReplay && !reduceMotion() && <button type="button" className="btn ghost sm rt-play" onClick={onReplay}><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M3 1.8v8.4L10 6z" fill="currentColor" /></svg>Fly along the route</button>}
           <div><b className="mono">{fmtDuration(res.duration_s)}</b><span>Estimated travel time · {m.label.toLowerCase()}</span></div>
           <div><b className="mono">{fmtDistance(res.distance_m)}</b><span>Route distance</span></div>
           <p className="xs muted">{m.note} Not a live ETA.{(res.snap_m || []).some((x) => x > 50) ? ` The ${res.snap_m[0] > 50 ? 'start' : 'end'} was moved ${Math.round(Math.max(...res.snap_m))} m to the nearest routable road.` : ''} Route: <a href={ROUTE_SERVICE.url} target="_blank" rel="noreferrer">{ROUTE_SERVICE.name}</a>, © OpenStreetMap contributors.</p>

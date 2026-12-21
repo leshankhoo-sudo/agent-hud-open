@@ -10,6 +10,7 @@ import { OFFLINE_PREVIEW, basemapStyle } from './MapView.jsx';
 import { keepMapThroughGpuReset } from './lib/gpuReset.js';
 import PixelTree from './PixelTree.jsx';
 import TripGallery from './TripGallery.jsx';
+import Itinerary from './TripPlan.jsx';
 import { galleryRooms } from './lib/gallery.js';
 import './trip.css';
 
@@ -19,7 +20,7 @@ import './trip.css';
 // trip card, weather at the planned times, the day's map, the next stop, places worth adding and a dock.
 // Data rules as in lib/trip.js: routed legs only, bus legs without ride times, no invented values.
 
-const BASE = import.meta.env.BASE_URL;
+export const BASE = import.meta.env.BASE_URL;
 const reduce = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The scene: AI-generated illustrations (Figma image generation), one per season, day and night, all
 // mirrored so the sky sits behind the trip card. The season follows the date of the day being planned
@@ -67,7 +68,7 @@ const I = {
   frame: <><rect x="4" y="3" width="16" height="15" rx="1" /><rect x="7.5" y="6.5" width="9" height="8" /><path d="M8 21h8" /></>,
   list: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
 };
-const Ic = ({ k, s = 20, ...p }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>{I[k]}</svg>;
+export const Ic = ({ k, s = 20, ...p }) => <svg viewBox="0 0 24 24" width={s} height={s} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>{I[k]}</svg>;
 function WxIcon({ icon, night, s = 30 }) {
   const sun = <g><circle cx="20" cy="20" r="7.5" fill="#f7c53b" /><g stroke="#f7c53b" strokeWidth="3" strokeLinecap="round"><path d="M20 4v5M20 31v5M4 20h5M31 20h5M8.7 8.7l3.5 3.5M27.8 27.8l3.5 3.5M8.7 31.3l3.5-3.5M27.8 12.2l3.5-3.5" /></g></g>;
   const moon = <path d="M25 7a12 12 0 1 0 9 16A10 10 0 0 1 25 7z" fill="#f4e6a6" />;
@@ -159,23 +160,30 @@ function useScenePhoto(ph) {
   return url;
 }
 
-function Ema({ day, i, active, style, kind, onPick, dragging }) {
+// One ema per day: its number and date, the first photographed place of that day painted on it, and how many
+// places it holds. It opens the day's plan, and a place card can be dropped on it.
+function Ema({ day, i, active, style, photo, onPick, dragging }) {
   const [over, setOver] = useState(false);
-  const setOverFalse = () => setOver(false);
-  useEffect(() => { if (!dragging) setOverFalse(); }, [dragging]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!dragging) setOver(false); }, [dragging]);
+  const n = day?.stops.length || 0;
   return (
-    <button type="button" className={'ema ' + kind + (active ? ' on' : '') + (over ? ' over' : '') + (dragging ? ' wants' : '')} style={style} data-day={day ? i : undefined}
+    <button type="button" className={'ema hang' + (day ? '' : ' add') + (day && !n ? ' bare' : '') + (active ? ' on' : '') + (over ? ' over' : '') + (dragging ? ' wants' : '')} style={style} data-day={day ? i : undefined}
       onClick={() => onPick(i)} onPointerEnter={() => dragging && setOver(true)} onPointerLeave={() => setOver(false)}
-      aria-label={day ? `Day ${i + 1}, ${TP.dateLong(day.date)}, ${day.stops.length} places. Open its plan.` : 'Add a day'} aria-pressed={day ? active : undefined}>
+      aria-label={day ? `Day ${i + 1}, ${TP.dateLong(day.date)}, ${n} place${n === 1 ? '' : 's'}. Open its plan.` : 'Add a day'} aria-pressed={day ? active : undefined}>
       <i className="peg" aria-hidden="true" />
-      <b>{day ? <>Day {i + 1}<small>{TP.dayLabel(day.date)}</small></> : '+'}</b>
+      <span className="wood">
+        {day ? <><b>Day {i + 1}</b><i className="pic" style={photo ? { backgroundImage: `url("${BASE}${photo.src}")` } : null}>{!photo && <Ic k={n ? 'house' : 'plus'} s={18} />}</i><small>{TP.dayLabel(day.date)}<em>{n ? `${n} place${n === 1 ? '' : 's'}` : 'free'}</em></small></>
+          : <><b>+</b><small>Add a day</small></>}
+      </span>
     </button>
   );
 }
 
-function Scene({ trip, active, onPick, onAddDay, photo, photoInfo, board, hint, dragging, theme, seasonPick, strip = null, children }) {
+// The days hang in a row from a rope under the ticket (beside the strip while a day is open). The notice board
+// of the illustration carries a notice on how to begin, until a day has been opened.
+function Scene({ trip, active, onPick, onAddDay, photo, photoInfo, board, hint, dragging, theme, seasonPick, photoOf, navOpen, strip = null, children }) {
   const sc = sceneFor(trip.days[Math.min(active, trip.days.length - 1)].date, theme, seasonPick);
-  const ref = useRef(null);
+  const ref = useRef(null), rack = useRef(null);
   const box = useBox(ref);
   const url = useScenePhoto(board ? null : photo);
   const showPhoto = !board && !!url;
@@ -185,53 +193,82 @@ function Scene({ trip, active, onPick, onAddDay, photo, photoInfo, board, hint, 
   const rect = { x: ox + bx0 * s, y: oy + by0 * s, w: (bx1 - bx0) * s, h: (by1 - by0) * s };
   const items = [...trip.days.map((d, i) => ({ d, i })), ...(trip.days.length < TP.MAX_DAYS ? [{ d: null, i: trip.days.length }] : [])];
   const n = items.length;
-  let pos, ropeX0 = box.w * 0.5;
-  if (board) {
-    const cols = n <= 3 ? n : n <= 6 ? 3 : 4, rows = Math.ceil(n / cols);
-    const cw = rect.w / cols, ch = rect.h / rows, ew = Math.min(cw * 0.84, 56), eh = ew * 1.22;
-    pos = items.map((_, k) => {
-      const r = Math.floor(k / cols), c = k % cols, inRow = Math.min(cols, n - r * cols);
-      const x0 = rect.x + (rect.w - inRow * cw) / 2;
-      return { left: x0 + c * cw + (cw - ew) / 2, top: rect.y + r * ch + (ch - eh) / 2 + 2, width: ew, '--r': `${((k * 37) % 7) - 3}deg`, '--fs': `${Math.max(8.5, Math.min(12, ew * 0.215)).toFixed(1)}px` };
-    });
-  } else {
-    // the rope starts right of the trip card (its left edge and width follow trip.css)
-    const rail = box.w > 760 ? (innerWidth <= 1180 ? 96 : 112) : 0;
-    const cardRight = box.w > 760 ? rail + 38 + Math.min(600, box.w * (innerWidth <= 1180 ? 0.66 : 0.58)) : 0;
-    const xa = Math.max(box.w * 0.5, cardRight + 18), xb = box.w * 0.985;
-    ropeX0 = xa - 30;
-    const ew = Math.min(62, ((xb - xa) / n) * 0.82);
-    pos = items.map((_, k) => {
-      const t = (k + 0.5) / n, x = xa + (xb - xa) * t, u = (x - ropeX0) / (box.w - ropeX0);
-      const y = box.h * 0.07 + 2 * u * (1 - u) * box.h * 0.13;   // on the rope drawn below
-      return { left: x - ew / 2, top: y - 3, width: ew, '--r': `${((k * 53) % 9) - 4}deg`, '--fs': `${Math.max(8.5, Math.min(13, ew * 0.215)).toFixed(1)}px` };
-    });
-  }
+  // while the illustration shows, the ticket leaves its notice board free (when there is room for both)
+  const free = rect.x - (navOpen ? (innerWidth <= 1180 ? 232 : 248) : 84) - 50, tkMax = board && box.w > 760 && free >= 540 ? Math.floor(free) : null;
+  // what the ticket covers, and the thread from the open day's ema to its strip: measured from the page
+  const [room, setRoom] = useState(false), [thread, setThread] = useState(null);
+  useLayoutEffect(() => {
+    const el = ref.current, tk = el?.querySelector('.tp-feat');
+    if (!el || !box.w) return;
+    setRoom(!!tk && (rect.x > tk.offsetLeft + tk.offsetWidth + 6 || rect.y > tk.offsetTop + tk.offsetHeight + 6 || rect.y + rect.h < tk.offsetTop - 6) && rect.x + rect.w < box.w);
+    const st = el.querySelector('.tp-strip'), em = strip != null && rack.current?.querySelector(`[data-day="${strip}"]`);
+    if (!st || !em || box.w <= 760) { setThread(null); return; }
+    setThread({ x1: rack.current.offsetLeft + em.offsetLeft + em.offsetWidth / 2, y1: rack.current.offsetTop + em.offsetTop + 4, x2: st.offsetLeft + st.offsetWidth - 2, y2: st.offsetTop + 40 });
+  }, [strip, box.w, box.h, n, navOpen, sc.key, tkMax]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className={'tp-scene' + (showPhoto ? ' photo' : '') + (strip != null ? ' planning' : '')} ref={ref}>
+    <div className={'tp-scene' + (showPhoto ? ' photo' : '') + (strip != null ? ' planning' : '')} ref={ref} style={tkMax ? { '--tk-max': `${tkMax}px` } : undefined}>
       <img key={sc.key} className="tp-illus" src={sc.src} alt="" style={{ objectPosition: `${fx * 100}% 50%` }} draggable="false" data-scene={sc.key} />
       <div className="tp-photo" style={url ? { backgroundImage: `url("${url}")` } : null} aria-hidden="true" />
-      {!board && box.w > 0 && (
-        <svg className="tp-rope" width={box.w} height={box.h * 0.14} aria-hidden="true">
-          <path d={`M${ropeX0} ${box.h * 0.07} Q${(ropeX0 + box.w) / 2} ${box.h * 0.07 + box.h * 0.13} ${box.w} ${box.h * 0.07}`} />
-        </svg>
-      )}
-      {box.w > 0 && items.map(({ d, i }, k) => (
-        <Ema key={d ? d.id : 'add'} day={d} i={i} active={d && i === active} kind={(board ? 'pinned' : 'hang') + (d ? '' : ' add')} style={pos[k]}
-          onPick={(j) => (d ? onPick(j) : onAddDay())} dragging={dragging && !!d} />
-      ))}
-      {strip != null && box.w > 760 && pos[strip] && (() => {
-        // a thin thread from the open day's ema down to the top of its strip (strip box as in trip.css)
-        const rail = innerWidth <= 1180 ? 96 : 112, sw = Math.min(440, box.w * 0.42);
-        const x1 = pos[strip].left + pos[strip].width / 2, y1 = pos[strip].top + 3, x2 = rail + 30 + sw - 2, y2 = box.h * 0.1 + 40;
-        const sag = Math.max(60, Math.abs(x1 - x2) * 0.25);
-        return <svg key={strip} className="tp-thread" width={box.w} height={box.h} aria-hidden="true"><path d={`M${x1} ${y1} C${x1 - 10} ${y1 + sag} ${x2 + 80} ${y2 + sag * 0.6} ${x2} ${y2}`} pathLength="1" /><circle cx={x1} cy={y1} r="2.6" className="knot" /><circle cx={x2} cy={y2} r="4.5" className="ring" /></svg>;
+      <div className="tp-rack" ref={rack} role="group" aria-label="Days of the trip" style={{ '--n': n }}>
+        <svg className="tp-rope" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1 Q50 26 100 1" vectorEffect="non-scaling-stroke" /></svg>
+        {items.map(({ d, i }, k) => {
+          const u = (k + 0.5) / n;
+          return <Ema key={d ? d.id : 'add'} day={d} i={i} active={d && i === active} photo={d && photoOf(d)} style={{ '--r': `${((k * 53) % 5) - 2}deg`, '--dy': (4 * u * (1 - u)).toFixed(3) }}
+            onPick={(j) => (d ? onPick(j) : onAddDay())} dragging={dragging && !!d} />;
+        })}
+      </div>
+      {thread && (() => {
+        const { x1, y1, x2, y2 } = thread, sag = Math.max(50, Math.abs(x1 - x2) * 0.3);
+        return <svg key={strip} className="tp-thread" width={box.w} height={box.h} aria-hidden="true"><path d={`M${x1} ${y1} C${x1} ${y1 - sag} ${x2 + sag} ${y2 + 10} ${x2} ${y2}`} pathLength="1" /><circle cx={x1} cy={y1} r="2.6" className="knot" /><circle cx={x2} cy={y2} r="4.5" className="ring" /></svg>;
       })()}
-      {board && hint && box.w > 0 && <span className="tp-hint" style={{ left: rect.x + rect.w / 2, top: rect.y + rect.h + 10 }}>Click an ema to plan that day</span>}
+      {board && hint && room && strip == null && (
+        <p className="tp-hint" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}><span><b>Start here</b>Click a day below, or drag a place onto it.</span></p>
+      )}
       {showPhoto && photoInfo && <p className="tp-credit">{photoInfo.badge && <b>{photoInfo.badge} · </b>}Photo: {photoInfo.artist || 'unknown author'} · {photoInfo.license} · Wikimedia Commons</p>}
       {!showPhoto && <p className="tp-credit illus">Illustration: AI-generated scene (Figma), not a real place</p>}
       {children}
     </div>
+  );
+}
+
+// ---------- the ticket ----------
+// The trip as a ticket: its name, days, places and fares over a photo that darkens toward the words, and a stub
+// in the season's colour, torn along a perforation, with how long until it starts and its dates. The start
+// date is set here; the other days follow it.
+const TICKET_BARS = '3141592653589793238462643383279502884197'.split('').map(Number);   // decoration only
+function Ticket({ trip, setTrip, today, sub, stats, cover, then, season, planned: isPlanned, onOpen }) {
+  const first = trip.days[0].date, last = trip.days[trip.days.length - 1].date;
+  const w = TP.tripWhen(trip, today), one = (n, x) => `${x}${n === 1 ? '' : 's'}`;
+  const pick = useRef(null);
+  const st = w.state === 'ahead' ? { k: 'Departs in', n: w.n, u: one(w.n, 'day') } : w.state === 'on' ? { k: 'Today is day', n: w.n, u: `of ${trip.days.length}` } : { k: 'Ended', n: w.n, u: `${one(w.n, 'day')} ago` };
+  const a = TP.dateParts(first), b = TP.dateParts(last);
+  return (
+    <article className={`tp-feat tk ${season} is-${w.state}`}>
+      <div className="tk-main">
+        {cover && <div className="tk-ph" style={{ backgroundImage: `url("${BASE}${cover.photo.src}")` }} aria-hidden="true" />}
+        <div className="tk-tx">
+          <p className="lbl"><i />{w.state === 'ahead' ? 'Next trip' : w.state === 'on' ? 'On now' : 'Past trip'}</p>
+          <input className="title" value={trip.title} aria-label="Trip name" maxLength={28} onChange={(e) => setTrip((t) => ({ ...t, title: e.target.value }))} />
+          <div className="tk-when"><h3>{sub}</h3><span>{TP.tripSpan(first, last)}</span></div>
+          <div className="stats">{stats}</div>
+          <div className="tk-acts">
+            <button type="button" className="tk-go" onClick={onOpen}>{isPlanned ? 'Open itinerary' : 'Start planning'} <span aria-hidden="true">→</span></button>
+            {w.state === 'past' && <button type="button" className="tk-re" onClick={() => { pick.current.focus(); try { pick.current.showPicker(); } catch { /* the field has the focus */ } }}>Set new dates</button>}
+          </div>
+        </div>
+        {cover && <p className="tk-cr">{then && <b>{then}</b>}<span>{then ? '' : `${cover.name} · `}Photo: {cover.photo.artist || 'unknown author'} · {cover.photo.license}</span></p>}
+      </div>
+      <div className="tk-stub">
+        <p className="tk-count"><span>{st.k}</span><b><Roll value={st.n} /></b><span>{st.u}</span></p>
+        <label className="tk-date set" title="Choose the first day. The other days follow it.">
+          <span>Depart</span><b>{a.wd} {a.d} {a.m}<Ic k="cal" s={14} /></b>
+          <input ref={pick} type="date" value={first} aria-label="First day of the trip" onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* the field still takes typing */ } }} onChange={(e) => { if (/^\d{4}-\d\d-\d\d$/.test(e.target.value)) setTrip((t) => TP.setStartDate(t, e.target.value)); }} />
+        </label>
+        <p className="tk-date"><span>Return</span><b>{b.wd} {b.d} {b.m}</b></p>
+        <svg className="tk-bars" viewBox="0 0 160 26" preserveAspectRatio="none" aria-hidden="true">{TICKET_BARS.map((v, i) => <rect key={i} x={i * 4} width={0.8 + (v % 4) * 0.7} height="26" />)}</svg>
+        {w.state === 'past' && <span className="tk-stamp" aria-hidden="true">済</span>}
+      </div>
+    </article>
   );
 }
 
@@ -243,7 +280,7 @@ const MAP_PAL = {
   light: { bus: '#c0472a', foot: '#1f6f6b', bike: '#d0861c', car: '#4a6fa5', casing: 'rgba(255,255,255,.85)', outline: '#b4543a' },
   dark: { bus: '#ff8a65', foot: '#8fe3da', bike: '#f2b04a', car: '#8fb0e0', casing: 'rgba(0,0,0,.6)', outline: '#79d7da' },
 };
-const DAY_HUES = ['#1f6f6b', '#c0472a', '#7b5cc4', '#c08a1a', '#2f7fbf', '#b4457e', '#4b8a3a'];
+export const DAY_HUES = ['#1f6f6b', '#c0472a', '#7b5cc4', '#c08a1a', '#2f7fbf', '#b4457e', '#4b8a3a'];
 const CAT_COLOR = ['match', ['get', 'category'], ...ATTRACTION_CATS.flatMap((c) => [c.key, c.color]), '#999'];
 const lineLen = (c) => c.reduce((s, p, k) => (k ? s + TP.distM(c[k - 1], p) : 0), 0);
 const lineCut = (c, d) => {   // the first d metres of a line
@@ -257,9 +294,9 @@ const lineCut = (c, d) => {   // the first d metres of a line
   return c;
 };
 // legs: [{ mode, coords, day }] in travel order; points: [{ xy, name, photo, n, day, start }]
-function TripMap({ theme, points, legs, full = false, playRef, dayColors = false, base }) {
+export function TripMap({ theme, points, legs, full = false, playRef, dayColors = false, base, sel = null, onPick, pad = null }) {
   const el = useRef(null), map = useRef(null), marks = useRef([]), ready = useRef(false), latest = useRef(null), drawn = useRef(new Set()), anim = useRef(0);
-  latest.current = { points, legs };
+  latest.current = { points, legs, onPick, pad };
   const P = MAP_PAL[theme === 'light' ? 'light' : 'dark'];
   const ptsSig = points.map((p) => `${p.xy[0].toFixed(5)},${p.xy[1].toFixed(5)},${p.n},${p.day},${p.photo || ''},${p.name}`).join('|');
   const legSig = legs.map((l) => `${l.mode}${l.day}:${l.coords?.length}:${l.coords?.[0]?.join(',')}`).join('|');
@@ -291,6 +328,22 @@ function TripMap({ theme, points, legs, full = false, playRef, dayColors = false
     });
     return () => { ready.current = false; cancelAnimationFrame(anim.current); marks.current.forEach((x) => x.remove()); m.remove(); };
   }, [theme, full]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fit = () => {
+    const m = map.current, all = latest.current.points.map((p) => p.xy), pd = latest.current.pad;
+    if (!m || !all.length) return;
+    if (all.length === 1) { m.jumpTo({ center: all[0], zoom: 14 }); return; }
+    const b = all.reduce((bb, c) => [[Math.min(bb[0][0], c[0]), Math.min(bb[0][1], c[1])], [Math.max(bb[1][0], c[0]), Math.max(bb[1][1], c[1])]], [[180, 90], [-180, -90]]);
+    const box = m.getContainer(), room = pd && box.clientWidth > pd.left + pd.right + 80 && box.clientHeight > pd.top + pd.bottom + 80;
+    m.fitBounds(b, { padding: room ? pd : full ? 40 : { top: 70, bottom: 30, left: 36, right: 50 }, duration: reduce() ? 0 : 700, maxZoom: 15 });
+  };
+  // the room beside the map changed (the list folded, the hours grew): frame the places again
+  const padSig = pad ? Object.values(pad).join() : '', padWas = useRef(padSig);
+  useEffect(() => {
+    if (padWas.current === padSig) return undefined;
+    padWas.current = padSig;
+    const t = setTimeout(() => { if (ready.current) { map.current?.resize(); fit(); } }, 60);
+    return () => clearTimeout(t);
+  }, [padSig]); // eslint-disable-line react-hooks/exhaustive-deps
   // the places: photo markers that appear one after another, and the view framed on them
   useEffect(() => {
     const m = map.current;
@@ -301,24 +354,41 @@ function TripMap({ theme, points, legs, full = false, playRef, dayColors = false
       marks.current.forEach((x) => x.remove());
       marks.current = points.map((p, k) => {
         const d = document.createElement('div');
-        d.className = 'tp-mk' + (p.start ? ' start' : '');
+        d.className = 'tp-mk' + (p.start ? ' start' : '') + (dayColors ? ' dot' : '');
         d.style.animationDelay = `${k * 140}ms`;
-        if (p.photo) { const im = document.createElement('i'); im.className = 'im'; im.style.backgroundImage = `url("${BASE}${p.photo}")`; d.appendChild(im); }
+        if (dayColors) { const no = document.createElement('i'); no.className = 'no'; no.textContent = p.start ? '' : p.n; d.appendChild(no); }
+        else if (p.photo) { const im = document.createElement('i'); im.className = 'im'; im.style.backgroundImage = `url("${BASE}${p.photo}")`; d.appendChild(im); }
         const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = (p.n != null ? `${p.n}. ` : '') + p.name; d.appendChild(nm);
-        if (dayColors) d.style.setProperty('--dc', DAY_HUES[p.day % 7]);
-        return new maplibregl.Marker({ element: d, anchor: 'bottom' }).setLngLat(p.xy).addTo(m);
+        if (full) d.style.setProperty('--dc', DAY_HUES[p.day % 7]);
+        if (onPick && p.si != null) {
+          d.classList.add('can'); d.tabIndex = 0; d.setAttribute('role', 'button');
+          d.addEventListener('click', (e) => { e.stopPropagation(); latest.current.onPick?.(p); });
+          d.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); latest.current.onPick?.(p); } });
+        }
+        const mk = new maplibregl.Marker({ element: d, anchor: dayColors ? 'center' : 'bottom' }).setLngLat(p.xy).addTo(m);
+        if (p.si != null) d.setAttribute('aria-label', `Day ${p.day + 1}, place ${p.n}: ${p.name}`);   // after addTo, which names every marker "Map marker"
+        return mk;
       });
-      const all = points.map((p) => p.xy);
-      if (all.length === 1) m.jumpTo({ center: all[0], zoom: 14 });
-      else if (all.length > 1) {
-        const b = all.reduce((bb, c) => [[Math.min(bb[0][0], c[0]), Math.min(bb[0][1], c[1])], [Math.max(bb[1][0], c[0]), Math.max(bb[1][1], c[1])]], [[180, 90], [-180, -90]]);
-        m.fitBounds(b, { padding: full ? 90 : { top: 70, bottom: 30, left: 36, right: 50 }, duration: reduce() ? 0 : 700, maxZoom: 15 });
-      }
+      fit();
     };
     put();
     m.on('tp-pts', put);
     return () => m.off('tp-pts', put);
   }, [ptsSig, theme, full, dayColors]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the place opened in the list: its marker comes forward and the map moves to it
+  const selSig = sel ? `${sel.day}:${sel.si}` : '';
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !full) return undefined;
+    const mark = () => {
+      let at = null;
+      latest.current.points.forEach((p, k) => { const on = !!sel && p.si === sel.si && p.day === sel.day; if (on) at = p.xy; marks.current[k]?.getElement().classList.toggle('on', on); });
+      if (at) m.easeTo({ center: at, zoom: Math.max(m.getZoom(), 13.4), offset: [0, pad ? (pad.top - pad.bottom) / 2 : 0], duration: reduce() ? 0 : 650 });
+    };
+    if (ready.current) { mark(); return undefined; }
+    m.once('tp-pts', mark);
+    return () => m.off('tp-pts', mark);
+  }, [selSig, ptsSig, theme]); // eslint-disable-line react-hooks/exhaustive-deps
   // the legs: those already shown stay, new ones draw from the first place to the next, in order
   useEffect(() => {
     const m = map.current;
@@ -492,8 +562,10 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   const [focus, setFocus] = useState(null);         // a place opened in the day's strip: the scene shows it
   const [trip, setTripState] = useState(() => TP.loadTrip());
   const setTrip = (f) => setTripState((t) => { const n = typeof f === 'function' ? f(t) : f; TP.saveTrip(n); return n; });
-  const [active, setActive] = useState(0);
-  const [view, setView] = useState('trip');          // 'trip' | 'agenda' | 'map' | 'gallery'
+  const [active, setActive] = useState(() => { const w = TP.tripWhen(trip, TP.tokyoDate()); return w.state === 'on' ? w.n - 1 : 0; });   // under way: open on today
+  const [view, setView] = useState('trip');          // 'trip' | 'plan' | 'gallery'
+  const [planAll, setPlanAll] = useState(true);      // the itinerary shows every day, or the active one
+  const [openStop, setOpenStop] = useState(null);    // { day, si, n }: a place picked on the map or on the hours
   const [galRoom, setGalRoomState] = useState(() => { try { return localStorage.getItem(GAL_KEY) || 'kc-temples'; } catch { return 'kc-temples'; } });
   const setGalRoom = (r) => { setGalRoomState(r); try { localStorage.setItem(GAL_KEY, r); } catch { /* not kept */ } };
   const [addRoom, setAddRoom] = useState(null);      // the list shows one gallery room (opened from the gallery)
@@ -546,7 +618,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     if (!goRequest) return;
     onGoUsed(goRequest.n);
     setSheet(null);
-    if (goRequest.view === 'agenda' || goRequest.view === 'map') { setPlanner(null); setFocus(null); setView(goRequest.view); return; }
+    if (goRequest.view === 'agenda' || goRequest.view === 'map') { openPlan(null); return; }
     setView('trip');
     if (goRequest.day) { const i = Math.max(0, Math.min(TP.loadTrip().days.length - 1, goRequest.day - 1)); setActive(i); setFocus(null); setPlanner(i); }
   }, [goRequest?.n]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -579,6 +651,11 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     });
     setTrip((t) => ({ ...t, hintSeen: true }));
     say(`Added ${pl.name} to Day ${dj + 1}.`);
+  }
+  // the itinerary: every day (i = null), one day, or one place of a day
+  function openPlan(i, si = null) {
+    const go = () => { setPlanner(null); setFocus(null); setPlanAll(i == null); if (i != null) setActive(i); setOpenStop(si == null ? null : { day: i, si, n: Date.now() }); setView('plan'); };
+    if (view === 'plan') go(); else viewTransition('view', go);
   }
   const openDay = (i) => { setActive(i); setPlanner(i); setTrip((t) => (t.hintSeen ? t : { ...t, hintSeen: true })); };
 
@@ -626,7 +703,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   const mapPoints = pts.map((p, i) => { const x = info(p.id); return x && { xy: x.xy, name: x.name, photo: x.photo?.src, n: p.start ? null : i + 1 - off, start: !!p.start, day: di }; }).filter(Boolean);
   const mapLegs = legs.flatMap((l) => (l?.parts ? l.parts.map((q) => ({ ...q, day: di })) : []));
   // all days for the full map
-  const allLegs = useAllLegs(trip, ctx, view === 'map' || view === 'agenda');
+  const allLegs = useAllLegs(trip, ctx, view === 'plan');
 
   // ---- places worth adding: near the day's stops, or the city's best-known places ----
   const worth = useMemo(() => {
@@ -761,8 +838,9 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     say('Calendar file saved (kyoto-trip.ics).');
   };
 
-  // the sidebar: a view (Trip, Agenda, Trip map) changes with a transition; the others act at once
+  // the sidebar: a view (Trip, Itinerary, Gallery) changes with a transition; the others act at once
   const pickNav = (k) => {
+    if (k === 'plan') { if (view !== 'plan') openPlan(null); return; }
     if (VIEWS.has(k)) { if (k !== view) viewTransition('view', () => setView(k)); return; }
     // the search panel, with its field ready and the places listed (it only used to put a cursor in the small
     // box at the top, which was easy to miss)
@@ -775,6 +853,13 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
   const hint = useTypingHint(!query && sheet !== 'add');
   const placesN = trip.days.reduce((s, x) => s + x.stops.length, 0);
   const sub = isPlanned ? `${NUM[trip.days.length] || trip.days.length} ${seasonWord(trip.days[0].date)} day${trip.days.length > 1 ? 's' : ''}` : 'Not planned yet';
+  // the ticket's photo: the place after the next one, else another place of the trip, else the best known one
+  const cover = useMemo(() => {
+    if (after?.photo) return after;
+    const own = trip.days.flatMap((x) => x.stops.map((q) => q.id)).filter((id) => id !== shown?.id), known = Object.entries(ICONIC).sort((x, y) => x[1].rank - y[1].rank).map(([id]) => id).filter((id) => id !== shown?.id);
+    for (const id of [...own, ...known]) { const x = info(id); if (x?.photo) return x; }
+    return null;
+  }, [after?.id, shown?.id, trip.days, info]); // eslint-disable-line react-hooks/exhaustive-deps
   const hour = Math.floor(nowTokyoMin() / 60);
   const greet = hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -782,8 +867,8 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
     <section ref={rootRef} className={'trip' + (drag?.moved ? ' dragging' : '') + ` v-${view}` + (navOpen ? ' nav-open' : '')} aria-label="Plan your trip">
       <svg className="tp-logo" viewBox="0 0 84 40" aria-hidden="true"><path d="M4 22c14-14 30-14 44-4 10 7 20 6 30-2" /><path d="M10 33c12-9 24-9 36-2 9 5 18 5 28 0" /></svg>
       <header className="tp-head">
-        <h2>Hello, Explorer <span className="wave" aria-hidden="true">👋</span></h2>
-        <p>{greet}. Ready for your Kyoto days?</p>
+        {view === 'plan' ? <><h2>{trip.title || 'Your trip'}</h2><p>{TP.tripSpan(trip.days[0].date, trip.days[trip.days.length - 1].date)} · {placesN} place{placesN === 1 ? '' : 's'}{fareInfo.n ? ` · ¥${fareInfo.sum.toLocaleString('en-US')} bus fares${fareInfo.other ? ' + more' : ''}` : ''}</p></>
+          : <><h2>Hello, Explorer <span className="wave" aria-hidden="true">👋</span></h2><p>{greet}. Ready for your Kyoto days?</p></>}
       </header>
       <div className="tp-tools">
         <label className="tp-search"><Ic k="search" /><span className="sr-only">Search places to add</span>
@@ -796,52 +881,43 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
 
       {view === 'trip' && (
         <Scene trip={trip} active={di} theme={theme} seasonPick={seasonPick} strip={planner} onPick={openDay} onAddDay={() => { setTrip((t) => TP.addDay(t)); say('Day added.'); }} board={board} hint={!trip.hintSeen && !isPlanned}
-          photo={shown?.photo} photoInfo={shown?.photo && { artist: shown.photo.artist, license: shown.photo.license, badge: PHOTO_BADGE[shown.photo.match] }} dragging={!!drag?.moved}>
-          <article className="tp-card tp-feat">
-            <div className="txt">
-              <p className="lbl">YOUR TRIP</p>
-              <input className="title" value={trip.title} aria-label="Trip name" maxLength={28} onChange={(e) => setTrip((t) => ({ ...t, title: e.target.value }))} />
-              <h3>{sub}</h3>
-              <div className="stats">
-                <span><Ic k="cal" s={22} /><b><Roll value={trip.days.length} /> Day{trip.days.length > 1 ? 's' : ''}<small>{TP.dateLong(trip.days[0].date)}</small></b></span>
-                <span><Ic k="pin" s={22} /><b><Roll value={placesN} /> Place{placesN === 1 ? '' : 's'}<small>{placesN ? 'On your list' : 'Add a few'}</small></b></span>
-                <span><Ic k="bus" s={22} /><b>{fareInfo.n ? <>¥<Roll value={fareInfo.sum.toLocaleString('en-US')} /></> : '—'}<small>{fareInfo.n ? `Bus fares${fareInfo.other ? ' + more' : ''}` : 'No bus yet'}</small></b></span>
-              </div>
-              <button type="button" className="tp-btn" onClick={() => (isPlanned ? setView('agenda') : openDay(0))}>{isPlanned ? 'Open itinerary' : 'Start planning'} <span aria-hidden="true">→</span></button>
-            </div>
-            {after?.photo && <div className="ph" style={{ backgroundImage: `url("${BASE}${after.photo.src}")` }}><span className="pin">Then: {after.name}{afterT?.arrive != null ? `, ${TP.fmtHM(afterT.arrive)}` : ''}</span></div>}
-          </article>
+          photo={shown?.photo} photoInfo={shown?.photo && { artist: shown.photo.artist, license: shown.photo.license, badge: PHOTO_BADGE[shown.photo.match] }} dragging={!!drag?.moved} navOpen={navOpen}
+          photoOf={(x) => x.stops.map((q) => info(q.id)?.photo).find(Boolean) || null}>
+          <Ticket trip={trip} setTrip={setTrip} today={today} sub={sub} season={seasonPick || seasonWord(trip.days[0].date)} planned={isPlanned} cover={cover} then={cover && cover.id === after?.id && TP.tripWhen(trip, today).state !== 'past' ? `Then${afterT?.arrive != null ? ` ${TP.fmtHM(afterT.arrive)}` : ''}: ${after.name}` : null}
+            onOpen={() => (isPlanned ? openPlan(null) : openDay(0))}
+            stats={<>
+              <span><Ic k="cal" s={16} /><b><Roll value={trip.days.length} /> day{trip.days.length > 1 ? 's' : ''}</b></span>
+              <span><Ic k="pin" s={16} /><b><Roll value={placesN} /> place{placesN === 1 ? '' : 's'}</b></span>
+              <span title={fareInfo.n ? 'Adult bus fares of the legs planned so far' : undefined}><Ic k="bus" s={16} /><b>{fareInfo.n ? <>¥<Roll value={fareInfo.sum.toLocaleString('en-US')} />{fareInfo.other ? ' + more' : ''} bus</> : 'No bus yet'}</b></span>
+            </>} />
           {planner != null && trip.days[planner] && (
             <Planner key={planner} trip={trip} di={planner} setTrip={setTrip} info={info} ctx={ctx} onFocus={(si) => setFocus(si == null ? null : { day: planner, si })} onClose={() => { setPlanner(null); setFocus(null); }} onAdd={() => { setActive(planner); setAddKind('all'); setSheet('add'); }} onStart={() => { setActive(planner); setAddKind('station'); setSheet('add'); }} say={say} />
           )}
         </Scene>
       )}
-      {view === 'agenda' && <Agenda trip={trip} info={info} ctx={ctx} allLegs={allLegs} onOpen={(i) => { setView('trip'); openDay(i); }} />}
-      {view === 'map' && (
-        <div className="tp-full">
-          <TripMap theme={theme} full dayColors base={base} points={trip.days.flatMap((x, j) => TP.dayPoints(x).map((p, i) => { const q = info(p.id); return q && { xy: q.xy, name: q.name, photo: q.photo?.src, n: p.start ? null : i + 1 - (x.from ? 1 : 0), start: !!p.start, day: j }; }).filter(Boolean))}
-            legs={allLegs.flatMap((ls, j) => ls.flatMap((l) => (l?.parts ? l.parts.map((q) => ({ ...q, day: j })) : [])))} />
-          <div className="tp-daykey">{trip.days.map((x, j) => <span key={x.id} style={{ '--dc': DAY_HUES[j % 7] }}>Day {j + 1} · {TP.dayLabel(x.date)}</span>)}</div>
-        </div>
+      {view === 'plan' && (
+        <Itinerary trip={trip} setTrip={setTrip} di={di} all={planAll} onDay={(i) => openPlan(i)} onStop={(i, si) => openPlan(i, si)} openStop={openStop} focus={focus} setFocus={setFocus} info={info} ctx={ctx} allLegs={allLegs} theme={theme} base={base} playRef={playRef}
+          onAdd={() => { setAddKind('all'); setSheet('add'); }} onStart={() => { setAddKind('station'); setSheet('add'); }} onAddDay={() => { setTrip((t) => TP.addDay(t)); say('Day added.'); }} say={say}
+          wx={wxNow?.temperature != null ? <span className="ds-wx" title={`${wxNow.label} at ${wxMain.p.name}, ${TP.fmtHM(wxMain.t)}`}><WxIcon icon={wxNow.icon} night={wxNow.night} s={24} />{Math.round(wxNow.temperature)}°</span> : null} />
       )}
       {view === 'gallery' && (
         <TripGallery model={galModel} info={info} trip={trip} di={di} roomId={galRoom} onRoom={setGalRoom} onAdd={(id, dj) => addPlace(id, dj)} onList={openList}
-          onOpenDay={(j) => { viewTransition('view', () => setView('trip')); openDay(j); }} onShowMap={() => viewTransition('view', () => setView('map'))}
+          onOpenDay={(j) => { viewTransition('view', () => setView('trip')); openDay(j); }} onShowMap={() => openPlan(null)}
           walkFacts={walkFacts} badge={PHOTO_BADGE} dayLabel={TP.dayLabel} dayHues={DAY_HUES} />
       )}
 
-      <aside className="tp-side">
+      {view !== 'plan' && <aside className="tp-side">
         <div className="tp-card tp-wx">
           {wxMain ? (
             <>
               <div className="big">
                 <WxIcon icon={wxNow?.icon} night={wxNow?.night} s={60} />
-                <div><b>{wxNow?.temperature != null ? <><Roll value={Math.round(wxNow.temperature)} />°</> : '–'}</b><span>{wxNow?.pending ? 'Loading…' : wxNow?.error ? 'Forecast not available' : wxNow?.none ? 'No forecast yet' : wxNow?.label}</span></div>
+                <div><b>{wxNow?.temperature != null ? <><Roll value={Math.round(wxNow.temperature)} />°</> : '–'}</b><span>{wxNow?.pending ? 'Loading…' : wxNow?.error ? 'Forecast not available' : wxNow?.none ? (day.date < today ? 'No forecast' : 'No forecast yet') : wxNow?.label}</span></div>
               </div>
               <p className="loc">{wxMain.p.name}<small>{TP.dateLong(day.date)} · {TP.fmtHM(wxMain.t)}</small></p>
               <div className="tp-tree"><PixelTree season={seasonPick || seasonWord(day.date)} theme={theme} wind={wxNow?.wind} windDir={wxNow?.windDir} gust={wxNow?.gust} code={wxNow?.code} precip={wxNow?.precip} night={!!wxNow?.night} width={150} height={112}
                 label={`Pixel tree for ${seasonPick || seasonWord(day.date)}, moving with the forecast wind${wxNow?.wind != null ? ` of ${Math.round(wxNow.wind)} km/h` : ''} at ${wxMain.p.name}`} /></div>
-              {wxNow?.none && <p className="wx-note">Open-Meteo forecasts 7 days ahead; this date is beyond it.</p>}
+              {wxNow?.none && <p className="wx-note">{day.date < today ? 'This date has passed. The forecast starts today.' : 'Open-Meteo forecasts 7 days ahead; this date is beyond it.'}</p>}
               {wxNow?.error && <p className="wx-note">{wxNow.error}</p>}
               <div className="hours">
                 {wxCols.map((c, k) => { const w = fc(c.p.xy, day.date, c.t); return <div key={k}><span>{TP.fmtHM(c.t)}</span><WxIcon icon={w.icon} night={w.night} s={26} /><b>{w.temperature != null ? `${Math.round(w.temperature)}°` : '–'}</b>{c.label && <em>{c.label}</em>}</div>; })}
@@ -850,7 +926,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
           ) : <p className="wx-note">Add a place to see the weather at your planned times.</p>}
         </div>
         <div className="tp-card tp-mapcard">
-          <div className="hd"><h4>{isPlanned ? `Day ${di + 1} Map` : 'Kyoto Map'}</h4><button type="button" className="lnk" onClick={() => setView('map')}>Open full map ›</button></div>
+          <div className="hd"><h4>{isPlanned ? `Day ${di + 1} Map` : 'Kyoto Map'}</h4><button type="button" className="lnk" onClick={() => openPlan(isPlanned ? di : null)}>Open full map ›</button></div>
           <TripMap theme={theme} points={mapPoints} legs={mapLegs} playRef={playRef} base={base} />
         </div>
         <div className="tp-card tp-next">
@@ -870,7 +946,7 @@ function Trip({ d, byId, A, Tr, theme, seasonPick, fetchBusVariant, onClose, add
             <div className="empty"><p>Nothing planned yet. Pick a place below or search for one, then drop it on an ema.</p><button type="button" className="tp-btn sm" onClick={() => setSheet('add')}>+ Add a place</button></div>
           )}
         </div>
-      </aside>
+      </aside>}
 
       {view === 'trip' && (
         <section className="tp-card tp-worth" aria-label="Places worth adding">
@@ -972,20 +1048,26 @@ function useAllLegs(trip, ctx, enabled) {
 // there. Everything else waits until asked for: the hours, a place's stay and arrival time, the way of
 // travel and the bus to take open in place, one at a time.
 const fmtStay = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}` : `${m} min`);
-const legShort = (leg, mode) => {
+export const legShort = (leg, mode) => {
   if (!leg || leg.pending) return { t: 'Finding the way…', k: 'wait' };
   if (leg.error && !leg.option) return { t: mode === 'bus' ? 'No bus found' : 'No route found', k: 'warn' };
   if (leg.mode === 'bus') { const o = leg.option; return { t: `${o.number} · ${o.stops} stop${o.stops > 1 ? 's' : ''}${o.fare?.adult != null ? ` · ¥${o.fare.adult}` : ''}`, k: 'bus' }; }
   const far = (leg.mode === 'foot' && leg.duration_s > 7200) || (leg.mode === 'bike' && leg.duration_s > 10800);
   return { t: `${MODE_TEXT[leg.mode]} ${fmtDuration(leg.duration_s)}${far ? ' · far, try bus or drive' : ''}`, k: far ? 'warn' : leg.mode };
 };
-function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocus, say }) {
+export function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocus, say, embed = false, openStop = null, wx = null }) {
   const day = trip.days[di];
   const legs = useLegs(day, ctx);
   const tl = TP.timeline(day, legs.map((l) => (l && !l.pending ? { duration_s: l.duration_s } : null)));
   const off = day.from ? 1 : 0;
   const from = day.from ? info(day.from) : null;
-  const [open, setOpen] = useState(null);       // 'hours' | 'stop:i' | 'leg:i'
+  const [open, setOpen] = useState(openStop ? `stop:${openStop.si}` : null);       // 'hours' | 'stop:i' | 'leg:i'
+  const list = useRef(null);
+  useEffect(() => {   // a place picked on the map or on the hours: open its line and bring it into view
+    if (!openStop) return;
+    setOpen(`stop:${openStop.si}`);
+    list.current?.querySelector(`[data-si="${openStop.si}"]`)?.scrollIntoView({ block: 'nearest', behavior: reduce() ? 'auto' : 'smooth' });
+  }, [openStop?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const tog = (k) => setOpen((o) => (o === k ? null : k));
   useEffect(() => { const m = /^stop:(\d+)$/.exec(open || ''); onFocus?.(m ? +m[1] : null); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const dd = new Date(`${day.date}T00:00:00Z`);
@@ -993,12 +1075,13 @@ function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocu
   const big = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(dd);
   const patch = (si, p) => setTrip((t) => TP.patchStop(t, di, si, p));
   return (
-    <div className="tp-strip" role="dialog" aria-label={`Day ${di + 1} plan`}>
+    <div className={embed ? 'pl-day' : 'tp-strip'} role={embed ? 'region' : 'dialog'} aria-label={`Day ${di + 1} plan`} ref={list}>
       <header className="ds-h">
         <div><p className="ds-k">{wk} · DAY {di + 1}</p><h4>{big}</h4></div>
+        {wx}
         <span className="ds-acts">
           <button type="button" onClick={onAdd} aria-label="Add a place to this day"><Ic k="plus" s={18} /></button>
-          <button type="button" className="ds-close" onClick={onClose} aria-label="Roll the day up"><Ic k="up" s={18} /></button>
+          {!embed && <button type="button" className="ds-close" onClick={onClose} aria-label="Roll the day up"><Ic k="up" s={18} /></button>}
         </span>
       </header>
       <button type="button" className={'ds-hours' + (open === 'hours' ? ' on' : '')} onClick={() => tog('hours')} aria-expanded={open === 'hours'}>
@@ -1053,7 +1136,7 @@ function Planner({ trip, di, setTrip, info, ctx, onClose, onAdd, onStart, onFocu
                 )}
               </li>
             ),
-            <li key={s.id} className={'ds-row' + (open === ks ? ' open' : '') + (t?.late ? ' late' : '')} style={{ '--i': si * 2 + 2 }}>
+            <li key={s.id} data-si={si} className={'ds-row' + (open === ks ? ' open' : '') + (t?.late ? ' late' : '')} style={{ '--i': si * 2 + 2 }}>
               <button type="button" className="ds-stop" onClick={() => tog(ks)} aria-expanded={open === ks}>
                 <span className="t">{t?.arrive != null ? TP.fmtHM(t.arrive) : '––:––'}</span><i className="ds-dot" />
                 {x?.photo ? <i className="th" style={{ backgroundImage: `url("${BASE}${x.photo.src}")` }} /> : <i className="th none"><Ic k="house" s={16} /></i>}
@@ -1129,7 +1212,7 @@ function AddSheet({ kind0 = 'all', A, Tr, info, trip, di, query, setQuery, onAdd
   );
 }
 
-// ---------- all days as a list ----------
+// ---------- the sidebar ----------
 // The planner's sidebar: a frosted-glass rail of icons over the picture that unfolds into a panel with labels
 // (after a reference recording). Unfolding pushes the trip card and the middle column aside; the white
 // "you are here" pill grows from a circle into a capsule; the labels come in one after another. Changing
@@ -1138,11 +1221,11 @@ function AddSheet({ kind0 = 'all', A, Tr, info, trip, di, query, setQuery, onAdd
 // frame by frame); without them, or with reduced motion, they simply happen.
 const NAV_KEY = 'kyoto-trip-nav';
 const NAV = [
-  ['Plan', [['trip', 'home', 'Trip'], ['agenda', 'agenda', 'Agenda'], ['map', 'map', 'Trip map'], ['gallery', 'frame', 'Gallery']]],
+  ['Plan', [['trip', 'home', 'Trip'], ['plan', 'map', 'Itinerary'], ['gallery', 'frame', 'Gallery']]],
   ['Tools', [['notes', 'bell', 'Plan notes'], ['help', 'support', 'Help']]],
   ['Atlas', [['ask', 'spark', 'Ask the atlas'], ['back', 'back', 'Dashboard']]],
 ];
-const VIEWS = new Set(['trip', 'agenda', 'map', 'gallery']);
+const VIEWS = new Set(['trip', 'plan', 'gallery']);
 const GAL_KEY = 'kyoto-trip-gallery-room';
 // a kind chosen in the list leads to the matching Kyoto City room in the gallery
 const KIND_ROOM = { temple: 'kc-temples', shrine: 'kc-shrines', museum: 'kc-museums', viewpoint: 'kc-views', garden: 'kc-sights' };
@@ -1245,31 +1328,6 @@ function TripNav({ open, onToggle, view, onPick, notes }) {
   );
 }
 
-function Agenda({ trip, info, allLegs, onOpen }) {
-  return (
-    <div className="tp-agenda">
-      {trip.days.map((x, j) => {
-        const ls = allLegs[j] || [];
-        const tl = TP.timeline(x, ls.map((l) => (l && !l.pending ? { duration_s: l.duration_s } : null)));
-        const ps = TP.dayPoints(x);
-        return (
-          <section key={x.id} className="tp-card col" style={{ '--dc': DAY_HUES[j % 7] }}>
-            <header><b>Day {j + 1}</b><span>{TP.dateLong(x.date)} · {x.start}–{x.end}</span><button type="button" className="lnk" onClick={() => onOpen(j)}>Edit ›</button></header>
-            {ps.length ? (
-              <ol>{ps.map((p, i) => { const q = info(p.id); return (
-                <li key={p.id + i}>
-                  {i > 0 && <span className="lg">{legText(ls[i], true)}</span>}
-                  <span className="t">{tl.points[i]?.arrive != null ? TP.fmtHM(tl.points[i].arrive) : '–:–'}</span><b>{p.start ? 'Start · ' : ''}{q?.name || p.id}</b>
-                </li>); })}</ol>
-            ) : <p className="muted">Nothing planned. <button type="button" className="lnk" onClick={() => onOpen(j)}>Plan this day</button></p>}
-            {tl.overrun > 0 && <p className="warn">Runs {fmtDuration(tl.overrun * 60)} past {x.end}.</p>}
-          </section>
-        );
-      })}
-    </div>
-  );
-}
-
 // ---------- Support ----------
 function Help({ onClose, onReset, onAsk }) {
   const [sure, setSure] = useState(false);
@@ -1291,6 +1349,8 @@ function Help({ onClose, onReset, onAsk }) {
           <li>Click an ema (or the board) to open that day's plan. The “+” ema adds a day (up to {TP.MAX_DAYS}).</li>
           <li>Add places with the round + button, the search box, or the cards at the bottom: click a card, or drag it onto an ema.</li>
           <li>For each place, choose how to get there: walk, bus, cycle or drive. Set how long you stay and, if you like, a time to arrive.</li>
+          <li>Itinerary shows every day, or one of them, as a list beside the map with the hours below it. Click a place on any of the three to open it.</li>
+          <li>The Depart date on the ticket moves the whole trip.</li>
           <li>Play day walks the day's route on the map. Best order puts your places in the order with the least travel. Export .ics saves the plan for your calendar.</li>
         </ol>
         <h5>Where the numbers come from</h5>

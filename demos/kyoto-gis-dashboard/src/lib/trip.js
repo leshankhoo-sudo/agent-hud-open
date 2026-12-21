@@ -40,6 +40,16 @@ export const addDays = (iso, n) => {
 };
 export const dayLabel = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).format(new Date(`${iso}T00:00:00Z`));
 export const dateLong = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${iso}T00:00:00Z`));
+export const dateParts = (iso) => {
+  const f = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(new Date(`${iso}T00:00:00Z`));
+  return { wd: f({ weekday: 'short' }), d: f({ day: 'numeric' }), m: f({ month: 'short' }), y: iso.slice(0, 4) };
+};
+export function tripSpan(first, last) {   // "27 – 29 Dec 2026", "30 Dec 2026 – 1 Jan 2027"
+  const a = dateParts(first), b = dateParts(last);
+  if (first === last) return `${a.d} ${a.m} ${a.y}`;
+  if (a.y !== b.y) return `${a.d} ${a.m} ${a.y} – ${b.d} ${b.m} ${b.y}`;
+  return a.m === b.m ? `${a.d} – ${b.d} ${b.m} ${b.y}` : `${a.d} ${a.m} – ${b.d} ${b.m} ${b.y}`;
+}
 
 // ---- the plan ----
 let seq = 0;
@@ -74,6 +84,15 @@ export function removeDay(trip, di) {
   return { ...trip, days: days.map((d, i) => ({ ...d, date: addDays(days[0].date, i) })) };
 }
 export const setStartDate = (trip, iso) => ({ ...trip, days: trip.days.map((d, i) => ({ ...d, date: addDays(iso, i) })) });
+// where today stands against the trip: { state: 'ahead' | 'on' | 'past', n } with n = days until it starts, the
+// day of the trip it is, or days since it ended
+export function tripWhen(trip, today = tokyoDate()) {
+  const days = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+  const first = trip.days[0].date, last = trip.days[trip.days.length - 1].date;
+  if (today < first) return { state: 'ahead', n: days(today, first) };
+  if (today > last) return { state: 'past', n: days(last, today) };
+  return { state: 'on', n: days(first, today) + 1 };
+}
 export const setHours = (trip, di, start, end) => mapDay(trip, di, (d) => ({ ...d, start: parseHM(start) != null ? start : d.start, end: parseHM(end) != null ? end : d.end }));
 export const setFrom = (trip, di, id) => mapDay(trip, di, (d) => ({ ...d, from: id || null }));
 export function addStop(trip, di, id, { mode = 'foot' } = {}) {
