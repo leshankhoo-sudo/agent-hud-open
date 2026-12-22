@@ -2163,6 +2163,14 @@ const lookAt = async (pg, sel) => {
   const lp5 = await open('?loader=1', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await lp5.waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {});
   const f5 = await lp5.evaluate(() => { const r = document.querySelector('.kl-window').getBoundingClientRect(), s = document.querySelector('.kl-skip').getBoundingClientRect(); return { fits: r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth, skip: s.height >= 40 && s.right <= innerWidth }; }); const g5 = await gone(lp5);
   check('loading animation: with reduced motion one still picture; without a worker the page draws it itself; on a phone it fits; every one of them ends', g3 && (!b3 || Buffer.compare(a3, b3) === 0) && on4 && g4 && f5.fits && f5.skip && g5, JSON.stringify({ g3, same: !b3 || Buffer.compare(a3, b3) === 0, on4, g4, f5, g5 }));
+  // inside a frame that has no size at first (the online preview): it waits for one, instead of drawing a train of no width
+  const lp6 = await lb.newPage({ viewport: { width: 1280, height: 720 } }); lp6.on('pageerror', (e) => lErr.push(e.message));
+  await lp6.goto(at('data/municipalities_not_here')).catch(() => {}); await lp6.evaluate((u) => { document.body.innerHTML = ''; const f = document.createElement('iframe'); f.src = u; f.style.cssText = 'border:0;width:0;height:0'; document.body.style.margin = 0; document.body.append(f); setTimeout(() => { f.style.cssText = 'border:0;width:100vw;height:100vh'; }, 700); }, at('?loader=1'));
+  await lp6.waitForTimeout(600); const inF = () => lp6.frames().find((f) => f.url().includes('loader=1')); await inF().waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {});
+  const w6 = await inF().evaluate(() => { const r = document.querySelector('.kl-window')?.getBoundingClientRect(); return r ? Math.round(r.width) : 0; }), g6 = await inF().waitForFunction(() => !document.getElementById('loader'), null, { timeout: 30000 }).then(() => true, () => false);
+  // no frames drawn at all (a window nobody sees): the page is handed over all the same
+  const lp7 = await open('?loader=1', { before: () => { const W = window.Worker; window.Worker = class extends W { constructor(u, o) { super(/loader\/worker/.test(String(u)) ? URL.createObjectURL(new Blob(['onmessage = () => postMessage({ begin: true })'])) : u, o); } }; } }), g7 = await gone(lp7, 25000);
+  check('loading animation: in a frame without a size it waits for one; if nothing is ever drawn the page is handed over within 18 seconds', w6 > 600 && g6 && g7, JSON.stringify({ w6, g6, g7 }));
   check('loading animation: no page errors', lErr.length === 0, lErr.join(' | '));
   await lb.close();
 }

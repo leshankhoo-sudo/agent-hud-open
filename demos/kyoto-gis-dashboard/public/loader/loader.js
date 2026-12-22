@@ -19,10 +19,13 @@
     ['Kyoto City', '京都市', 'Almost there…'], ['The last square', '', '99%. Any minute now.'], ['Kyoto Prefecture', '京都府', 'Done!']];
 
   // whole device pixels for every square; a phone sees a narrower part of the journey, never smaller squares
-  var dpr = devicePixelRatio || 1, wide = Math.min(innerWidth * 0.92, 1500) * dpr, high = innerHeight * 0.44 * dpr;
-  var k = Math.max(1, Math.min(Math.floor(high / 66), Math.floor(wide / 132))), V = Math.min(232, Math.floor(wide / k));
+  var dpr = devicePixelRatio || 1, k = 1, V = 0;
+  function measure() {
+    var wide = Math.min(innerWidth * 0.92, 1500) * dpr, high = innerHeight * 0.44 * dpr;
+    k = Math.max(1, Math.min(Math.floor(high / 66), Math.floor(wide / 132))); V = Math.min(232, Math.floor(wide / k)); fit();
+  }
   function fit() { var w = V * k / dpr, m = Math.min(1, innerWidth * 0.94 / w); win.style.width = w * m + 'px'; win.style.height = 66 * k / dpr * m + 'px'; win.style.backgroundSize = 6 * k / dpr * m + 'px ' + 6 * k / dpr * m + 'px'; }
-  fit(); addEventListener('resize', fit);
+  measure(); addEventListener('resize', fit);
 
   function words(n) {
     if (n === stage.at) return; stage.at = n; var w = WORDS[n];
@@ -98,6 +101,10 @@
   box.querySelector('.kl-skip').addEventListener('click', function () { leave(false); });
   win.addEventListener('pointerdown', function (e) { var r = win.getBoundingClientRect(); if (send && !leaving) send({ tap: [(e.clientX - r.left) / r.width * V, (e.clientY - r.top) / r.height * 66] }); });
   window.kyotoLoader = { ready: function () { if (still.complete) ready(); else { still.onload = still.onerror = ready; setTimeout(ready, 2500); } }, shown: true, started: started, get stage() { return stage; } };
+  // no picture for a long time (a window nobody sees draws none): the page must be there all the same
+  setTimeout(function () { if (!leaving) leave(true); }, MOST + 5000);
   setTimeout(ready, MOST); setTimeout(function () { if (!played) leave(true); }, 6000);
-  words(0); begin();
+  words(0);
+  // inside a frame of another page the window may have no size yet: the train waits until there is something to measure
+  (function wait() { if (leaving) return; if (innerWidth < 200 || innerHeight < 160) return void setTimeout(wait, 40); measure(); begin(); })();
 })();
