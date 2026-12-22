@@ -208,7 +208,7 @@ check('the front card flips to its photo credit', await page.evaluate(() => docu
 // as one layer
 const depthChk = await page.evaluate(() => {
   const card = document.querySelector('.ex-card');
-  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-pic'], '#credits': ['.mate-head', '.mate-line'] };
+  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-pic'] };
   const look = (el) => { const c = getComputedStyle(el); return [c.translate, c.rotate, c.scale, c.opacity].join('|'); };
   const still = [];
   for (const [root, sels] of Object.entries(layers)) {
@@ -1100,6 +1100,10 @@ const swing = []; for (let i = 0; i < 8; i++) { swing.push(await rp.evaluate(() 
 await rp.waitForFunction(() => document.querySelector('.outro.st3'), null, { timeout: 20000 }).catch(() => {});
 await rp.waitForTimeout(1500);
 const ob2 = { ...(await obAt()), ...(await rp.evaluate(() => { const o = document.querySelector('.outro'), h = document.querySelector('.mate-head').getBoundingClientRect(), wire = document.querySelector('.mate-wire path').getBoundingClientRect(), last = [...document.querySelectorAll('.mate-card')].map((e) => e.getBoundingClientRect()); return { old: !!o.querySelector('.swarm, .op, video'), lamps: o.querySelectorAll('.mate-lamp').length, seasons: [...o.querySelectorAll('.mate')].map((e) => ['spring', 'summer', 'autumn', 'winter'].find((k) => e.classList.contains(k))).join(), wide: wire.left <= 0 && wire.right >= innerWidth, clear: last.every((r) => r.top > h.bottom && r.left >= 0 && r.right <= innerWidth), sky: getComputedStyle(o.querySelector('.ps-sky')).backgroundImage.includes('gradient'), text: o.innerText }; })) };
+// its drawn layers follow the pointer, near ones further than far ones, each by its own translate
+const finAt = async (x) => { await rp.mouse.move(x, 860, { steps: 4 }); await rp.waitForTimeout(1800); return rp.evaluate(() => ['far', 'mid', 'city', 'hill'].map((k) => parseFloat(document.querySelector(`.outro .ps-${k}`).style.translate) || 0)); };
+const finL = await finAt(40), finR = await finAt(1400), finD = finL.map((v, i) => Math.round(Math.abs(v - finR[i]) * 10) / 10);
+check('closing page: the drawn hills and town follow the pointer, near ones further than far ones', finD[0] > 2 && finD.every((v, i) => !i || v > finD[i - 1]), JSON.stringify(finD));
 await rp.evaluate(() => scrollBy(0, -1600)); await rp.waitForTimeout(2000);
 const ob3 = await obAt();
 await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' })); await rp.waitForFunction(() => document.querySelector('.outro.st3'), null, { timeout: 15000 }).catch(() => {}); await rp.waitForTimeout(700);
