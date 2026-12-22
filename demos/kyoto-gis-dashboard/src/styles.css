@@ -38,6 +38,9 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* the page never slides sideways: whatever reaches past an edge (layers that move, a row that is too long) is cut there.
+   clip and not hidden: hidden would make this a scroller of its own and the sticky pages would stop sticking */
+#root { overflow-x: clip; }
 html { scroll-behavior: auto; }
 body { background: radial-gradient(120% 80% at 50% -10%, #11264f 0%, var(--bg) 60%) fixed, var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
 a { color: var(--indigo-2); }
@@ -2194,9 +2197,11 @@ html[data-loader] :is(.ld-nav, .ld-copy > *, .ld-scroll i) { animation-play-stat
   .brand > div { min-width: 0; }
   .brand h1 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nav-btn { min-height: 36px; padding: 6px 10px; }
+  .status { margin-left: -56px; width: calc(100% + 218px); gap: 6px; }   /* the second row starts under the season button, so five buttons fit a 320 px phone */
   .status .btn { min-height: 34px; padding: 4px 6px; font-size: 12.5px; white-space: nowrap; }
   .status .btn .full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* still the button's name for a screen reader */
   .status .btn .short { display: inline; }
+  @media (max-width: 345px) { .nav-btn { padding: 6px 7px; gap: 4px; font-size: 12px; } }   /* clear of the music control */
   .app.no-right .edge-btn.r { bottom: 100px; }   /* clear of the map attribution */
   .status .btn.lang-order { font-size: 0; gap: 0; flex: 0 0 auto; padding: 4px 8px; }
   .status .btn.lang-order span { font-size: 10px; }
