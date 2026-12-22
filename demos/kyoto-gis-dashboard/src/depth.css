@@ -185,6 +185,8 @@
    whole page at once. Their heights are fixed in CSS,
    so nothing moves when they come back into view. */
 .explore { content-visibility: auto; contain-intrinsic-size: auto 100svh; }
+/* on a phone the section is taller than the screen: its real height from the start, or everything below it jumps the first time it is passed */
+@media (max-width: 760px) { .explore { content-visibility: visible; } }
 /* CSS animations rest while their section is off screen (App.jsx sets data-anim), while the trip planner covers
    the panel (the cards' turning border light), and the sort hint unless the dashboard is turned over */
 [data-anim='off'], [data-anim='off'] *, [data-anim='off'] *::before, [data-anim='off'] *::after, [data-anim='off']::before, [data-anim='off']::after { animation-play-state: paused !important; }

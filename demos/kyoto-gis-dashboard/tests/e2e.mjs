@@ -97,6 +97,8 @@ const psAt = (f) => page.evaluate(async (f) => {
   const s = document.getElementById('passage'), cover = document.getElementById('top');
   const top = s.getBoundingClientRect().top + scrollY, ch = cover.offsetHeight, span = s.offsetHeight - innerHeight;
   scrollTo(0, f < 0 ? ch * -f : top + ch + (span - ch) * f); await new Promise((r) => setTimeout(r, 1300));
+  // on a busy machine the layers arrive later: measure once the front one has come to rest (3 s at most)
+  for (let y = NaN, t = performance.now(); performance.now() - t < 3000;) { const now = document.querySelector('.ps-fore').getBoundingClientRect().top; if (Math.abs(now - y) < 0.1) break; y = now; await new Promise((r) => setTimeout(r, 150)); }
   const st = document.querySelector('.ps-stage').getBoundingClientRect().top;
   const off = (k) => Math.round(document.querySelector('.ps-' + k).getBoundingClientRect().top - st);
   return { stage: Math.round(st), far: off('far'), mid: off('mid'), city: off('city'), fore: off('fore'), cover: +getComputedStyle(cover.querySelector('.ld-stage')).opacity };
@@ -1219,6 +1221,8 @@ await ph.locator('.nav-btn').click();
 await exploreTab(ph); await ph.locator('#q').fill('A00230');
 await ph.locator('.results button').first().click();
 await ph.waitForTimeout(1500);
+// the driver scrolls the whole page when it reaches for something in a panel that is still sliding in; a person has the map page at the top
+await ph.evaluate(() => document.getElementById('dashboard').scrollIntoView()); await ph.waitForTimeout(700);
 const phs = await ph.evaluate(() => { const r = document.querySelector('aside.right').getBoundingClientRect(); const t = document.querySelector('.theme-toggle').getBoundingClientRect(); const x = document.querySelector('.detail .x:not(.hide-btn)').getBoundingClientRect(); const d = document.getElementById('dashboard').getBoundingClientRect(); return { sheetTop: r.top - d.top, sheetBottom: r.bottom - d.top, vh: d.height, leftShown: getComputedStyle(document.querySelector('#explore-panel')).display !== 'none', overlap: !(t.right < x.left || t.left > x.right || t.bottom < x.top || t.top > x.bottom), sw: document.documentElement.scrollWidth }; });
 check('phone: picking a result closes the drawer and opens a bottom sheet', !phs.leftShown && phs.sheetTop > phs.vh * 0.25 && Math.abs(phs.sheetBottom - phs.vh) < 2, JSON.stringify(phs));
 check('phone: theme switch does not cover the close button; still no horizontal scroll', !phs.overlap && phs.sw <= 390);
@@ -1347,6 +1351,8 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const wb = await wxp.boundingBox();
   await sp.evaluate(() => addEventListener('pointermove', (e) => { window.__ptr = [e.clientX, e.clientY]; }, { passive: true }));
   await sp.mouse.move(wb.x + wb.width * 0.3, wb.y + wb.height * 0.3, { steps: 3 }); await sp.waitForTimeout(400);
+  // it glides there: on a busy machine give it up to 3 s to arrive
+  await sp.waitForFunction(() => { const el = document.querySelectorAll('.ft-panel')[3], r = el.getBoundingClientRect(); return Math.abs(parseFloat(el.style.getPropertyValue('--lx')) - (window.__ptr[0] - r.left)) < 3 && Math.abs(parseFloat(el.style.getPropertyValue('--ly')) - (window.__ptr[1] - r.top)) < 3; }, null, { timeout: 3000 }).catch(() => {});
   // the light against where the pointer is in the panel now (the panel may still be widening)
   const lt1 = await sp.evaluate(() => { const el = document.querySelectorAll('.ft-panel')[3], r = el.getBoundingClientRect(); return [parseFloat(el.style.getPropertyValue('--lx')) - (window.__ptr[0] - r.left), parseFloat(el.style.getPropertyValue('--ly')) - (window.__ptr[1] - r.top), +el.style.getPropertyValue('--lo')]; });
   await wxp.locator('.ft-go').click(); await sp.waitForTimeout(2600);
@@ -1391,11 +1397,16 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   const pg = await pp.evaluate(() => window.__kyotoSort.geo), pbx = await pp.locator('.sort-in').boundingBox();
   await pp.evaluate(() => { window.__taps = []; const el = document.querySelector('.sort-in'); for (const t of ['pointerdown', 'pointerup', 'pointercancel']) el.addEventListener(t, (e) => window.__taps.push(`${t}:${Math.round(e.timeStamp)}`), true); });
   // two touch taps 150 ms apart, sent inside the page: the test driver alone can take over 600 ms between taps on a loaded machine
-  await pp.evaluate(async ({ x, y }) => {
-    const el = document.querySelector('.sort-in'), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y };
-    const tap = () => { el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); };
-    tap(); await new Promise((r) => setTimeout(r, 150)); tap();
-  }, { x: pbx.x + pg.cx, y: pbx.y + pg.cy });
+  // (and if the page itself was held up and the second one came over 450 ms later, that was no double-tap: once more)
+  for (let i = 0; i < 4; i++) {
+    const gap = await pp.evaluate(async ({ x, y }) => {
+      const el = document.querySelector('.sort-in'), o = { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y };
+      const tap = () => { el.dispatchEvent(new PointerEvent('pointerdown', o)); const up = new PointerEvent('pointerup', o); el.dispatchEvent(up); return up.timeStamp; };
+      const first = tap(); await new Promise((r) => setTimeout(r, 150)); return tap() - first;
+    }, { x: pbx.x + pg.cx, y: pbx.y + pg.cy });
+    if (gap < 450) break;
+    await pp.waitForTimeout(800);
+  }
   await pp.waitForTimeout(700);
   const pl = await pp.evaluate(() => { const m = document.querySelector('.sc-mid').getBoundingClientRect(), l = document.querySelector('.sc-col.l').getBoundingClientRect(); return { mode: window.__kyotoSort.mode, stacked: l.top >= m.bottom - 1, sw: document.documentElement.scrollWidth, back: getComputedStyle(document.querySelector('.sort-back')).visibility, counters: getComputedStyle(document.querySelector('.sort-counts')).display, hint: document.querySelector('.sc-hint')?.textContent || '' }; });
   await pp.screenshot({ path: `${out}/16-sort-phone.png` });
@@ -2195,6 +2206,25 @@ const lookAt = async (pg, sel) => {
   const nar = await s.evaluate(() => { const d = document.documentElement, b = [...document.querySelectorAll('#dashboard .status .btn')].map((e) => e.getBoundingClientRect()).filter((r) => r.width); scrollTo(60, scrollY); const x = scrollX; scrollTo(0, scrollY); return { wide: d.scrollWidth - d.clientWidth, x, n: b.length, left: Math.round(Math.min(...b.map((r) => r.left))), right: Math.round(Math.max(...b.map((r) => r.right))), w: d.clientWidth }; }); await n.close();
   check('small phone (360 px): the five buttons of the map page fit on the screen, and the page does not slide sideways', nar.wide === 0 && nar.x === 0 && nar.n === 5 && nar.left >= 8 && nar.right <= nar.w - 8, JSON.stringify(nar));
   check('sheets open beside the tool rail, and the house waits until they close; on a phone Explore stays inside the screen', a.gap >= 4 && a.house === 0 && back > 0.9 && over.length === 0, JSON.stringify({ a, back, over }));
+}
+// ---------- phone: the season, music and theme buttons step aside while the page is read, and never over the map page ----------
+{
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(); await p.goto(url); await p.waitForSelector('.map-tools.rail', { timeout: 60000 }); await p.waitForTimeout(2000);
+  const tall = () => p.evaluate(() => document.getElementById('explore').offsetHeight), tall0 = await tall();   // Explore has its real height before it was ever on screen
+  const bar = () => p.evaluate(() => [document.documentElement.dataset.bar || 'shown', ...['.season-badge', '.music', '.theme-toggle'].map((q) => +getComputedStyle(document.querySelector(q)).opacity)].join(' '));
+  const at = async (y) => { await p.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), y); await p.waitForTimeout(600); return bar(); };
+  const s = { top: await at(0) }; await at(700); s.down = await at(1500); s.jitter = await at(1494); s.up = await at(1450);
+  // the map page is 300 px below the top of the screen and the reader scrolls towards it; then what is above it gets shorter, without any scrolling
+  const map = await p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), look = () => document.documentElement.dataset.bar || 'shown', d = document.getElementById('dashboard'), pad = document.createElement('div');
+    document.documentElement.style.overflowAnchor = 'none'; pad.style.height = '300px'; d.before(pad);
+    const y0 = d.getBoundingClientRect().top + scrollY; scrollTo(0, y0 - 360); await wait(300); scrollTo(0, y0 - 380); await wait(300); scrollTo(0, y0 - 300); await wait(400);
+    const before = look(), y = scrollY; pad.remove(); await wait(700);
+    const after = look(), same = scrollY === y, header = Math.round(d.getBoundingClientRect().top); document.documentElement.style.overflowAnchor = ''; return { before, after, same, header };
+  });
+  await p.waitForTimeout(400); const over = await bar(); await p.evaluate(() => document.getElementById('explore').scrollIntoView()); await p.waitForTimeout(800); const tall1 = await tall(); await c.close();
+  check('phone: Explore does not grow when it is reached, so what is below it does not jump', tall0 > 844 && tall1 === tall0, JSON.stringify([tall0, tall1]));
+  check('phone: the season, music and theme buttons step aside while scrolling down and return on a small scroll up; over the map page they stay, also when the page above it changes its height', s.top === 'shown 1 1 1' && s.down === 'away 0 0 0' && s.jitter === 'away 0 0 0' && s.up === 'shown 1 1 1' && map.before === 'away' && map.after === 'shown' && map.same && map.header === 0 && over === 'shown 1 1 1', JSON.stringify({ s, map, over }));
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);
