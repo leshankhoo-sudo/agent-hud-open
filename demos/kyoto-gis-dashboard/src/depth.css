@@ -12,7 +12,7 @@
    parts below use none of them: resetting the variables there stops the restyle at that element instead
    of going through everything inside it (README 7zb; tests/e2e.mjs checks that every layer still moves). */
 .explore .ex-bg i, .explore .ex-card, .explore .ex-ctl, .explore .ex-place, .explore .ex-actions, .explore .season-drift,
-.story .scard, .features .ft-toggle, .features .ft-body, .outro .mate,
+.story .scard, .features .ft-toggle, .features .ft-body,
 .landing .ld-nav > ul, .landing .ld-brand, .landing .ld-btns { --mx: initial; --my: initial; --p: initial; }
 
 /* ----- page 1: video far, text near, petals nearest ----- */
@@ -42,14 +42,14 @@
    Passage.jsx). The front (--fg) is the seasons section's background. */
 .landing { z-index: 2; background: transparent; }
 .landing .ld-stage { background: #0e0b10; opacity: calc(1 + (var(--p, 0) + .18) * 1.9); }
-/* At rest the cover keeps its own dark foot (styles.css). Only while it scrolls away does that foot give way
-   to the colour at the top of the sky behind it (season and theme), so the cover melts into the sky; at rest
-   that colour is not shown at all (in the light theme it is a pale peach or blue, which washed over the video). */
+/* At rest the cover keeps its own dark foot (styles.css). As it scrolls away the foot goes, and the cover's lower edge
+   is let out over up to 46vh: what shows there is the drawn view behind it, hills and all, so no line is left between
+   the two. (A strip in the colour of the sky used to do this; it could only match the sky at one height.) */
 .landing::after { opacity: calc(1 + var(--p, 0) * 2.4); }
-.landing::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26vh; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--ps-sk1) 88%, transparent) 72%, var(--ps-sk1));
-  opacity: calc(var(--p, 0) * -2.4); }
-@media (prefers-reduced-motion: reduce) { .landing::before { display: none; } .landing::after { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .landing { --let: clamp(0vh, var(--p, 0) * -150vh, 46vh); -webkit-mask-image: linear-gradient(0deg, transparent, #000 var(--let)); mask-image: linear-gradient(0deg, transparent, #000 var(--let)); }
+}
+@media (prefers-reduced-motion: reduce) { .landing::after { opacity: 1; } }
 .passage { --fg: #0c0a0f; position: relative; z-index: 1; height: calc(max(100svh, 560px) + 220svh); margin-top: calc(-1 * max(100svh, 560px)); }
 .ps-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; isolation: isolate; background: var(--fg); }
 .ps-art { position: absolute; inset: 0; }
@@ -128,14 +128,7 @@
 .features { perspective: 1500px; }
 .features .ft-head { translate: calc(var(--mx, 0) * -9px) calc(var(--p, 0) * 9px); }
 .features .ft-row { rotate: y calc(var(--mx, 0) * 1.5deg); }
-.features .ft-blob { translate: calc(var(--mx, 0) * 34px) calc(var(--my, 0) * 22px); }
-
-/* ----- Closing: the four clips shift by different amounts, the card floats above them ----- */
-.outro { background: none; -webkit-mask-image: none; mask-image: none; }
-.outro .op canvas { translate: calc(var(--mx, 0) * (var(--i) - 1.5) * -7px) calc(var(--my, 0) * -5px); }
-.outro .mate-head { translate: calc(var(--mx, 0) * 6px) calc(var(--my, 0) * 3px); }
-.outro .mate-line { translate: calc(var(--mx, 0) * 12px) calc(var(--my, 0) * 6px); }
-:root[data-theme='light'] .outro .ist-credit { color: var(--mute); }
+.features .ft-pic { translate: calc(var(--mx, 0) * -10px) calc(var(--my, 0) * -7px); }
 
 /* ----- joins between sections: sharp, with their own space ----- */
 .seam { position: relative; height: clamp(116px, 19vh, 184px); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: clamp(12px, 2vw, 26px);

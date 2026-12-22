@@ -117,7 +117,7 @@ const Chapter = () => {
 // ---- beats 10-28: the real site. Sort the data -> double-click the sphere -> fast-forward -> the 済 seal
 // the sort shot's moves, worked out from its clip (the test cut's, or the full tour's: both use the same beat map)
 const cx = (b) => b.x + b.width / 2, cy = (b) => b.y + b.height / 2;
-const sortRig = (S) => {
+export const sortRig = (S) => {
 const btn = S.boxes.sortBtn, sph = S.boxes.sphere, seal = S.boxes.seal;
 const ev = (label) => S.events.find((e) => e.label === label);
 const CLICK = Math.round(ev('sort').frame), DBL = Math.round(ev('sphere').frame), IMPACT = (25 - 10) * BEAT;

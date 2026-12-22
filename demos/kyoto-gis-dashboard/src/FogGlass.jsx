@@ -61,6 +61,7 @@ export default function FogGlass({ active, draw, api, reduce }) {
     s.go = () => { if (!s.raf && on.current) { s.last = 0; s.raf = requestAnimationFrame(frame); } };
     let n = 0;
     api.current = {
+      redraw: () => { if (on.current && !s.raf) paint(performance.now()); },   // the picture behind has arrived
       tick: () => { if (on.current && !s.raf && ++n % 3 === 0) paint(performance.now()); },
       wipe: (x, y) => {   // in the card's own pixels
         if (!s.W || !on.current) return;

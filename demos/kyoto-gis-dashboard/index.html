@@ -6,9 +6,48 @@
     <title>Kyoto Prefecture Travel Atlas</title>
     <meta name="description" content="Kyoto Prefecture on one map: an interactive dashboard for finding places, following the city buses and planning your days." />
       <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23e8572f'%3E%3Crect x='3' y='7' width='26' height='3.4' rx='1.4'/%3E%3Crect x='6' y='12.5' width='20' height='2.4' rx='1'/%3E%3Crect x='8.4' y='10' width='2.6' height='18' rx='1'/%3E%3Crect x='21' y='10' width='2.6' height='18' rx='1'/%3E%3C/g%3E%3C/svg%3E" />
+    <style>
+      /* The loading animation (public/loader). Its styles are here so that it is the very first thing on the screen. */
+      #loader { --k-bg: #f1e8d6; --k-line: rgba(132, 104, 62, .11); --k-ink: #3b2d22; --k-soft: #7d6a55; --k-rim: #fffaf0; --k-shade: rgba(96, 66, 30, .2);
+        position: fixed; inset: 0; z-index: 2147483000; display: grid; place-content: center; justify-items: center; overflow: hidden; color: var(--k-ink); touch-action: none; user-select: none; -webkit-user-select: none; }
+      html[data-theme='dark'] #loader { --k-bg: #12121c; --k-line: rgba(196, 190, 226, .06); --k-ink: #f4ecdd; --k-soft: #a9a0a6; --k-rim: #efe4cf; --k-shade: rgba(0, 0, 0, .55); }
+      #loader .kl-paper { position: absolute; inset: 0; background: linear-gradient(var(--k-line) 1px, transparent 1px) 50% 50% / 30px 30px, linear-gradient(90deg, var(--k-line) 1px, transparent 1px) 50% 50% / 30px 30px, var(--k-bg); }
+      #loader .kl-window { position: relative; box-sizing: content-box; border: clamp(5px, .6vw, 9px) solid var(--k-rim); border-radius: 999px; overflow: hidden; background-color: #f3ead6; background-image: linear-gradient(#e4d6b8 17%, transparent 17%), linear-gradient(90deg, #e4d6b8 17%, transparent 17%); box-shadow: 0 2px 0 var(--k-shade), 0 26px 60px -18px var(--k-shade); cursor: pointer; }
+      #loader .kl-view { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+      #loader .kl-text { position: relative; margin-top: clamp(22px, 4vh, 38px); text-align: center; }
+      #loader .kl-place { position: relative; height: 38px; width: min(90vw, 560px); }
+      #loader .kl-line { position: absolute; inset: 0; margin: 0; font: 600 clamp(23px, 2vw, 29px)/38px 'Shippori Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', serif; letter-spacing: .005em; white-space: nowrap; animation: klIn .42s cubic-bezier(.2, .8, .2, 1) both; }
+      #loader .kl-line span { margin-left: .55em; font-size: .64em; color: var(--k-soft); }
+      #loader .kl-line.out { animation: klOut .3s ease-in both; }
+      #loader .kl-say { margin: 7px 0 0; font: 400 14px/1.5 'IBM Plex Sans', 'Yu Gothic UI', system-ui, sans-serif; color: var(--k-soft); }
+      #loader .kl-skip { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 20px; border: 1px solid color-mix(in srgb, var(--k-ink) 26%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--k-bg) 80%, transparent); color: var(--k-ink); font: 500 13.5px 'IBM Plex Sans', system-ui, sans-serif; cursor: pointer; transition: background-color .2s, transform .16s; }
+      #loader .kl-skip:hover { background: color-mix(in srgb, var(--k-ink) 9%, var(--k-bg)); }
+      #loader .kl-skip:active { transform: scale(.97); }
+      #loader .kl-skip:focus-visible { outline: 2px solid var(--k-ink); outline-offset: 3px; }
+      #loader .kl-full { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; }
+      #loader[data-covered] > :not(.kl-full) { visibility: hidden; }
+      #loader[data-out] { opacity: 0; pointer-events: none; transition: opacity .55s cubic-bezier(.4, 0, .4, 1); }
+      @keyframes klIn { from { opacity: 0; transform: translateY(9px); } }
+      @keyframes klOut { to { opacity: 0; transform: translateY(-7px); } }
+      @media (prefers-reduced-motion: reduce) { #loader .kl-skip { transition: none; } #loader .kl-line, #loader .kl-line.out { animation: none; } #loader .kl-line.out { display: none; } }
+    </style>
+    <script>
+      /* Before anything is painted: the saved theme, and that the loading animation is on (the cover's words wait for it). */
+      (function (h) { var t; try { t = localStorage.getItem('kyoto-gis-theme'); } catch (e) { t = null; }
+        h.dataset.theme = t === 'light' || t === 'dark' ? t : matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; h.dataset.loader = ''; })(document.documentElement);
+    </script>
   </head>
   <body>
+    <div id="loader" role="progressbar" aria-label="Loading the Kyoto Prefecture Travel Atlas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="kl-paper"></div>
+      <div class="kl-window" aria-hidden="true"><canvas class="kl-view"></canvas></div>
+      <div class="kl-text"><div class="kl-place"></div><p class="kl-say"></p></div>
+      <canvas class="kl-full" aria-hidden="true"></canvas>
+      <button class="kl-skip" type="button">Skip</button>
+    </div>
     <div id="root"></div>
+    <script src="/loader/art.js"></script>
+    <script src="/loader/loader.js"></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

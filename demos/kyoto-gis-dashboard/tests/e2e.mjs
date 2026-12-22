@@ -208,7 +208,7 @@ check('the front card flips to its photo credit', await page.evaluate(() => docu
 // as one layer
 const depthChk = await page.evaluate(() => {
   const card = document.querySelector('.ex-card');
-  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-blob'], '#credits': ['.mate-head', '.mate-line'] };
+  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-pic'], '#credits': ['.mate-head', '.mate-line'] };
   const look = (el) => { const c = getComputedStyle(el); return [c.translate, c.rotate, c.scale, c.opacity].join('|'); };
   const still = [];
   for (const [root, sels] of Object.entries(layers)) {
@@ -240,6 +240,8 @@ await page.locator('.ft-panel').nth(4).hover();
 await page.waitForTimeout(1100);
 const ftw = await page.evaluate(() => [...document.querySelectorAll('.ft-panel')].map((e) => Math.round(e.getBoundingClientRect().width)));
 check('feature strip: the hovered panel opens sideways, the others fold', ftw[4] > 4 * ftw[0] && (await page.locator('.ft-panel.open h3').innerText()) === 'Journeys & Fares', ftw.join(','));
+const ftPic = await page.evaluate(async () => { const im = [...document.querySelectorAll('.ft-pic img')], t = document.documentElement.dataset.theme || 'dark'; await Promise.all(im.map((i) => i.decode().catch(() => {}))); return { n: im.length, ok: im.every((i) => i.naturalWidth === 1200 && i.src.includes(`-${t}.webp`)), keys: im.map((i) => i.src.match(/features\/(\w+)-/)?.[1]).join() }; });
+check('feature strip: every panel has a picture of its part of the dashboard, in the colours of the theme', ftPic.n === 6 && ftPic.ok && ftPic.keys === 'map,density,walk,weather,fares,sources', JSON.stringify(ftPic));
 await page.locator('.ft-panel.open .ft-go').click();
 await page.waitForTimeout(1500);
 check('feature panel button opens that part of the dashboard', (await page.locator('.sheet').innerText()).includes('9 journeys'));
@@ -764,8 +766,8 @@ const rmAt = () => rm.evaluate(() => { const r = document.querySelector('.mate-c
 const rmStill = () => rm.evaluate(() => [...document.querySelectorAll('.mate')].map((e) => e.style.transform).join());
 const rmA = await rmStill(); await rm.mouse.move(...await rmAt()); await rm.waitForTimeout(300); const rmB = await rmStill();
 await rm.mouse.click(...await rmAt()); await rm.waitForTimeout(400);
-const rmCard = await rm.evaluate(() => ({ over: document.querySelector('.mate-card').classList.contains('over'), anims: document.querySelector('.mate-flip').getAnimations().length, swarm: !!document.querySelector('.swarm'), fog: document.querySelector('.mate-fog').width > 200 }));
-check('reduced motion: the member cards are there without the build, hang still under the pointer and turn over at once', rmA === rmB && rmA.length > 40 && rmCard.over && rmCard.anims === 0 && !rmCard.swarm && rmCard.fog, JSON.stringify({ rmCard, still: rmA === rmB }));
+const rmCard = await rm.evaluate(() => ({ over: document.querySelector('.mate-card').classList.contains('over'), anims: document.querySelector('.mate-flip').getAnimations().length, step: document.querySelector('.outro').className, fog: document.querySelector('.mate-fog').width > 200 }));
+check('reduced motion: the member cards are there at once, hang still under the pointer and turn over at once', rmA === rmB && rmA.length > 40 && rmCard.over && rmCard.anims === 0 && /\bst3\b/.test(rmCard.step) && rmCard.fog, JSON.stringify({ rmCard, still: rmA === rmB }));
 await rm.close();
 
 // 8z. landmark symbols: three levels by zoom, hover, selection and search break the zoom limits, both themes
@@ -1087,37 +1089,28 @@ const rip2 = await rp.evaluate(() => ({ n: window.__koiRipples(), pe: getCompute
 check('koi pond: thrown food sends ripples that overlap, fade away and stay under the cards', rip1 === 6 && rip2.n === 0 && rip2.pe === 'none' && rip2.z, `${rip1} ${JSON.stringify(rip2)}`);
 // the pointer light and its button were removed at the owner's request (2026-12-22)
 check('no pointer light: neither its canvas nor its button is on the page', await rp.evaluate(() => !document.querySelector('.cursor-light, .fx-toggle') && !window.__cursorLight));
-// the closing scene
-// start from the top, so the closing is taken apart whatever an earlier step left it as
+// the closing page: the drawn Kyoto in the evening, a wire with lanterns, and the four cards (README 7zk)
+// start from the top, so the closing is empty whatever an earlier step left it as
 await rp.evaluate(() => scrollTo(0, 0)); await rp.waitForFunction(() => document.querySelector('.outro.st0'), null, { timeout: 6000 }).catch(() => {});
+const obAt = () => rp.evaluate(() => ({ st: +(document.querySelector('.outro').className.match(/st(\d+)/) || [])[1], cards: [...document.querySelectorAll('.mate')].map((e) => +getComputedStyle(e).opacity), head: +getComputedStyle(document.querySelector('.mate-head')).opacity, top: getComputedStyle(document.querySelector('.mate-top')).visibility, wired: document.querySelector('.mate-line').classList.contains('wired') }));
+const ob0 = await obAt();
 await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' }));
-await rp.waitForTimeout(400);
-const ob0 = await rp.evaluate(() => ({ panels: document.querySelectorAll('.op.on').length, cards: [...document.querySelectorAll('.mate')].map((e) => +getComputedStyle(e).opacity), head: getComputedStyle(document.querySelector('.mate-head')).visibility }));
-await rp.waitForFunction(() => document.querySelector('.outro.st5'), null, { timeout: 15000 }).catch(() => {});
-await rp.waitForTimeout(700);
-const ob1 = await rp.evaluate(() => ({ ptrs: document.querySelectorAll('.swarm .sw-ptr').length, cols: document.querySelectorAll('.sw-col').length, boxes: [...document.querySelectorAll('.sw-ph em')].map((e) => e.textContent), cross: document.querySelectorAll('.sw-ph svg line').length, gaps: [...document.querySelectorAll('.sw-gap em')].map((e) => e.textContent), panels: document.querySelectorAll('.op.on').length, pe: document.querySelector('.swarm') ? getComputedStyle(document.querySelector('.swarm')).pointerEvents : 'missing' }));
-await rp.waitForFunction(() => document.querySelector('.outro.st9 .sw-box'), null, { timeout: 15000 }).catch(() => {});
-const ob1c = await rp.evaluate(() => ({ boxes: [...document.querySelectorAll('.sw-box em')].map((e) => e.textContent), head: document.querySelector('.mate-head').innerText.replace(/\s+/g, ' '), wired: document.querySelector('.mate-line').classList.contains('wired') }));
-await rp.waitForFunction(() => document.querySelector('.outro.st10'), null, { timeout: 15000 }).catch(() => {});
+await rp.waitForFunction(() => document.querySelector('.outro.st2, .outro.st3'), null, { timeout: 15000 }).catch(() => {});
 const swing = []; for (let i = 0; i < 8; i++) { swing.push(await rp.evaluate(() => +(/rotate\(([-.\d]+)rad/.exec(document.querySelector('.mate').style.transform) || [])[1])); await rp.waitForTimeout(110); }
-await rp.waitForFunction(() => document.querySelector('.outro.st12'), null, { timeout: 20000 }).catch(() => {});
+await rp.waitForFunction(() => document.querySelector('.outro.st3'), null, { timeout: 20000 }).catch(() => {});
 await rp.waitForTimeout(1500);
-const ob2 = await rp.evaluate(() => ({ swarm: !!document.querySelector('.swarm'), panels: document.querySelectorAll('.op.on').length, cards: [...document.querySelectorAll('.mate')].map((e) => +getComputedStyle(e).opacity), btn: getComputedStyle(document.querySelector('.outro .ist-skip')).visibility, text: document.querySelector('.outro-frame').innerText }));
+const ob2 = { ...(await obAt()), ...(await rp.evaluate(() => { const o = document.querySelector('.outro'), h = document.querySelector('.mate-head').getBoundingClientRect(), wire = document.querySelector('.mate-wire path').getBoundingClientRect(), last = [...document.querySelectorAll('.mate-card')].map((e) => e.getBoundingClientRect()); return { old: !!o.querySelector('.swarm, .op, video'), lamps: o.querySelectorAll('.mate-lamp').length, seasons: [...o.querySelectorAll('.mate')].map((e) => ['spring', 'summer', 'autumn', 'winter'].find((k) => e.classList.contains(k))).join(), wide: wire.left <= 0 && wire.right >= innerWidth, clear: last.every((r) => r.top > h.bottom && r.left >= 0 && r.right <= innerWidth), sky: getComputedStyle(o.querySelector('.ps-sky')).backgroundImage.includes('gradient'), text: o.innerText }; })) };
 await rp.evaluate(() => scrollBy(0, -1600)); await rp.waitForTimeout(2000);
-const ob3 = await rp.evaluate(() => ({ st: (document.querySelector('.outro').className.match(/st(\d+)/) || [])[1], panels: document.querySelectorAll('.op.on').length }));
-await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' })); await rp.waitForTimeout(2600);
-const ob4 = await rp.evaluate(() => ({ swarm: !!document.querySelector('.swarm'), st: +(document.querySelector('.outro').className.match(/st(\d+)/) || [])[1] }));
-const wh = (t) => /^\d+ × \d+$/.test(t);
-check('closing page: starts empty; pointers pull a column grid, drag out sized placeholders and measure the gaps; the headline is typed, the wire pulled across and four card boxes dragged out; the finished page stays; scrolled back up it is taken apart and built again',
-  ob0.panels === 0 && ob0.cards.every((o) => o === 0) && ob0.head === 'hidden' && ob1.ptrs === 14 && ob1.cols === 4 && ob1.boxes.length === 4 && ob1.boxes.every(wh) && ob1.cross === 8 && ob1.gaps.length === 3 && ob1.gaps.every((g) => +g > 0) && ob1.panels === 0 && ob1.pe === 'none'
-  && ob1c.boxes.length === 4 && ob1c.boxes.every(wh) && ob1c.head === 'Meet the people behind the work.' && ob1c.wired
-  && !ob2.swarm && ob2.panels === 4 && ob2.cards.length === 4 && ob2.cards.every((o) => o === 1) && ob2.btn === 'visible' && ob3.st === '0' && ob3.panels === 0 && ob4.swarm && ob4.st >= 2 && ob4.st < 12,
-  JSON.stringify({ ob0, ob1, ob1c, ob2: { ...ob2, text: undefined }, ob3, ob4 }));
-check('closing page: only the headline and the four cards, no thank-you, title or data line; the names in the owner\'s order; hung up, a card swings to both sides of where it rests',
-  !/thank you|travel atlas|prepared by|data:/i.test(ob2.text) && ['Khoo Le Shan', 'Nicholas Lim Jun Xian', 'Er Ze Xi', 'Lui Ying Hui'].every((n, i, a) => !i || ob2.text.indexOf(n) > ob2.text.indexOf(a[i - 1]) && ob2.text.includes(a[i - 1])) && ob2.text.includes('Website Designer who focuses on simplicity & usability.') && Math.max(...swing) > -0.02 && Math.min(...swing) < -0.05,
+const ob3 = await obAt();
+await rp.evaluate(() => document.getElementById('credits').scrollIntoView({ block: 'center' })); await rp.waitForFunction(() => document.querySelector('.outro.st3'), null, { timeout: 15000 }).catch(() => {}); await rp.waitForTimeout(700);
+const ob4 = await obAt();
+check('closing page: empty until it is reached; then the headline, a wire right across the window with five lanterns, and four cards, one for each season, clear of the headline and inside the window; scrolled back up it empties and does it again',
+  ob0.st === 0 && ob0.cards.every((o) => o === 0) && ob0.head === 0 && ob2.st === 3 && ob2.cards.length === 4 && ob2.cards.every((o) => o === 1) && ob2.head === 1 && ob2.wired && ob2.lamps === 5 && ob2.wide && ob2.clear && ob2.sky && !ob2.old && ob2.top === 'visible' && ob2.seasons === 'spring,summer,autumn,winter'
+  && ob3.st === 0 && ob3.cards.every((o) => o === 0) && ob4.st === 3 && ob4.cards.every((o) => o === 1), JSON.stringify({ ob0, ob2: { ...ob2, text: undefined }, ob3: ob3.st, ob4: ob4.st }));
+check('closing page: only the headline and the four cards, no thank-you, title, data line or numbers; the names in the owner\'s order; hung up, a card swings to both sides of where it rests',
+  !/thank you|travel atlas|prepared by|data:/i.test(ob2.text) && await rp.evaluate(() => !document.querySelector('.mate-foot > span')) && ['Khoo Le Shan', 'Nicholas Lim Jun Xian', 'Er Ze Xi', 'Lui Ying Hui'].every((n, i, a) => !i || ob2.text.indexOf(n) > ob2.text.indexOf(a[i - 1]) && ob2.text.includes(a[i - 1])) && ob2.text.includes('Website Designer who focuses on simplicity & usability.') && Math.max(...swing) - Math.min(...swing) > 0.02,
   JSON.stringify({ swing: swing.map((x) => +x.toFixed(3)), text: ob2.text.replace(/\s+/g, ' ').slice(0, 260) }));
 // the member cards: tilt and gleam under the pointer, a face that can be pulled, and a fogged mirror behind
-await rp.waitForFunction(() => document.querySelector('.outro.st12'), null, { timeout: 20000 }).catch(() => {});
 await rp.waitForFunction(() => [...document.querySelectorAll('.mate-face')].every((c) => c.dataset.face === 'ready'), null, { timeout: 10000 }).catch(() => {});
 await rp.waitForTimeout(3000);
 const ppAt = (i, x, y) => rp.evaluate(([i, x, y]) => { const r = document.querySelectorAll('.mate-card')[i].getBoundingClientRect(); return [r.left + r.width * x, r.top + r.height * y]; }, [i, x, y]);
@@ -1135,7 +1128,7 @@ check('member card: under the pointer it tilts and a gleam shows; without it eve
 const faceBox = await rp.evaluate(() => { const r = document.querySelectorAll('.mate-face')[1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.62, r.width]; });
 await rp.mouse.move(faceBox[0], faceBox[1]); await rp.mouse.down(); await rp.mouse.move(faceBox[0] + faceBox[2] * 0.3, faceBox[1] + 10, { steps: 10 }); await rp.waitForTimeout(700);
 const pf1 = await ppState(1); await rp.mouse.up(); await rp.waitForTimeout(150); const pf2 = await ppState(1);
-await rp.mouse.move(5, 300); await rp.waitForTimeout(9000); const pf3 = await ppState(1);
+await rp.mouse.move(5, 300); await rp.waitForTimeout(9000); await rp.waitForFunction(() => document.querySelectorAll('.mate-face')[1].__face.blush < 0.04, null, { timeout: 12000 }).catch(() => {}); const pf3 = await ppState(1);
 check('member card: the face can be pulled (it stretches, changes its expression and reddens), springs back when let go and rests again; a pull does not turn the card',
   pf1.max > 0.15 && pf1.mood !== 'neutral' && pf1.blush > 0.3 && !pf1.over && pf2.blush >= pf1.blush && !pf2.over && pf3.max < 0.01 && pf3.mood !== 'pain' && pf3.blush < 0.05, JSON.stringify({ pf1, pf2: [pf2.mood, pf2.blush, pf2.over], pf3: [pf3.mood, pf3.max, pf3.blush] }));
 // a click turns the card (also on the face), the back is a fogged mirror with the biography and a place for the QR
@@ -1353,8 +1346,9 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   // the light against where the pointer is in the panel now (the panel may still be widening)
   const lt1 = await sp.evaluate(() => { const el = document.querySelectorAll('.ft-panel')[3], r = el.getBoundingClientRect(); return [parseFloat(el.style.getPropertyValue('--lx')) - (window.__ptr[0] - r.left), parseFloat(el.style.getPropertyValue('--ly')) - (window.__ptr[1] - r.top), +el.style.getPropertyValue('--lo')]; });
   await wxp.locator('.ft-go').click(); await sp.waitForTimeout(2600);
-  const wxs = await sp.evaluate(() => ({ back: document.getElementById('dashboard').className.includes('face-back'), place: document.querySelector('.detail h2')?.textContent || '' }));
-  check('feature cards: the light follows the pointer; See a forecast turns a flipped dashboard back and opens Kyoto Station', Math.abs(lt1[0]) < 12 && Math.abs(lt1[1]) < 12 && lt1[2] > 0.8 && !wxs.back && /京都|Kyoto/.test(wxs.place), JSON.stringify({ lt1, w: wb.width, wxs }));
+  await sp.waitForSelector('#pane-weather', { timeout: 10000 }).catch(() => {}); await sp.waitForTimeout(800);
+  const wxs = await sp.evaluate(() => ({ seen: (() => { const r = document.querySelector('#pane-weather')?.getBoundingClientRect(); return !!r && r.top < innerHeight - 80 && r.bottom > 60; })(), back: document.getElementById('dashboard').className.includes('face-back'), place: document.querySelector('.detail h2')?.textContent || '' }));
+  check('feature cards: the light follows the pointer; See a forecast turns a flipped dashboard back, opens Kyoto Station and its forecast is in view', Math.abs(lt1[0]) < 12 && Math.abs(lt1[1]) < 12 && lt1[2] > 0.8 && !wxs.back && wxs.seen && /京都|Kyoto/.test(wxs.place), JSON.stringify({ lt1, w: wb.width, wxs }));
   // light theme: the back follows it
   const th0 = await sp.evaluate(() => document.documentElement.dataset.theme);
   await sp.locator('.theme-toggle').first().click(); await sp.waitForFunction((t) => document.documentElement.dataset.theme !== t, th0, { timeout: 8000 }).catch(() => {}); await sp.waitForTimeout(1500);
@@ -2133,6 +2127,54 @@ const lookAt = async (pg, sel) => {
   check("graphics reset: the trip planner's map comes back with its roads, water and background, not only its points",
     crashed === true && !note && trip1.cols >= trip0.cols * 0.9 && trip1.sd >= trip0.sd * 0.95 && tErr.length === 0, JSON.stringify({ crashed, note, trip0, trip1, errors: tErr }));
   await tb.close();
+}
+// ---------- the loading animation (public/loader; README 7zk). A driven browser only sees it with ?loader=1 ----------
+{
+  const lb = await chromium.launch({ proxy, channel: process.env.PW_CHANNEL || undefined }), at = (q) => url.replace(/[?#].*$/, '') + q, lErr = [];
+  const open = async (q, o = {}) => { const c = await lb.newContext({ viewport: { width: 1440, height: 900 }, ...o }), p = await c.newPage(); p.on('pageerror', (e) => lErr.push(e.message)); if (o.before) await p.addInitScript(o.before); await p.goto(at(q), { waitUntil: 'commit' }); return p; };
+  const gone = (p, ms = 40000) => p.waitForFunction(() => !document.getElementById('loader'), null, { timeout: ms }).then(() => true, () => false);
+  // the page itself notes every number and place it shows (a busy computer would miss some from outside)
+  const note = () => { window.__ld = { pct: [], words: [] }; new MutationObserver(() => { const b = document.getElementById('loader'); if (!b || b.hasAttribute('data-out')) return; const n = +b.getAttribute('aria-valuenow') || 0, w = document.querySelector('.kl-place .kl-line:not(.out)')?.firstChild?.textContent, L = window.__ld; if (L.pct.at(-1) !== n) L.pct.push(n); if (w && L.words.at(-1) !== w) L.words.push(w); }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-valuenow'] }); };
+  const lp1 = await open('?loader=1', { before: note }); let ld0 = null;
+  await lp1.waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {});
+  ld0 = await lp1.evaluate(() => { const b = document.getElementById('loader'); return { role: b?.getAttribute('role'), name: b?.getAttribute('aria-label'), inert: document.getElementById('root').inert, nav: getComputedStyle(document.querySelector('.ld-copy > *') || document.body).animationPlayState }; });
+  const end1 = await gone(lp1), { pct: seen, words } = await lp1.evaluate(() => window.__ld), after = await lp1.evaluate(() => ({ inert: document.getElementById('root').inert, attr: document.documentElement.hasAttribute('data-loader'), y: scrollY, map: !!window.__kyotoMap }));
+  check('loading animation: covers the page with a progress bar and holds the page still; the number only climbs, to 100; the train passes the places in order; then it leaves the page free, with the map ready',
+    ld0.role === 'progressbar' && !!ld0.name && ld0.inert && ld0.nav === 'paused' && seen.length >= 5 && seen.every((v, i) => !i || v >= seen[i - 1]) && Math.max(...seen) === 100 && words.slice(0, 5).join() === 'Kyoto Prefecture,Ine,Amanohashidate,Miyama,Kyoto City' && end1 && !after.inert && !after.attr && after.y === 0 && after.map, JSON.stringify({ ld0, from: seen[0], to: seen.at(-1), n: seen.length, words, after }));
+  await lp1.context().close();
+  // it waits for the data: held back, it stands at 99 and never says 100
+  const lp2 = await open('?loader=1', { before: () => { let k; Object.defineProperty(window, 'kyotoLoader', { get: () => k && { ...k, ready: () => { window.__held = k.ready; }, started: k.started, shown: k.shown }, set: (v) => { k = v; } }); } });
+  await lp2.waitForFunction(() => window.__held && +document.getElementById('loader')?.getAttribute('aria-valuenow') === 99, null, { timeout: 30000 }).catch(() => {});
+  await lp2.waitForTimeout(900); const w0 = await lp2.evaluate(() => +document.getElementById('loader')?.getAttribute('aria-valuenow'));
+  // a tap makes the nearest of them jump
+  await lp2.locator('.kl-window').click({ position: { x: 300, y: 100 } }).catch(() => {}); await lp2.waitForTimeout(200); const hop = await lp2.evaluate(() => document.getElementById('loader')?.dataset.hop);
+  await lp2.evaluate(() => window.__held()); const w1 = await gone(lp2, 12000);
+  check('loading animation: it waits at 99 until the data are in; a tap makes a passenger or an animal jump; then it finishes', w0 === 99 && !!hop && w1, JSON.stringify({ w0, hop, w1 }));
+  await lp2.context().close();
+  // ways past it: the button, Esc, and no show at all where it would only be in the way
+  const skips = [];
+  for (const how of ['Skip', 'Escape']) { const p = await open('?loader=1'); await p.waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {}); await p.waitForTimeout(500); const t = Date.now(); if (how === 'Skip') await p.locator('.kl-skip').click(); else await p.keyboard.press('Escape'); const ok = await gone(p, 9000); skips.push([how, ok, Date.now() - t]); await p.context().close(); }
+  const none = []; for (const q of ['', '?loader=0']) { const p = await open(q); await p.waitForSelector('.landing', { timeout: 20000 }); none.push(await p.evaluate(() => !document.getElementById('loader') && !document.documentElement.hasAttribute('data-loader'))); await p.context().close(); }
+  check('loading animation: Skip and Esc go straight to the cover; it stays away from a driven browser and from ?loader=0', skips.every((x) => x[1]) && none.every(Boolean), JSON.stringify({ skips, none }));
+  // reduced motion: one still picture; without a worker the page draws it itself; on a phone nothing is wider than the screen
+  const lp3 = await open('?loader=1', { reducedMotion: 'reduce' }); await lp3.waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {}); await lp3.waitForTimeout(300);
+  const a3 = await lp3.locator('.kl-window').screenshot().catch(() => null); await lp3.waitForTimeout(400); const b3 = await lp3.locator('.kl-window').screenshot({ timeout: 1500 }).catch(() => null); const g3 = await gone(lp3);
+  const lp4 = await open('?loader=1', { before: () => { const W = window.Worker; window.Worker = class extends W { constructor(u, o) { if (/loader\/worker/.test(String(u))) throw new Error('no worker'); super(u, o); } }; } }); const on4 = await lp4.waitForSelector('#loader[data-on]', { timeout: 20000 }).then(() => true, () => false), g4 = await gone(lp4);
+  const lp5 = await open('?loader=1', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await lp5.waitForSelector('#loader[data-on]', { timeout: 20000 }).catch(() => {});
+  const f5 = await lp5.evaluate(() => { const r = document.querySelector('.kl-window').getBoundingClientRect(), s = document.querySelector('.kl-skip').getBoundingClientRect(); return { fits: r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth, skip: s.height >= 40 && s.right <= innerWidth }; }); const g5 = await gone(lp5);
+  check('loading animation: with reduced motion one still picture; without a worker the page draws it itself; on a phone it fits; every one of them ends', g3 && (!b3 || Buffer.compare(a3, b3) === 0) && on4 && g4 && f5.fits && f5.skip && g5, JSON.stringify({ g3, same: !b3 || Buffer.compare(a3, b3) === 0, on4, g4, f5, g5 }));
+  check('loading animation: no page errors', lErr.length === 0, lErr.join(' | '));
+  await lb.close();
+}
+// ---------- what the pictures of 2026-12-22 showed: the fare and source sheets beside the tool rail; no sideways overflow on a phone ----------
+{
+  const c = await browser.newContext({ viewport: { width: 1440, height: 900 } }), p = await c.newPage(); await p.goto(url); await p.waitForSelector('.map-tools.rail', { timeout: 60000 }); await p.evaluate(() => document.getElementById('dashboard').scrollIntoView()); await p.waitForTimeout(1500);
+  await p.locator('#dashboard .btn.ghost', { hasText: 'Journeys' }).first().click(); await p.waitForSelector('.sheet'); await p.waitForTimeout(900);
+  const a = await p.evaluate(() => { const r = document.querySelector('.map-tools.rail').getBoundingClientRect(), s = document.querySelector('.sheet').getBoundingClientRect(), h = document.querySelector('.ah-house'); return { gap: Math.round(s.left - r.right), house: h ? +getComputedStyle(h).opacity : 0 }; });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(700); const back = await p.evaluate(() => +getComputedStyle(document.querySelector('.ah-house')).opacity); await c.close();
+  const m = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), q = await m.newPage(); await q.goto(url); await q.waitForSelector('.map-tools.rail', { timeout: 60000 }); await q.evaluate(() => document.getElementById('explore').scrollIntoView()); await q.waitForTimeout(1200);
+  const over = await q.evaluate(() => [...document.querySelectorAll('.ex-head, .ex-pills, .ex-dots, .ex-bar, .ex-cta, .features, .outro .mate-head')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className)); await m.close();
+  check('sheets open beside the tool rail, and the house waits until they close; on a phone Explore stays inside the screen', a.gap >= 4 && a.house === 0 && back > 0.9 && over.length === 0, JSON.stringify({ a, back, over }));
 }
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);

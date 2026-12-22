@@ -215,6 +215,12 @@ export default function App() {
   useEffect(() => { if (dashSeen) { const t = setTimeout(() => setIntroDone(true), 2400); return () => clearTimeout(t); } }, [dashSeen]);
 
   useEffect(() => { loadAll().then(setLoaded); }, []);
+  // the loading animation may end once the data are in and the page has had a quiet moment (public/loader/loader.js)
+  useEffect(() => {
+    if (!loaded || !window.kyotoLoader?.shown) return;
+    const quiet = (f) => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300));
+    quiet(() => quiet(() => window.kyotoLoader.ready()));
+  }, [loaded]);
   // Season of the visual theme: Kyoto's date (JST) by default, or a season picked by the viewer.
   // Loaded on its own so the intro already shows it; without the file the JMA month season is used.
   const [seasonInfo, setSeasonInfo] = useState(null);
@@ -590,7 +596,7 @@ export default function App() {
   // Press feedback from the Smart Build chapter: sink on press, squash and spring back on release.
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const SEL = '.btn, .seg button, .wx-day, .toc button, .ist-go, .ist-skip, .x, .results button, .entry, .tabs button';
+    const SEL = '.btn, .seg button, .wx-day, .toc button, .mate-top, .x, .results button, .entry, .tabs button';
     const down = (e) => {
       const el = e.target.closest?.(SEL);
       if (!el || el.disabled) return;
@@ -682,7 +688,14 @@ export default function App() {
     if (key === 'density' || key === 'walk') { if (!isPhone()) openPanel('explore'); else switchTab('explore'); setAnOpen(true); setPanel(key); }
     if (key === 'density' && d?.kde) setDensityMode('kde');
     if (key === 'walk' && walk.available) { setSel(null); setWalkShow(true); }
-    if (key === 'weather') { select({ id: 'S00019' }); setTab('weather'); } // Kyoto Station
+    if (key === 'weather') {   // the forecast of Kyoto Station
+      select({ id: 'S00019' }); setMoreOpen(true); setTab('weather');
+      setTimeout(() => {   // it stands low in the place panel: bring it up there (the page itself does not move)
+        const el = document.querySelector('.pmore'); let box = el?.parentElement;
+        while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+        if (box && box !== document.body && box !== document.documentElement) box.scrollBy({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top - 12, behavior: reduce ? 'auto' : 'smooth' });
+      }, 900);
+    }
     if (key === 'map') resetViewRef.current?.();
   };
   const toggleUi = <><SeasonBadge auto={seasonAuto} mode={seasonMode} onMode={setSeasonMode} info={seasonInfo} /><MusicPlayer /><ThemeToggle theme={theme} onChange={setTheme} /><Pager theme={theme} /></>;
@@ -758,7 +771,7 @@ export default function App() {
     {intro}
     {d.explore?.places?.length > 0 && <Explore places={d.explore.places} attractions={A.length} stops={Tr.length} near={nearPlace} onEnter={enter} />}
     <Seam mark="読" ja="地図を読む" en="Reading the map" />
-    <Features items={features} onOpen={openFeature} />
+    <Features items={features} theme={theme} onOpen={openFeature} />
     <Seam mark="図" ja="地図" en="The dashboard" />
     <div id="dashboard" className={cls} ref={appRef} style={{ '--pf': panelFrac }}>
       <header className="top">
@@ -1179,7 +1192,7 @@ export default function App() {
     {askOn && <Assistant open={askOpen} onClose={() => setAskOpen(false)} getCtx={askCtx} side="house" enFirst={enFirst} onHelp={tripShown ? () => dispatchEvent(new CustomEvent('kyoto-trip-help')) : null} />}
     <AtlasHouse open={askOpen} onOpen={openAsk} enFirst={enFirst} />
     <Seam mark="結" ja="結び" en="Closing" />
-    <Outro manifest={d.manifest} routes={d.bus?.coverage.routes} />
+    <Outro />
     </>
   );
 }

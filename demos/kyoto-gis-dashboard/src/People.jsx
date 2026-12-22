@@ -2,19 +2,20 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { StretchFace } from './lib/faceStretch.js';
 import FogGlass from './FogGlass.jsx';
 import { team } from './lib/team.js';
+import { cardArt } from './lib/cardArt.js';
 
-// "Meet the people behind the work.": four cards clipped to a wire over the four closing panels (after the owner's
-// recording and their choice of sketch E). Each card hangs like a pendulum: the pointer pushes it as it passes and
-// it swings out on a spring, the wire giving a little with it; under the pointer it tilts, and a pearly sheen and a
-// gleam follow. A click turns it over: in front the face, the name and the part of the work; behind, a fogged mirror
-// (FogGlass.jsx) with the biography and the QR code. The face can be pulled (lib/faceStretch.js): a drag that starts
-// on it stretches it, a click on it pokes it and turns the card.
-// One animation loop moves all four cards and the wire, writes only transforms and the wire's path, and stops as
-// soon as everything hangs still. With reduced motion the cards hang still and turn at once.
-// The card's glass is the closing panel behind it, blurred: copied small from the panel's own canvas now and then
-// (a live backdrop-filter over playing video would be worked out again for every frame).
-const X = [0.134, 0.378, 0.622, 0.866], CORD = [40, 96, 66, 92], REST = [-0.034, 0.024, -0.014, 0.036];   // place on the wire, cord length, how crooked it hangs
-const SAG = 26, NARROW = '(max-width: 1100px)';   // the same width as in styles.css
+// "Meet the people behind the work.": four paper cards clipped to a wire (after the owner's recording and their choice
+// of sketch E). Each has a window in the colours of one season (lib/cardArt.js) from which the person looks out. A card
+// hangs like a pendulum: the pointer pushes it as it passes and it swings out on a spring, the wire giving a little with
+// it; under the pointer it tilts, and a pearly sheen and a gleam cross its window. A click turns it over: in front the
+// face, the name and the part of the work; behind, a fogged mirror (FogGlass.jsx) with the biography and the QR code,
+// and behind the fog the season's picture. The face can be pulled (lib/faceStretch.js): a drag that starts on it
+// stretches it, a click on it pokes it and turns the card.
+// One animation loop moves the cards, the lanterns between them and the wire, writes only transforms and the wire's
+// path, and stops as soon as everything hangs still. With reduced motion the cards hang still and turn at once.
+const X = [0.134, 0.378, 0.622, 0.866], CORD = 44, REST = [-0.012, 0.009, -0.009, 0.012];   // place on the wire, cord length, how crooked it hangs
+const LAMPS = [0.012, 0.256, 0.5, 0.744, 0.988], SEASONS = ['spring', 'summer', 'autumn', 'winter'];
+const SAG = 24, NARROW = '(max-width: 1100px)';   // the same width as in styles.css
 const ICON = {
   pin: <path d="M12 21s-6.5-5.6-6.5-10.6a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21zM12 12.800a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z" />,
   bus: <path d="M6 4h12a2 2 0 0 1 2 2v11H4V6a2 2 0 0 1 2-2zM4 12h16M7.500 17v2.500M16.500 17v2.500M8 14.600h.01M16 14.600h.01" />,
@@ -38,23 +39,27 @@ function QrStandIn({ seed }) {
   );
 }
 
-export default forwardRef(function People({ shown, wired, panels, poster, reduce, places, routes }, ref) {
+export default forwardRef(function People({ shown, wired, reduce }, ref) {
   const base = import.meta.env.BASE_URL;
-  const people = useMemo(() => { const t = team(places); if (routes) t[0].nums[1].n = routes; return t; }, [places, routes]);
+  const people = useMemo(() => team(), []), art = useMemo(cardArt, []);
   const [over, setOver] = useState([false, false, false, false]);
   const line = useRef(null), track = useRef(null), wire = useRef(null);
-  const arms = useRef([]), tilts = useRef([]), faces = useRef([]), faceCv = useRef([]), glass = useRef([]), sheens = useRef([]), gleams = useRef([]);
+  const arms = useRef([]), tilts = useRef([]), faces = useRef([]), faceCv = useRef([]), lamps = useRef([]), sheens = useRef([]), gleams = useRef([]);
   const fog = useMemo(() => people.map(() => ({ current: null })), []); // eslint-disable-line react-hooks/exhaustive-deps
   const S = useRef(null), overRef = useRef(over); overRef.current = over;
-  if (!S.current) S.current = { u: 1, W: 0, raf: 0, last: 0, on: false, img: null, c: X.map((_, i) => ({ a: REST[i], va: 0, y: 0, vy: 0, tx: 0, ty: 0, vtx: 0, vty: 0, gx: 0, gy: 0, hx: 0, hy: 0, h: 0, up: false, down: null })) };
+  if (!S.current) S.current = { u: 1, W: 0, raf: 0, last: 0, on: false, img: [], ext: 0, c: X.map((_, i) => ({ a: REST[i], va: 0, y: 0, vy: 0, tx: 0, ty: 0, vtx: 0, vty: 0, gx: 0, gy: 0, hx: 0, hy: 0, h: 0, up: false, down: null })) };
 
   const wireY = (x) => { const t = (x - 0.5) / 0.463; return SAG * (1 - t * t); };
   const layout = () => {
-    const s = S.current, w = line.current.clientWidth; if (!w) return;
+    const s = S.current, w = line.current.clientWidth, root = line.current.parentElement; if (!w) return;
     const narrow = matchMedia(NARROW).matches; s.narrow = narrow;
-    s.W = narrow ? 1230 : w; s.u = narrow ? 0.86 : Math.min(1, w / 1600);
-    track.current.style.width = narrow ? `${s.W}px` : ''; line.current.parentElement.style.setProperty('--u', `${s.u}px`);
+    s.W = narrow ? 1230 : w;
+    // as large as the width allows, and on a low window as large as its height does
+    const room = (root.clientHeight - line.current.offsetTop - 92) / (492 + CORD + SAG); s.u = Math.max(0.5, Math.min(narrow ? 0.88 : Math.min(1, w / 1600), room));
+    s.ext = narrow ? 0.02 : line.current.offsetLeft / w + 0.02;   // the wire runs on past the cards to the edges of the window
+    track.current.style.width = narrow ? `${s.W}px` : ''; root.style.setProperty('--u', `${s.u}px`);
     arms.current.forEach((el, i) => { el.style.left = `${X[i] * 100}%`; el.style.top = `${wireY(X[i]) * s.u}px`; });
+    lamps.current.forEach((el, i) => { el.style.left = `${LAMPS[i] * 100}%`; el.style.top = `${wireY(LAMPS[i]) * s.u}px`; });
     wire.current.setAttribute('viewBox', `0 0 ${s.W} 80`); wire.current.style.width = `${s.W}px`;
     place(); faces.current.forEach((f) => { f.measure(); f.paint(); });
   };
@@ -63,13 +68,17 @@ export default forwardRef(function People({ shown, wired, panels, poster, reduce
   // put everything where the springs say
   const place = () => {
     const s = S.current, u = s.u, W = s.W; if (!W) return;
-    const pt = [[0.037 * W, 0], ...s.c.map((c, i) => [X[i] * W, wireY(X[i]) * u + c.y]), [0.963 * W, 0]];
+    const end = wireY(-s.ext) * u, pt = [[-s.ext * W, end], ...s.c.map((c, i) => [X[i] * W, wireY(X[i]) * u + c.y]), [(1 + s.ext) * W, end]];
     let d = `M${pt[0][0].toFixed(1)} ${pt[0][1]}`;
     for (let i = 0; i < 5; i++) {   // a smooth curve through the ends and the four clips
       const p = pt[i - 1] || pt[i], a = pt[i], b = pt[i + 1], q = pt[i + 2] || b;
       d += `C${(a[0] + (b[0] - p[0]) / 6).toFixed(1)} ${(a[1] + (b[1] - p[1]) / 6).toFixed(2)} ${(b[0] - (q[0] - a[0]) / 6).toFixed(1)} ${(b[1] - (q[1] - a[1]) / 6).toFixed(2)} ${b[0].toFixed(1)} ${b[1].toFixed(2)}`;
     }
     put(wire.current.firstChild, 'd', d);
+    LAMPS.forEach((_, i) => {   // a lantern goes with the wire and swings with the cards beside it
+      const l = s.c[i - 1], r = s.c[i], y = ((l?.y ?? 0) + (r?.y ?? 0)) / 2, a = ((l?.a ?? 0) + (r?.a ?? 0)) * 0.7;
+      put(lamps.current[i], 'transform', `translate3d(0, ${y.toFixed(2)}px, 0) rotate(${a.toFixed(4)}rad)`);
+    });
     s.c.forEach((c, i) => {
       put(arms.current[i], 'transform', `translate3d(0, ${c.y.toFixed(2)}px, 0) rotate(${c.a.toFixed(5)}rad)`);
       put(tilts.current[i], 'transform', `rotateX(${c.tx.toFixed(3)}deg) rotateY(${c.ty.toFixed(3)}deg)`);
@@ -103,26 +112,13 @@ export default forwardRef(function People({ shown, wired, panels, poster, reduce
   };
   const kick = () => { const s = S.current; if (!s.raf && s.on && !reduce) { s.last = 0; s.raf = requestAnimationFrame(frame); } };
 
-  // the glass of the cards: a very small copy of the middle of the panel behind, a little brighter
+  // what is behind the fog on the back of card i: the middle of its season's picture
   const part = (g, i, w, h) => {
-    const c = panels.current[i], img = S.current.img, ready = c && c.width > 300;
-    const src = ready ? c : img?.complete && img.naturalWidth ? img : null;
-    if (!src) { g.fillStyle = '#3a2f3f'; g.fillRect(0, 0, w, h); return; }
-    const sw = ready ? c.width : img.naturalWidth / 4, sh = ready ? c.height : img.naturalHeight, cw = sw * 0.8, ch = Math.min(sh * 0.62, cw * h / w);
-    g.drawImage(src, (ready ? 0 : sw * i) + sw * 0.1, sh * 0.28, cw, ch, 0, 0, w, h);
+    const m = S.current.img[i]; if (!m?.naturalWidth) { g.fillStyle = '#8c8794'; g.fillRect(0, 0, w, h); return; }
+    const k = Math.max(w / m.naturalWidth, h / m.naturalHeight), sw = w / k, sh = h / k;
+    g.drawImage(m, (m.naturalWidth - sw) / 2, (m.naturalHeight - sh) / 2, sw, sh, 0, 0, w, h);
   };
-  const tiny = useRef(null);
-  const paintGlass = (i) => {
-    const el = glass.current[i]; if (!el) return;
-    const t = tiny.current || (tiny.current = Object.assign(document.createElement('canvas'), { width: 9, height: 14 })), a = t.getContext('2d'), b = el.getContext('2d');
-    a.imageSmoothingQuality = 'high'; a.filter = 'saturate(1.3) brightness(1.2)'; part(a, i, 9, 14); a.filter = 'none';
-    b.imageSmoothingQuality = 'high'; b.drawImage(t, 0, 0, el.width, el.height);
-  };
-  const ticks = useRef(0);
   useImperativeHandle(ref, () => ({
-    // called with every picture of the closing video
-    tick: () => { if (ticks.current++ % 4 === 0) for (let i = 0; i < 4; i++) if (!overRef.current[i]) paintGlass(i); fog.forEach((f) => f.current?.tick()); },
-    boxes: () => arms.current.map((a) => a.querySelector('.mate-card').getBoundingClientRect()),
     // hang the cards: each drops in crooked and swings out
     hang: () => { const s = S.current; if (reduce) return; s.c.forEach((c, i) => { c.a = REST[i] + (i % 2 ? -0.19 : 0.2); c.va = 0; c.y = 0; c.vy = 260 + i * 25; }); kick(); },
     reset: () => setOver([false, false, false, false]),
@@ -130,13 +126,12 @@ export default forwardRef(function People({ shown, wired, panels, poster, reduce
 
   useEffect(() => {
     const s = S.current;
-    s.img = new Image(); s.img.onload = () => [0, 1, 2, 3].forEach(paintGlass); s.img.src = poster;
     layout(); const ro = new ResizeObserver(layout); ro.observe(line.current);
     faces.current = faceCv.current.map((c, i) => new StretchFace(c, `${base}people/${people[i].id}.webp`));
     // off screen nothing runs; and scrolling the page past the cards sets them swinging a little
     let lastY = scrollY;
     const onScroll = () => { const d = Math.max(-60, Math.min(60, scrollY - lastY)); lastY = scrollY; if (!s.on || reduce || !shownRef.current) return; s.c.forEach((c, i) => { c.va += d * 0.0016 * (i % 2 ? -1 : 1); }); kick(); };
-    const io = new IntersectionObserver(([e]) => { s.on = e.isIntersecting; faces.current.forEach((f) => f.setAwake(s.on, reduce)); if (s.on) { layout(); kick(); } else { cancelAnimationFrame(s.raf); s.raf = 0; } });
+    const io = new IntersectionObserver(([e]) => { s.on = e.isIntersecting; if (s.on && !s.img.length) s.img = SEASONS.map((k, i) => Object.assign(new Image(), { onload: () => fog[i].current?.redraw(), src: `${base}season/${k}.webp` })); faces.current.forEach((f) => f.setAwake(s.on, reduce)); if (s.on) { layout(); kick(); } else { cancelAnimationFrame(s.raf); s.raf = 0; } });
     io.observe(line.current); addEventListener('scroll', onScroll, { passive: true });
     return () => { io.disconnect(); ro.disconnect(); removeEventListener('scroll', onScroll); cancelAnimationFrame(s.raf); faces.current.forEach((f) => f.destroy()); faces.current = []; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -172,8 +167,9 @@ export default forwardRef(function People({ shown, wired, panels, poster, reduce
     <div className={'mate-line' + (wired ? ' wired' : '') + (shown ? ' on' : '')} ref={line}>
       <ul className="mate-track" ref={track}>
         <svg className="mate-wire" ref={wire} viewBox="0 0 1600 80" aria-hidden="true"><path pathLength="1" /></svg>
+        {LAMPS.map((x, i) => <li className="mate-lamp" key={x} aria-hidden="true" style={{ '--i': i }} ref={(el) => (lamps.current[i] = el)}><svg viewBox="0 0 40 62"><path className="cap" d="M20 0V8M12 8h16v5H12zM13 50h14v5H13zM20 55v7" /><ellipse cx="20" cy="31.500" rx="17" ry="19" /><path className="rib" d="M5 24h30M3.200 31.500h33.600M5 39h30" /></svg></li>)}
         {people.map((p, i) => (
-          <li className="mate" key={p.id} style={{ '--i': i, '--cord': CORD[i] }} ref={(el) => (arms.current[i] = el)}>
+          <li className={`mate ${SEASONS[i]}`} key={p.id} style={{ '--i': i, '--cord': CORD }} ref={(el) => (arms.current[i] = el)}>
             <i className="mate-cord" aria-hidden="true" /><i className="mate-clip" aria-hidden="true" />
             <div className={'mate-card' + (over[i] ? ' over' : '')} role="group" aria-label={p.name}
               onPointerDown={(e) => { S.current.c[i].down = { x: e.clientX, y: e.clientY }; }} onPointerMove={(e) => onMove(e, i)}
@@ -182,19 +178,17 @@ export default forwardRef(function People({ shown, wired, panels, poster, reduce
               <div className="mate-tilt" ref={(el) => (tilts.current[i] = el)}>
                 <div className="mate-flip">
                   <div className="mate-front" inert={over[i] ? '' : undefined}>
-                    <div className="mate-glass" aria-hidden="true">
-                      <canvas width="36" height="56" ref={(el) => (glass.current[i] = el)} />
-                      <i className="mate-sheen" ref={(el) => (sheens.current[i * 2] = el)} />
-                    </div>
-                    <i className="mate-floor" aria-hidden="true" />
+                    <div className="mate-pic" aria-hidden="true"><svg viewBox="0 0 290 300" preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: art[i].back }} /></div>
                     <canvas className="mate-face" role="img" aria-label={`${p.name}. The face can be pulled with the mouse or a finger.`} ref={(el) => (faceCv.current[i] = el)} {...face(i)} />
-                    <i className="mate-shade" aria-hidden="true" />
-                    <div className="mate-glass mate-over" aria-hidden="true"><i className="mate-gleam" ref={(el) => (gleams.current[i * 2] = el)} /></div>
+                    <div className="mate-pic front" aria-hidden="true">
+                      <svg viewBox="0 0 290 300" preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: art[i].front }} />
+                      <i className="mate-sheen" ref={(el) => (sheens.current[i * 2] = el)} /><i className="mate-gleam" ref={(el) => (gleams.current[i * 2] = el)} />
+                    </div>
                     <div className="mate-words">
                       <h3>{p.name}<Tick /></h3>
                       <p className={p.role ? '' : 'tba'}>{p.role || 'Role to be added'}</p>
                       <div className="mate-foot">
-                        {[0, 1].map((k) => { const n = p.nums[k], icon = n?.icon || ['pin', 'bus'][k]; return <span key={k} title={n?.what}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[icon]}</svg>{n?.n != null ? n.n.toLocaleString('en') : '–'}{n && <em className="sr-only"> {n.what}</em>}</span>; })}
+                        {p.nums.slice(0, 2).map((n, k) => <span key={k} title={n.what}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[n.icon] || ICON.pin}</svg>{n.n.toLocaleString('en')}<em className="sr-only"> {n.what}</em></span>)}
                         {p.ig ? <a className="mate-follow" href={p.ig} target="_blank" rel="noopener noreferrer">Follow +</a>
                           : <button type="button" className="mate-follow" onClick={() => turn(i, false)} aria-label={`Follow ${p.name}: turn the card over`}>Follow +</button>}
                       </div>

@@ -42,7 +42,7 @@ export default function Pager({ theme }) {
   const go = (i) => document.getElementById(PAGES[i][0])?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   const id = PAGES[cur][0];
   return (
-    <nav className={'pager' + (theme === 'light' && PALE.has(id) ? ' ink' : '') + (id === 'dashboard' ? ' off' : '')} aria-label="Page">
+    <nav className={'pager' + (theme === 'light' && PALE.has(id) ? ' ink' : '') + (id === 'dashboard' ? ' off' : '') + (id === 'credits' ? ' credits' : '')} aria-label="Page">
       {PAGES.map(([pid, label], i) => (
         <button key={pid} type="button" className={i === cur ? 'on' : ''} aria-current={i === cur ? 'step' : undefined} aria-label={`${pad(i)} ${label}`} onClick={() => go(i)}>{pad(i)}</button>
       ))}

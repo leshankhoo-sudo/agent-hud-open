@@ -3,7 +3,7 @@
 // ridge lines from summed sines, a five-storey pagoda, a temple hall, a tower, townhouse roofs,
 // a row of torii, trees, a stone lantern and a branch. It is an illustration, not map data, and
 // is labelled so on the page. View box: 1600 x 720, horizon near y = 470.
-const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const f = (n) => Number(n.toFixed(1));
 const W = 1600, H = 720;
 
@@ -66,8 +66,8 @@ function torii(cx, base, s) {
     + `<path d="M${f(cx - w * 0.62)} ${f(base - h - 7 * s)}Q${f(cx)} ${f(base - h + 1.5 * s)} ${f(cx + w * 0.62)} ${f(base - h - 7 * s)}L${f(cx + w * 0.58)} ${f(base - h + 1 * s)}Q${f(cx)} ${f(base - h + 8 * s)} ${f(cx - w * 0.58)} ${f(base - h + 1 * s)}Z"/></g>`;
 }
 const LEAF = [[0.5, 0], [0.61, 0.24], [0.82, 0.14], [0.75, 0.38], [1, 0.4], [0.8, 0.56], [0.9, 0.7], [0.64, 0.66], [0.54, 1], [0.46, 1], [0.36, 0.66], [0.1, 0.7], [0.2, 0.56], [0, 0.4], [0.25, 0.38], [0.18, 0.14], [0.39, 0.24]];
-const momiji = (x, y, s, rot, cls) => `<polygon class="${cls}" transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})" points="${LEAF.map(([a, b]) => `${f((a - 0.5) * s)},${f((b - 0.5) * s)}`).join(' ')}"/>`;
-const blossom = (x, y, s, rot, cls) => `<g class="${cls}" transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a})" cx="0" cy="${f(-s * 0.3)}" rx="${f(s * 0.2)}" ry="${f(s * 0.3)}"/>`).join('')}<circle r="${f(s * 0.09)}" class="eye"/></g>`;
+export const momiji = (x, y, s, rot, cls) => `<polygon class="${cls}" transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})" points="${LEAF.map(([a, b]) => `${f((a - 0.5) * s)},${f((b - 0.5) * s)}`).join(' ')}"/>`;
+export const blossom = (x, y, s, rot, cls) => `<g class="${cls}" transform="translate(${f(x)} ${f(y)}) rotate(${f(rot)})">${[0, 72, 144, 216, 288].map((a) => `<ellipse transform="rotate(${a})" cx="0" cy="${f(-s * 0.3)}" rx="${f(s * 0.2)}" ry="${f(s * 0.3)}"/>`).join('')}<circle r="${f(s * 0.09)}" class="eye"/></g>`;
 
 export function buildPanorama() {
   const rnd = mulberry(20261113);
@@ -92,6 +92,7 @@ export function buildPanorama() {
   }
   city += rect(-60, base + 20, W + 120, 380);
   for (const x of [130, 300, 1190, 1380, 1500]) city += tree(x, base - 6, 20 + rnd() * 10, rnd);
+  const town = city;   // the roofs alone, for the closing scene (Outro.jsx)
   city += pagoda(612, base - 10, 1.28) + hall(806, base - 8, 0.92) + tower(986, base - 6, 0.98);
   // near hill with a row of torii climbing it, and trees in the season colour
   const hillY = (x) => ridgeY(x, 626, 26, 5.2, 0.7) + Math.max(0, (560 - x) * 0.06);
@@ -100,6 +101,8 @@ export function buildPanorama() {
   hill += `L${W} 940Z"/>`;
   let gates = '';
   for (let i = 0; i < 9; i++) { const x = 250 + i * 37 - i * i * 1.1; gates += torii(x, hillY(x) + 3, 1.06 - i * 0.055); }
+  // for the closing scene, where the cards hang in front of the town: the pagoda and the hall on the near hill
+  const temple = pagoda(1364, hillY(1364) + 5, 0.68) + hall(1240, hillY(1240) + 6, 0.62);
   let trees = '';
   for (const x of [60, 150, 640, 720, 1040, 1150, 1290, 1420, 1540]) trees += tree(x, hillY(x) + 4, 24 + rnd() * 16, rnd);
   // foreground: a stone lantern and a branch reaching in from the top left
@@ -120,5 +123,5 @@ export function buildPanorama() {
     + `<g class="f-sakura">${twigs.map(([x, y, s, r, a]) => blossom(x, y, s * 0.9, r, a ? 'la' : 'lb')).join('')}</g>`
     + `<g class="f-snow">${twigs.filter((_, i) => i % 2 === 0).map(([x, y, s]) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.9)}" ry="${f(s * 0.3)}"/>`).join('')}</g></g>`;
   const stars = Array.from({ length: 46 }, (_, i) => `<circle cx="${f(rnd() * W)}" cy="${f(rnd() * 330)}" r="${f(0.7 + rnd() * 1.2)}" style="--d:${f(rnd() * 5)}s" class="${i % 3 ? '' : 'tw'}"/>`).join('');
-  return { far, mid, mistA, mistB, city, hill, gates, trees, lantern, branch, stars };
+  return { far, mid, mistA, mistB, city, town, temple, hill, gates, trees, lantern, branch, stars };
 }

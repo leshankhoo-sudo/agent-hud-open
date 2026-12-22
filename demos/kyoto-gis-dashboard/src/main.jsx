@@ -11,8 +11,12 @@ import './styles.css';
 import './depth.css';
 import App from './App.jsx';
 
-createRoot(document.getElementById('root')).render(
+const start = () => createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />
   </StrictMode>,
 );
+// The first render keeps the page busy for most of a second, and a worker cannot start meanwhile: the loading
+// animation (public/loader) gets its first picture out before that. It never holds the page back for long.
+const loader = window.kyotoLoader;
+if (loader?.shown) loader.started.then(start); else start();
