@@ -688,15 +688,35 @@ export default function App() {
     if (key === 'density' || key === 'walk') { if (!isPhone()) openPanel('explore'); else switchTab('explore'); setAnOpen(true); setPanel(key); }
     if (key === 'density' && d?.kde) setDensityMode('kde');
     if (key === 'walk' && walk.available) { setSel(null); setWalkShow(true); }
-    if (key === 'weather') {   // the forecast of Kyoto Station
-      select({ id: 'S00019' }); setMoreOpen(true); setTab('weather');
-      setTimeout(() => {   // it stands low in the place panel: bring it up there (the page itself does not move)
-        const el = document.querySelector('.pmore'); let box = el?.parentElement;
-        while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-        if (box && box !== document.body && box !== document.documentElement) box.scrollBy({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top - 12, behavior: reduce ? 'auto' : 'smooth' });
-      }, 900);
-    }
+    if (key === 'weather') { select({ id: 'S00019' }); setMoreOpen(true); setTab('weather'); }   // the forecast of Kyoto Station
     if (key === 'map') resetViewRef.current?.();
+    setTimeout(() => showWhere(key, reduce), reduce ? 250 : 950);
+  };
+  // Arriving from the strip: the part the button was about is brought up inside its panel, then one soft ring shows it.
+  const showWhere = (key, calm, tries = 0) => {
+    const map = '#dashboard .maplibregl-map', seen = (q) => [...document.querySelectorAll(q)].find((e) => e.getBoundingClientRect().width > 0);
+    const el = seen({ map, density: '#an-density', walk: '#an-walk', weather: '.pmore', fares: '.sheet', sources: '.sheet' }[key]) || seen(map);   // on a phone the result is on the map itself
+    // the forecast needs a moment to arrive, and only then is the panel long enough to bring it up
+    if (key === 'weather' && tries < 25 && (!el || /Requesting forecast/.test(el.textContent))) return void setTimeout(() => showWhere(key, calm, tries + 1), 120);
+    if (!el) return;
+    let box = el.parentElement; while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (box === document.body || box === document.documentElement) box = null;
+    const ring = () => {
+      const r = el.getBoundingClientRect(), b = box ? box.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
+      const l = Math.max(r.left, b.left, 6), t = Math.max(r.top, b.top, 6), w = Math.min(r.right, b.right, innerWidth - 6) - l, h = Math.min(r.bottom, b.bottom, innerHeight - 6) - t;
+      if (w < 20 || h < 20) return;
+      const i = document.createElement('i'); i.className = 'here-ring'; i.setAttribute('aria-hidden', 'true');
+      Object.assign(i.style, { left: `${l}px`, top: `${t}px`, width: `${w}px`, height: `${h}px`, borderRadius: getComputedStyle(el).borderRadius });
+      document.body.append(i);
+      const on = { opacity: 1, transform: 'none' };
+      i.animate([{ opacity: 0, transform: calm ? 'none' : 'scale(1.03)' }, { ...on, offset: 0.25 }, { ...on, offset: 0.7 }, { opacity: 0, transform: 'none' }], { duration: 1900, easing: 'cubic-bezier(.2, .8, .2, 1)' }).finished.catch(() => {}).then(() => i.remove());
+    };
+    const from = box ? box.scrollTop : 0, to = box ? Math.max(0, Math.min(box.scrollHeight - box.clientHeight, from + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 14)) : 0;
+    if (!box || Math.abs(to - from) < 4) return ring();
+    if (calm) { box.scrollTop = to; return ring(); }
+    let t0 = 0, stop = false; const quit = () => { stop = true; }; ['wheel', 'touchstart'].forEach((n) => box.addEventListener(n, quit, { once: true, passive: true }));   // the reader's own scroll comes first
+    const step = (now) => { t0 = t0 || now; const k = Math.min(1, (now - t0) / 480); if (stop) return ring(); box.scrollTop = from + (to - from) * (1 - (1 - k) ** 3); if (k < 1) requestAnimationFrame(step); else ring(); };
+    requestAnimationFrame(step);
   };
   const toggleUi = <><SeasonBadge auto={seasonAuto} mode={seasonMode} onMode={setSeasonMode} info={seasonInfo} /><MusicPlayer /><ThemeToggle theme={theme} onChange={setTheme} /><Pager theme={theme} /></>;
   // Opening: page 1 is the looping cherry video with the project introduction; page 2 is the season
@@ -771,7 +791,7 @@ export default function App() {
     {intro}
     {d.explore?.places?.length > 0 && <Explore places={d.explore.places} attractions={A.length} stops={Tr.length} near={nearPlace} onEnter={enter} />}
     <Seam mark="読" ja="地図を読む" en="Reading the map" />
-    <Features items={features} theme={theme} onOpen={openFeature} />
+    <Features items={features} onOpen={openFeature} />
     <Seam mark="図" ja="地図" en="The dashboard" />
     <div id="dashboard" className={cls} ref={appRef} style={{ '--pf': panelFrac }}>
       <header className="top">
@@ -1686,9 +1706,9 @@ function Journeys({ journeys, rb, onClose }) {
             <span className="mono">{j.journey_id}</span>
             <span><b>{j.destination_name}</b><small className="muted">{j.operator}</small></span>
             <span><span className={'route ' + (String(j.route_number).startsWith('EX') ? 'ex' : '')}>{j.route_number}</span><small className="muted">{j.workbook?.service_type || ''}</small></span>
-            <span>{j.alighting_stop}<small className="muted">stop_id: not verified</small></span>
-            <span className="r mono">¥{j.adult_fare_jpy}</span>
-            <span className="r mono">¥{j.child_fare_jpy}</span>
+            <span data-l="Alighting stop">{j.alighting_stop}<small className="muted">stop_id: not verified</small></span>
+            <span className="r mono" data-l="Adult">¥{j.adult_fare_jpy}</span>
+            <span className="r mono" data-l="Child">¥{j.child_fare_jpy}</span>
             <span>{j.service_conditions}<small className="muted">{j.route_status}</small></span>
             <span className="links">
               <small>{j.source_edition} · accessed {j.accessed_date}</small>

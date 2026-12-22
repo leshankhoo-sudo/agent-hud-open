@@ -143,6 +143,8 @@
 .curl::before { z-index: 1; clip-path: polygon(0 0, 100% 0, 0 100%); border-radius: 0 0 0 4px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--curl-back) 70%, #000) 0%, var(--curl-back) 45%, color-mix(in srgb, var(--curl-back) 60%, #fff) 50%); }
 .curl.front { --curl-back: var(--seal-red, #d8402a); }
+/* on a phone an open sheet reaches the corner: the words of the corner would lie on it */
+@media (max-width: 760px) { :root:has(#dashboard .sheet) .curl.front .lab { opacity: 0; visibility: hidden; } }
 .curl.back { --curl-back: color-mix(in srgb, var(--glow) 70%, var(--panel-solid)); }
 :root[data-theme='light'] .curl.front { --curl-back: #c8321e; }
 .curl:hover, .curl:focus-visible { --k: 46px; }

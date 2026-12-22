@@ -208,7 +208,7 @@ check('the front card flips to its photo credit', await page.evaluate(() => docu
 // as one layer
 const depthChk = await page.evaluate(() => {
   const card = document.querySelector('.ex-card');
-  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-pic'] };
+  const layers = { '#top': ['.ld-stage', '.ld-fore i', '.ld-copy'], '#seasons': ['.scards', '.story-head'], '#explore': ['.ex-bgm', '.ex-deck', '.ex-headline', '.ex-pills'], '#features': ['.ft-head', '.ft-blob'] };
   const look = (el) => { const c = getComputedStyle(el); return [c.translate, c.rotate, c.scale, c.opacity].join('|'); };
   const still = [];
   for (const [root, sels] of Object.entries(layers)) {
@@ -240,8 +240,8 @@ await page.locator('.ft-panel').nth(4).hover();
 await page.waitForTimeout(1100);
 const ftw = await page.evaluate(() => [...document.querySelectorAll('.ft-panel')].map((e) => Math.round(e.getBoundingClientRect().width)));
 check('feature strip: the hovered panel opens sideways, the others fold', ftw[4] > 4 * ftw[0] && (await page.locator('.ft-panel.open h3').innerText()) === 'Journeys & Fares', ftw.join(','));
-const ftPic = await page.evaluate(async () => { const im = [...document.querySelectorAll('.ft-pic img')], t = document.documentElement.dataset.theme || 'dark'; await Promise.all(im.map((i) => i.decode().catch(() => {}))); return { n: im.length, ok: im.every((i) => i.naturalWidth === 1200 && i.src.includes(`-${t}.webp`)), keys: im.map((i) => i.src.match(/features\/(\w+)-/)?.[1]).join() }; });
-check('feature strip: every panel has a picture of its part of the dashboard, in the colours of the theme', ftPic.n === 6 && ftPic.ok && ftPic.keys === 'map,density,walk,weather,fares,sources', JSON.stringify(ftPic));
+const ftOld = await page.evaluate(async () => { const q = (n) => document.querySelectorAll(n).length, b = document.querySelector('.ft-blob'), here = getComputedStyle(b).animationPlayState, y = scrollY; scrollTo(0, 0); await new Promise((r) => setTimeout(r, 600)); const away = getComputedStyle(b).animationPlayState; scrollTo(0, y); await new Promise((r) => setTimeout(r, 600)); return { blobs: q('.ft-blob'), nums: [...document.querySelectorAll('.ft-num')].map((e) => e.textContent).join(), pics: q('.features img'), here, away }; });
+check('feature strip: six glass panels with their own drifting light and number, no pictures; the light rests while the strip is off screen', ftOld.blobs === 6 && ftOld.nums === '01,02,03,04,05,06' && ftOld.pics === 0 && ftOld.here === 'running' && ftOld.away === 'paused', JSON.stringify(ftOld));
 await page.locator('.ft-panel.open .ft-go').click();
 await page.waitForTimeout(1500);
 check('feature panel button opens that part of the dashboard', (await page.locator('.sheet').innerText()).includes('9 journeys'));
@@ -1353,6 +1353,11 @@ await ph.screenshot({ path: `${out}/08-phone.png`, fullPage: false });
   await sp.waitForSelector('#pane-weather', { timeout: 10000 }).catch(() => {}); await sp.waitForTimeout(800);
   const wxs = await sp.evaluate(() => ({ seen: (() => { const r = document.querySelector('#pane-weather')?.getBoundingClientRect(); return !!r && r.top < innerHeight - 80 && r.bottom > 60; })(), back: document.getElementById('dashboard').className.includes('face-back'), place: document.querySelector('.detail h2')?.textContent || '' }));
   check('feature cards: the light follows the pointer; See a forecast turns a flipped dashboard back, opens Kyoto Station and its forecast is in view', Math.abs(lt1[0]) < 12 && Math.abs(lt1[1]) < 12 && lt1[2] > 0.8 && !wxs.back && wxs.seen && /京都|Kyoto/.test(wxs.place), JSON.stringify({ lt1, w: wb.width, wxs }));
+  // and the part the button was about is brought up in its panel and ringed once
+  await sp.evaluate(() => document.querySelector('#ft-body-weather .ft-go').click()); await sp.waitForSelector('.here-ring', { state: 'attached', timeout: 9000 }).catch(() => {});
+  const hr = await sp.evaluate(() => { const r = document.querySelector('.here-ring')?.getBoundingClientRect(), m = document.querySelector('.pmore').getBoundingClientRect(), p = document.querySelector('.right.panel').getBoundingClientRect(); return r ? { up: Math.round(m.top - p.top), inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, tall: Math.round(r.height), pe: getComputedStyle(document.querySelector('.here-ring')).pointerEvents } : null; });
+  const hrGone = await sp.waitForSelector('.here-ring', { state: 'detached', timeout: 6000 }).then(() => true, () => false);
+  check('feature buttons: the forecast is brought up inside its panel and ringed once; the ring takes no clicks and goes away', !!hr && hr.up < 260 && hr.inside && hr.tall > 200 && hr.pe === 'none' && hrGone, JSON.stringify({ hr, hrGone }));
   // light theme: the back follows it
   const th0 = await sp.evaluate(() => document.documentElement.dataset.theme);
   await sp.locator('.theme-toggle').first().click(); await sp.waitForFunction((t) => document.documentElement.dataset.theme !== t, th0, { timeout: 8000 }).catch(() => {}); await sp.waitForTimeout(1500);

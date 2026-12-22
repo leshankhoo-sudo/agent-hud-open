@@ -10,7 +10,9 @@ import '@fontsource/shippori-mincho/600.css';
 import './styles.css';
 import './depth.css';
 import App from './App.jsx';
+import { installBarAway } from './lib/barAway.js';
 
+installBarAway();
 const start = () => createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

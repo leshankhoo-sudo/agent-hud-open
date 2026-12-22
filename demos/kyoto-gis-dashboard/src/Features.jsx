@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useScene } from './lib/depth.js';
 
-// "What the dashboard does": a row of tall panels with vertical titles, each over a picture of that part of the
-// dashboard (scripts/feature_pictures.mjs takes them from the running site, light and dark). The panel under the
+// "What the dashboard does": a row of tall glass panels with vertical titles. The panel under the
 // pointer (or with keyboard focus) opens sideways and shows a short description and a button that
 // goes straight to that feature in the dashboard; the others fold to narrow strips. On phones the
 // same panels stack and open downwards. Motion idea from a reference clip; content is ours.
-const PIC = (key, theme) => `${import.meta.env.BASE_URL}features/${key}-${theme}.webp`;
 
 const ICONS = {
   map: <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" />,
@@ -61,16 +59,19 @@ function useFollowLight(row) {
   }, [row]);
 }
 
-export default function Features({ items, theme, onOpen }) {
+export default function Features({ items, onOpen }) {
   const root = useRef(null), row = useRef(null);
   useScene(root);
   useFollowLight(row);
   const [open, setOpen] = useState(0);
   const [seen, setSeen] = useState(false);
   useEffect(() => {
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.12 });
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.2 });
     io.observe(root.current);
-    return () => io.disconnect();
+    // the light in the panels drifts only while the strip is on screen
+    const near = new IntersectionObserver(([e]) => root.current?.toggleAttribute('data-near', e.isIntersecting), { rootMargin: '15% 0px' });
+    near.observe(root.current);
+    return () => { io.disconnect(); near.disconnect(); };
   }, []);
   return (
     <section className={'features' + (seen ? ' on' : '')} ref={root} id="features" aria-labelledby="ft-title">
@@ -82,13 +83,14 @@ export default function Features({ items, theme, onOpen }) {
         {items.map((it, i) => (
           <article key={it.key} className={'ft-panel' + (open === i ? ' open' : '')} style={{ '--i': i, '--hue': it.hue }}
             onPointerEnter={(e) => { if (e.pointerType === 'mouse') setOpen(i); }} onFocus={() => setOpen(i)}>
-            <span className="ft-pic" aria-hidden="true">{seen && <img src={PIC(it.key, theme)} width="1200" height="675" alt="" decoding="async" draggable="false" />}</span>
+            <span className="ft-blob" aria-hidden="true" />
             <span className="ft-light" aria-hidden="true" />
             <button type="button" className="ft-toggle" aria-expanded={open === i} aria-controls={`ft-body-${it.key}`} onClick={() => setOpen(i)}>
               <span className="ft-title">{it.title}</span>
               <svg className="ft-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[it.key]}</svg>
             </button>
             <div className="ft-body" id={`ft-body-${it.key}`} aria-hidden={open !== i}>
+              <span className="ft-num">{String(i + 1).padStart(2, '0')}</span>
               <h3>{it.title}</h3>
               <p>{it.text}</p>
               {it.note && <p className="ft-note">{it.note}</p>}
@@ -97,7 +99,6 @@ export default function Features({ items, theme, onOpen }) {
           </article>
         ))}
       </div>
-      <p className="ft-credit">Pictures of this dashboard. Map data © OpenStreetMap contributors, map style OpenFreeMap © OpenMapTiles.</p>
     </section>
   );
 }

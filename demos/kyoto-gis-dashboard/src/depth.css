@@ -128,7 +128,7 @@
 .features { perspective: 1500px; }
 .features .ft-head { translate: calc(var(--mx, 0) * -9px) calc(var(--p, 0) * 9px); }
 .features .ft-row { rotate: y calc(var(--mx, 0) * 1.5deg); }
-.features .ft-pic { translate: calc(var(--mx, 0) * -10px) calc(var(--my, 0) * -7px); }
+.features .ft-blob { translate: calc(var(--mx, 0) * 34px) calc(var(--my, 0) * 22px); }
 
 /* ----- joins between sections: sharp, with their own space ----- */
 .seam { position: relative; height: clamp(116px, 19vh, 184px); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: clamp(12px, 2vw, 26px);
@@ -223,3 +223,11 @@
 .pager button.on::after { content: ''; position: absolute; left: calc(100% + 8px); top: 50%; width: 20px; height: 1.5px; background: currentColor; }
 @media (max-width: 760px) { .pager { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pager, .pager button { transition: none; } }
+
+/* Phones: the season button, the music control and the theme switch step aside while the page is scrolled down and come
+   back when it is scrolled up a little (lib/barAway.js). The keyboard on one of them brings it back as well. */
+@media (max-width: 760px) {
+  .season-badge, .music, .theme-toggle { transition: translate .28s var(--ez), opacity .22s; }
+  html[data-bar='away'] :is(.season-badge, .music, .theme-toggle):not(:focus-visible, :has(:focus-visible)) { translate: 0 -72px; opacity: 0; pointer-events: none; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { .season-badge, .music, .theme-toggle { transition: none; } }
